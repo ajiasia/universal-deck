@@ -1,0 +1,446 @@
+#!/usr/bin/env python3
+"""universal-deck engine: render deck.json + styles/<name>/style.json into a
+native, fully editable .pptx (real text boxes, real tables, native charts).
+
+Usage:
+    python3 engine/build_pptx.py <project_dir> --style <style_name> [--out <file.pptx>]
+    python3 engine/build_pptx.py <project_dir> --gallery   # one pptx per style
+
+deck.json schema: see SKILL.md / examples/business/deck.json
+"""
+import argparse, json, sys
+from pathlib import Path
+
+from pptx import Presentation
+from pptx.util import Inches, Pt, Emu
+from pptx.dml.color import RGBColor
+from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
+from pptx.enum.shapes import MSO_SHAPE
+from pptx.chart.data import CategoryChartData
+from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION
+from pptx.oxml.ns import qn
+
+ROOT = Path(__file__).resolve().parent.parent
+EMU_W, EMU_H = Inches(13.333), Inches(7.5)
+MARGIN = Inches(0.92)
+
+
+def C(hexstr):
+    return RGBColor.from_string(hexstr.replace('#', '').upper())
+
+
+def load_json(p):
+    return json.loads(Path(p).read_text(encoding='utf-8'))
+
+
+def set_run(run, text, size, bold, color, font, ea_font=None):
+    run.text = text
+    f = run.font
+    f.size = Pt(size)
+    f.bold = bold
+    f.name = font
+    f.color.rgb = C(color)
+    if ea_font:
+        rPr = run._r.get_or_add_rPr()
+        ea = rPr.find(qn('a:ea'))
+        if ea is None:
+            ea = rPr.makeelement(qn('a:ea'), {})
+            rPr.append(ea)
+        ea.set('typeface', ea_font)
+
+
+def add_text(slide, x, y, w, h, lines, align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP,
+             space_after=6, line_spacing=1.0):
+    """lines: list of dicts {text,size,bold,color,font,ea,space_before}"""
+    box = slide.shapes.add_textbox(x, y, w, h)
+    tf = box.text_frame
+    tf.word_wrap = True
+    tf.vertical_anchor = anchor
+    tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
+    for i, ln in enumerate(lines):
+        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+        p.alignment = ln.get('align', align)
+        p.space_after = Pt(ln.get('space_after', space_after))
+        if ln.get('space_before'):
+            p.space_before = Pt(ln['space_before'])
+        p.line_spacing = ln.get('line_spacing', line_spacing)
+        set_run(p.add_run(), ln['text'], ln['size'], ln.get('bold', False),
+                ln['color'], ln['font'], ln.get('ea'))
+    return box
+
+
+def add_rect(slide, x, y, w, h, fill, line=None):
+    sp = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, x, y, w, h)
+    if fill is None:
+        sp.fill.background()
+    else:
+        sp.fill.solid()
+        sp.fill.fore_color.rgb = C(fill)
+    if line is None:
+        sp.line.fill.background()
+    else:
+        sp.line.color.rgb = C(line)
+        sp.line.width = Pt(0.75)
+    sp.shadow.inherit = False
+    return sp
+
+
+class Deck:
+    def __init__(self, deck, style):
+        self.d = deck
+        self.s = style
+        self.meta = deck.get('meta', {})
+        self.prs = Presentation()
+        self.prs.slide_width = EMU_W
+        self.prs.slide_height = EMU_H
+        self.blank = self.prs.slide_layouts[6]
+        self.page = 0
+
+    # ---------- shared chrome ----------
+    def new_slide(self, bg=None):
+        slide = self.prs.slides.add_slide(self.blank)
+        add_rect(slide, 0, 0, EMU_W, EMU_H, bg or self.s['bg'])
+        self.page += 1
+        return slide
+
+    def footer(self, slide, dark_bg=False):
+        ink = self.s['bg'] if dark_bg else self.s['muted']
+        left = self.meta.get('short_title') or self.meta.get('title', '')
+        right = f"{self.page}"
+        add_text(slide, MARGIN, Inches(7.08), Inches(8.5), Inches(0.3),
+                 [{'text': left, 'size': 9, 'color': ink, 'font': self.s['body_font'],
+                   'ea': self.s.get('ea_font')}])
+        add_text(slide, Inches(11.9), Inches(7.08), Inches(0.5), Inches(0.3),
+                 [{'text': right, 'size': 9, 'color': ink, 'font': self.s['body_font'],
+                   'ea': self.s.get('ea_font'), 'align': PP_ALIGN.RIGHT}],
+                 align=PP_ALIGN.RIGHT)
+
+    def header(self, slide, title, kicker=None):
+        y = Inches(0.62)
+        if self.s.get('header_rule', True):
+            add_rect(slide, MARGIN, y + Inches(0.06), Inches(0.5), Inches(0.055), self.s['accent'])
+        lines = []
+        if kicker:
+            lines.append({'text': kicker, 'size': 11, 'bold': True, 'color': self.s['accent'],
+                          'font': self.s['body_font'], 'ea': self.s.get('ea_font'), 'space_after': 4})
+        lines.append({'text': title, 'size': self.s.get('title_size', 27),
+                      'bold': self.s.get('title_bold', True),
+                      'color': self.s['ink'], 'font': self.s['title_font'],
+                      'ea': self.s.get('ea_font'), 'line_spacing': 1.04})
+        add_text(slide, MARGIN, y + Inches(0.18), Inches(11.5), Inches(1.15), lines)
+        return Inches(2.0)
+
+    def notes(self, slide, item):
+        note = item.get('note')
+        if note:
+            slide.notes_slide.notes_text_frame.text = note
+
+    # ---------- layouts ----------
+    def lay_cover(self, item):
+        st = self.s
+        mode = st.get('cover', 'band')
+        dark = mode in ('full', 'band') and st.get('cover_dark', False)
+        slide = self.new_slide(st.get('cover_bg', st['accent']) if mode == 'full' else st['bg'])
+        ink = st.get('cover_ink', st['bg']) if mode == 'full' else st['ink']
+        sub = st.get('cover_ink', st['bg']) if mode == 'full' else st['muted']
+        if mode == 'band':
+            add_rect(slide, 0, Inches(5.9), EMU_W, Inches(0.09), st['accent'])
+        if mode == 'split':
+            add_rect(slide, Inches(8.4), 0, Inches(4.933), EMU_H, st['accent'])
+        lines = []
+        if item.get('kicker'):
+            lines.append({'text': item['kicker'], 'size': 13, 'bold': True,
+                          'color': st['accent'] if mode != 'full' else st['bg'],
+                          'font': st['body_font'], 'ea': st.get('ea_font'), 'space_after': 14})
+        lines.append({'text': item['title'], 'size': st.get('cover_size', 44), 'bold': True,
+                      'color': ink, 'font': st['title_font'], 'ea': st.get('ea_font'),
+                      'line_spacing': 1.05, 'space_after': 16})
+        if item.get('subtitle'):
+            lines.append({'text': item['subtitle'], 'size': 17, 'color': sub,
+                          'font': st['body_font'], 'ea': st.get('ea_font'), 'line_spacing': 1.25})
+        add_text(slide, MARGIN, Inches(2.15), Inches(10.6 if mode != 'split' else 7.2),
+                 Inches(2.9), lines)
+        meta = ' · '.join(x for x in [item.get('speaker') or self.meta.get('speaker'),
+                                      item.get('org') or self.meta.get('org'),
+                                      item.get('date') or self.meta.get('date')] if x)
+        if meta:
+            add_text(slide, MARGIN, Inches(6.35), Inches(9), Inches(0.4),
+                     [{'text': meta, 'size': 12, 'color': sub, 'font': st['body_font'],
+                       'ea': st.get('ea_font')}])
+        self.notes(slide, item)
+
+    def lay_section(self, item):
+        st = self.s
+        slide = self.new_slide(st.get('section_bg', st['ink']))
+        ink = st.get('section_ink', st['bg'])
+        lines = []
+        if item.get('kicker'):
+            lines.append({'text': item['kicker'], 'size': 15, 'bold': True, 'color': st['accent'],
+                          'font': st['body_font'], 'ea': st.get('ea_font'), 'space_after': 12})
+        lines.append({'text': item['title'], 'size': 36, 'bold': True, 'color': ink,
+                      'font': st['title_font'], 'ea': st.get('ea_font'), 'line_spacing': 1.1})
+        if item.get('subtitle'):
+            lines.append({'text': item['subtitle'], 'size': 15, 'color': ink,
+                          'font': st['body_font'], 'ea': st.get('ea_font'), 'space_before': 10})
+        add_text(slide, MARGIN, Inches(2.9), Inches(11.5), Inches(1.8), lines)
+        self.notes(slide, item)
+
+    def lay_agenda(self, item):
+        slide = self.new_slide()
+        y = self.header(slide, item['title'])
+        lines = []
+        for i, t in enumerate(item.get('items', []), 1):
+            lines.append({'text': f"{i:02d}   {t}", 'size': 17,
+                          'color': self.s['ink'], 'font': self.s['body_font'],
+                          'ea': self.s.get('ea_font'), 'space_after': 13})
+        add_text(slide, MARGIN, y + Inches(0.25), Inches(11.5), Inches(4.4), lines)
+        self.footer(slide)
+        self.notes(slide, item)
+
+    def _bullet_lines(self, bullets, size=15.5, detail_size=12.5):
+        lines = []
+        for b in bullets:
+            if isinstance(b, str):
+                b = {'text': b}
+            lines.append({'text': f"▪  {b['text']}", 'size': size, 'color': self.s['ink'],
+                          'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
+                          'space_after': 5, 'line_spacing': 1.12})
+            if b.get('detail'):
+                lines.append({'text': f"      {b['detail']}", 'size': detail_size,
+                              'color': self.s['muted'], 'font': self.s['body_font'],
+                              'ea': self.s.get('ea_font'), 'space_after': 11, 'line_spacing': 1.12})
+        return lines
+
+    def lay_bullets(self, item):
+        slide = self.new_slide()
+        y = self.header(slide, item['title'], item.get('kicker'))
+        add_text(slide, MARGIN, y + Inches(0.2), Inches(11.5), Inches(4.5),
+                 self._bullet_lines(item.get('bullets', [])))
+        if item.get('takeaway'):
+            self._takeaway(slide, item['takeaway'])
+        self.footer(slide)
+        self.notes(slide, item)
+
+    def _takeaway(self, slide, text):
+        add_rect(slide, MARGIN, Inches(6.28), Inches(11.49), Inches(0.52), self.s.get('surface', 'F2F2F2'))
+        add_rect(slide, MARGIN, Inches(6.28), Inches(0.06), Inches(0.52), self.s['accent'])
+        add_text(slide, MARGIN + Inches(0.22), Inches(6.39), Inches(11.1), Inches(0.34),
+                 [{'text': text, 'size': 13.5, 'bold': True, 'color': self.s['ink'],
+                   'font': self.s['body_font'], 'ea': self.s.get('ea_font')}])
+
+    def lay_two_col(self, item):
+        slide = self.new_slide()
+        y = self.header(slide, item['title'], item.get('kicker'))
+        cols = item.get('columns', [])
+        w = Inches(5.55)
+        for i, col in enumerate(cols[:2]):
+            x = MARGIN + i * Inches(5.95)
+            lines = []
+            if col.get('heading'):
+                lines.append({'text': col['heading'], 'size': 16, 'bold': True,
+                              'color': self.s['accent'] if i == 1 and len(cols) > 1 else self.s['ink'],
+                              'font': self.s['title_font'], 'ea': self.s.get('ea_font'),
+                              'space_after': 9})
+            lines += self._bullet_lines(col.get('bullets', []), size=14.5, detail_size=12)
+            add_text(slide, x, y + Inches(0.2), w, Inches(4.3), lines)
+        add_rect(slide, Inches(6.6), y + Inches(0.25), Pt(0.9), Inches(4.1), self.s.get('line', 'D9D9D9'))
+        if item.get('takeaway'):
+            self._takeaway(slide, item['takeaway'])
+        self.footer(slide)
+        self.notes(slide, item)
+
+    def lay_data(self, item):
+        slide = self.new_slide()
+        y = self.header(slide, item['title'], item.get('kicker'))
+        ch = item['chart']
+        cd = CategoryChartData()
+        cd.categories = ch['categories']
+        for ser in ch['series']:
+            cd.add_series(ser['name'], ser['values'])
+        types = {'bar': XL_CHART_TYPE.COLUMN_CLUSTERED, 'column': XL_CHART_TYPE.COLUMN_CLUSTERED,
+                 'hbar': XL_CHART_TYPE.BAR_CLUSTERED, 'line': XL_CHART_TYPE.LINE_MARKERS}
+        gf = slide.shapes.add_chart(types.get(ch.get('type', 'bar'), XL_CHART_TYPE.COLUMN_CLUSTERED),
+                                    MARGIN, y + Inches(0.15), Inches(8.1), Inches(4.35), cd)
+        chart = gf.chart
+        chart.font.size = Pt(11)
+        chart.font.name = self.s['body_font']
+        chart.font.color.rgb = C(self.s['ink'])
+        chart.has_legend = len(ch['series']) > 1
+        if chart.has_legend:
+            chart.legend.position = XL_LEGEND_POSITION.BOTTOM
+            chart.legend.font.size = Pt(11)
+        palette = [self.s['accent'], self.s['ink'], self.s['muted'],
+                   self.s.get('accent2', self.s['accent'])]
+        for i, ser in enumerate(chart.series):
+            ser.format.fill.solid()
+            ser.format.fill.fore_color.rgb = C(palette[i % len(palette)])
+        try:
+            chart.value_axis.tick_labels.font.size = Pt(11)
+            chart.category_axis.tick_labels.font.size = Pt(11)
+            chart.value_axis.has_major_gridlines = True
+        except Exception:
+            pass
+        side = item.get('side') or item.get('takeaway')
+        if side:
+            add_text(slide, Inches(9.35), y + Inches(0.3), Inches(3.05), Inches(3.6),
+                     [{'text': side, 'size': 14.5, 'color': self.s['ink'],
+                       'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
+                       'line_spacing': 1.25}])
+        if item.get('source'):
+            add_text(slide, MARGIN, Inches(6.62), Inches(11.5), Inches(0.3),
+                     [{'text': item['source'], 'size': 9.5, 'color': self.s['muted'],
+                       'font': self.s['body_font'], 'ea': self.s.get('ea_font')}])
+        self.footer(slide)
+        self.notes(slide, item)
+
+    def lay_table(self, item):
+        slide = self.new_slide()
+        y = self.header(slide, item['title'], item.get('kicker'))
+        t = item['table']
+        rows, cols = len(t['rows']) + 1, len(t['headers'])
+        gf = slide.shapes.add_table(rows, cols, MARGIN, y + Inches(0.2),
+                                    Inches(11.49), Inches(0.5 * rows))
+        table = gf.table
+        for j, htxt in enumerate(t['headers']):
+            cell = table.cell(0, j)
+            cell.text = ''
+            p = cell.text_frame.paragraphs[0]
+            set_run(p.add_run(), htxt, 13.5, True, self.s['bg'], self.s['title_font'],
+                    self.s.get('ea_font'))
+            cell.fill.solid()
+            cell.fill.fore_color.rgb = C(self.s['ink'])
+        for i, row in enumerate(t['rows'], 1):
+            for j, val in enumerate(row):
+                cell = table.cell(i, j)
+                cell.text = ''
+                p = cell.text_frame.paragraphs[0]
+                set_run(p.add_run(), str(val), 13, j == 0, self.s['ink'],
+                        self.s['body_font'], self.s.get('ea_font'))
+                cell.fill.solid()
+                cell.fill.fore_color.rgb = C(self.s.get('surface', 'F2F2F2') if i % 2 == 0 else self.s['bg'])
+        if item.get('source'):
+            add_text(slide, MARGIN, Inches(6.62), Inches(11.5), Inches(0.3),
+                     [{'text': item['source'], 'size': 9.5, 'color': self.s['muted'],
+                       'font': self.s['body_font'], 'ea': self.s.get('ea_font')}])
+        self.footer(slide)
+        self.notes(slide, item)
+
+    def lay_kpi(self, item):
+        slide = self.new_slide()
+        y = self.header(slide, item['title'], item.get('kicker'))
+        kpis = item.get('kpis', [])[:4]
+        w = 11.49 / max(len(kpis), 1)
+        for i, k in enumerate(kpis):
+            x = MARGIN + Inches(w * i)
+            add_rect(slide, x, y + Inches(0.45), Inches(0.5), Inches(0.05), self.s['accent'])
+            lines = [
+                {'text': k['value'], 'size': 40, 'bold': True, 'color': self.s['ink'],
+                 'font': self.s['title_font'], 'ea': self.s.get('ea_font'), 'space_after': 4,
+                 'space_before': 8},
+                {'text': k['label'], 'size': 13.5, 'color': self.s['muted'],
+                 'font': self.s['body_font'], 'ea': self.s.get('ea_font'), 'line_spacing': 1.15},
+            ]
+            if k.get('source'):
+                lines.append({'text': k['source'], 'size': 9.5, 'color': self.s['muted'],
+                              'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
+                              'space_before': 6})
+            add_text(slide, x, y + Inches(0.55), Inches(w - 0.35), Inches(2.2), lines)
+        if item.get('takeaway'):
+            self._takeaway(slide, item['takeaway'])
+        self.footer(slide)
+        self.notes(slide, item)
+
+    def lay_quote(self, item):
+        slide = self.new_slide()
+        add_rect(slide, MARGIN, Inches(2.2), Inches(0.07), Inches(1.9), self.s['accent'])
+        lines = [{'text': item['quote'], 'size': 30, 'bold': True, 'color': self.s['ink'],
+                  'font': self.s['title_font'], 'ea': self.s.get('ea_font'), 'line_spacing': 1.2}]
+        if item.get('attribution'):
+            lines.append({'text': item['attribution'], 'size': 14, 'color': self.s['muted'],
+                          'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
+                          'space_before': 16})
+        add_text(slide, MARGIN + Inches(0.4), Inches(2.2), Inches(10.8), Inches(2.6), lines)
+        self.footer(slide)
+        self.notes(slide, item)
+
+    def lay_image(self, item):
+        slide = self.new_slide()
+        y = self.header(slide, item['title'], item.get('kicker'))
+        img_path = Path(item['image'])
+        if not img_path.is_absolute():
+            img_path = Path(self.d.get('_base', '.')) / img_path
+        if img_path.exists():
+            slide.shapes.add_picture(str(img_path), Inches(6.1), y + Inches(0.15),
+                                     width=Inches(6.3), height=Inches(4.3))
+        else:
+            add_rect(slide, Inches(6.1), y + Inches(0.15), Inches(6.3), Inches(4.3),
+                     self.s.get('surface', 'F2F2F2'), self.s.get('line', 'D9D9D9'))
+            add_text(slide, Inches(6.35), y + Inches(2.1), Inches(5.8), Inches(0.4),
+                     [{'text': f"[图片缺失: {item['image']}]", 'size': 12,
+                       'color': self.s['muted'], 'font': self.s['body_font'],
+                       'ea': self.s.get('ea_font')}])
+        add_text(slide, MARGIN, y + Inches(0.2), Inches(4.9), Inches(4.2),
+                 self._bullet_lines(item.get('bullets', []), size=14.5, detail_size=12))
+        if item.get('caption'):
+            add_text(slide, Inches(6.1), Inches(6.5), Inches(6.3), Inches(0.3),
+                     [{'text': item['caption'], 'size': 9.5, 'color': self.s['muted'],
+                       'font': self.s['body_font'], 'ea': self.s.get('ea_font')}])
+        self.footer(slide)
+        self.notes(slide, item)
+
+    def lay_closing(self, item):
+        slide = self.new_slide(self.s.get('section_bg', self.s['ink']))
+        ink = self.s.get('section_ink', self.s['bg'])
+        lines = [{'text': item['title'], 'size': 34, 'bold': True, 'color': ink,
+                  'font': self.s['title_font'], 'ea': self.s.get('ea_font'),
+                  'line_spacing': 1.1, 'space_after': 18}]
+        for p in item.get('points', []):
+            lines.append({'text': f"▪  {p}", 'size': 16, 'color': ink,
+                          'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
+                          'space_after': 10})
+        add_text(slide, MARGIN, Inches(2.3), Inches(11.5), Inches(3.4), lines)
+        self.notes(slide, item)
+
+    def build(self, out):
+        dispatch = {'cover': self.lay_cover, 'section': self.lay_section,
+                    'agenda': self.lay_agenda, 'bullets': self.lay_bullets,
+                    'two-col': self.lay_two_col, 'data': self.lay_data,
+                    'table': self.lay_table, 'kpi': self.lay_kpi,
+                    'quote': self.lay_quote, 'image': self.lay_image,
+                    'closing': self.lay_closing}
+        for item in self.d['slides']:
+            fn = dispatch.get(item.get('layout', 'bullets'))
+            if fn is None:
+                raise SystemExit(f"unknown layout: {item.get('layout')}")
+            fn(item)
+        self.prs.save(out)
+        return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('project')
+    ap.add_argument('--style', default='swiss-grid')
+    ap.add_argument('--out', default=None)
+    ap.add_argument('--gallery', action='store_true')
+    args = ap.parse_args()
+    proj = Path(args.project)
+    deck = load_json(proj / 'deck.json')
+    deck['_base'] = str(proj)
+    outdir = proj / 'out'
+    outdir.mkdir(exist_ok=True)
+    styles = [args.style]
+    if args.gallery:
+        styles = sorted(p.name for p in (ROOT / 'styles').iterdir() if (p / 'style.json').exists())
+    for name in styles:
+        style = load_json(ROOT / 'styles' / name / 'style.json')
+        brand_file = proj / 'brand.json'
+        if brand_file.exists():
+            style.update(load_json(brand_file).get('tokens', {}))
+        out = args.out if (args.out and len(styles) == 1) else str(outdir / f"{name}.pptx")
+        Deck(deck, style).build(out)
+        print(f"built {out}")
+
+
+if __name__ == '__main__':
+    main()

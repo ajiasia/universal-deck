@@ -1,0 +1,19 @@
+{
+  "bg": "FFFFFF",
+  "ink": "051C2C",
+  "muted": "4E5B66",
+  "accent": "2251FF",
+  "accent2": "00A9F4",
+  "surface": "EEF2F7",
+  "line": "D5DCE4",
+  "title_font": "Arial",
+  "body_font": "Arial",
+  "ea_font": "Microsoft YaHei",
+  "cover": "full",
+  "cover_bg": "051C2C",
+  "cover_ink": "FFFFFF",
+  "section_bg": "051C2C",
+  "section_ink": "FFFFFF",
+  "title_bold": false,
+  "name": "consulting-navy"
+}

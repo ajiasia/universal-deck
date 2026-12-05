@@ -1,0 +1,15 @@
+{
+  "bg": "FFFFFF",
+  "ink": "0A2540",
+  "muted": "425466",
+  "accent": "635BFF",
+  "accent2": "0A2540",
+  "surface": "F6F9FC",
+  "line": "E3E8EE",
+  "title_font": "Arial",
+  "body_font": "Arial",
+  "ea_font": "Microsoft YaHei",
+  "cover": "band",
+  "title_bold": false,
+  "name": "stripe-clean"
+}

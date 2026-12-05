@@ -1,0 +1,14 @@
+{
+  "bg": "FEF7FF",
+  "ink": "1D1B20",
+  "muted": "49454F",
+  "accent": "6750A4",
+  "accent2": "7D5260",
+  "surface": "F3EDF7",
+  "line": "D8CFE3",
+  "title_font": "Roboto",
+  "body_font": "Roboto",
+  "ea_font": "Microsoft YaHei",
+  "cover": "plain",
+  "name": "material-color"
+}

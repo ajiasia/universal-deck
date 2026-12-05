@@ -1,0 +1,16 @@
+{
+  "bg": "10243E",
+  "ink": "EAF2FF",
+  "muted": "9DB8D9",
+  "accent": "4CC3FF",
+  "accent2": "EAF2FF",
+  "surface": "16324F",
+  "line": "2C4A73",
+  "title_font": "Arial",
+  "body_font": "Arial",
+  "ea_font": "Microsoft YaHei",
+  "cover": "plain",
+  "section_bg": "10243E",
+  "section_ink": "EAF2FF",
+  "name": "blueprint"
+}

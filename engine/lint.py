@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""universal-deck lint: hard gates (P0) + warnings (P1) for deck.json against a style.
+
+P0 (fail): placeholder leak, contrast below WCAG floor, layout capacity overflow,
+           unregistered numbers when facts.json is present, >2 font families in style.
+P1 (warn): generic (non-assertion) titles, anti-slop phrases, missing speaker notes,
+           missing source on data/table/kpi slides.
+
+Usage: python3 engine/lint.py <project_dir> [--style <name>]
+Exit code 1 when any P0 fails.
+"""
+import argparse, json, re, sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+CAPACITY = {  # layout -> hard limits (borrowed mechanism: capacity declared per layout)
+    'cover':   {'title': 60},
+    'section': {'title': 40},
+    'agenda':  {'items': 7, 'item': 30},
+    'bullets': {'title': 56, 'bullets': 6, 'bullet': 68, 'detail': 90},
+    'two-col': {'title': 56, 'bullets_per_col': 5, 'bullet': 60},
+    'data':    {'title': 56, 'categories': 8, 'series': 3},
+    'table':   {'title': 56, 'rows': 7, 'cols': 6, 'cell': 24},
+    'kpi':     {'title': 56, 'kpis': 4, 'label': 30},
+    'quote':   {'quote': 90},
+    'image':   {'title': 56, 'bullets': 5, 'bullet': 60},
+    'closing': {'title': 50, 'points': 4, 'point': 50},
+}
+GENERIC_TITLES = {'概述', '介绍', '总结', '背景', '现状', '问题', '方案', '结论', '目录',
+                  'introduction', 'overview', 'summary', 'background', 'conclusion', 'agenda'}
+SLOP = ['赋能', '颠覆', '革命性', '里程碑', '新篇章', '综上所述', '值得一提的是',
+        '不难看出', '毋庸置疑', '全方位', '多维度', '生态闭环', '降维打击',
+        'game-changer', 'revolutionary', 'cutting-edge', 'world-class', 'seamless']
+PLACEHOLDERS = ['TODO', 'TBD', 'lorem', 'Lorem', '{{', '}}', 'xxx', 'XXX', '待补充', '占位']
+
+
+def lum(hexstr):
+    h = hexstr.replace('#', '')
+    r, g, b = (int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    f = lambda c: c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+
+
+def contrast(a, b):
+    la, lb = lum(a), lum(b)
+    hi, lo = max(la, lb), min(la, lb)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def all_text(item):
+    out = []
+    def walk(o):
+        if isinstance(o, str):
+            out.append(o)
+        elif isinstance(o, dict):
+            for k, v in o.items():
+                if k in ('source', 'note'):  # provenance metadata, not claims
+                    continue
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+    walk(item)
+    return '\n'.join(out)
+
+
+def lint(project, style_name):
+    proj = Path(project)
+    deck = json.loads((proj / 'deck.json').read_text(encoding='utf-8'))
+    style = json.loads((ROOT / 'styles' / style_name / 'style.json').read_text(encoding='utf-8'))
+    facts = {}
+    ff = proj / 'facts.json'
+    if ff.exists():
+        facts = json.loads(ff.read_text(encoding='utf-8'))
+    fact_displays = {v.get('display', '') for v in facts.values()} | set(facts.keys())
+    p0, p1 = [], []
+
+    # style-level gates
+    fonts = {style.get('title_font'), style.get('body_font')}
+    if len(fonts) > 2:
+        p0.append(f"style {style_name}: {len(fonts)} font families > 2")
+    cr = contrast(style['ink'], style['bg'])
+    if cr < 4.5:
+        p0.append(f"style {style_name}: ink/bg contrast {cr:.2f} < 4.5")
+    cra = contrast(style['accent'], style['bg'])
+    if cra < 3.0:
+        p1.append(f"style {style_name}: accent/bg contrast {cra:.2f} < 3.0 (large text only)")
+
+    for idx, s in enumerate(deck.get('slides', []), 1):
+        lay = s.get('layout', 'bullets')
+        cap = CAPACITY.get(lay)
+        tag = f"slide {idx} ({lay})"
+        if cap is None:
+            p0.append(f"{tag}: unknown layout")
+            continue
+        title = s.get('title', '')
+        if 'title' in cap and len(title) > cap['title']:
+            p0.append(f"{tag}: title {len(title)} chars > capacity {cap['title']}")
+        if lay in ('bullets', 'image'):
+            bs = s.get('bullets', [])
+            if len(bs) > cap['bullets']:
+                p0.append(f"{tag}: {len(bs)} bullets > capacity {cap['bullets']}")
+            for b in bs:
+                t = b['text'] if isinstance(b, dict) else b
+                if len(t) > cap['bullet']:
+                    p0.append(f"{tag}: bullet {len(t)} chars > capacity {cap['bullet']}: {t[:20]}…")
+                d = b.get('detail', '') if isinstance(b, dict) else ''
+                if 'detail' in cap and len(d) > cap['detail']:
+                    p0.append(f"{tag}: detail {len(d)} chars > capacity {cap['detail']}")
+        if lay == 'two-col':
+            for col in s.get('columns', []):
+                if len(col.get('bullets', [])) > cap['bullets_per_col']:
+                    p0.append(f"{tag}: column bullets > {cap['bullets_per_col']}")
+        if lay == 'agenda' and len(s.get('items', [])) > cap['items']:
+            p0.append(f"{tag}: agenda items > {cap['items']}")
+        if lay == 'data':
+            ch = s.get('chart', {})
+            if len(ch.get('categories', [])) > cap['categories']:
+                p0.append(f"{tag}: chart categories > {cap['categories']}")
+            if len(ch.get('series', [])) > cap['series']:
+                p0.append(f"{tag}: chart series > {cap['series']}")
+        if lay == 'table':
+            t = s.get('table', {})
+            if len(t.get('rows', [])) > cap['rows'] or len(t.get('headers', [])) > cap['cols']:
+                p0.append(f"{tag}: table exceeds {cap['rows']} rows / {cap['cols']} cols")
+        if lay == 'kpi' and len(s.get('kpis', [])) > cap['kpis']:
+            p0.append(f"{tag}: kpis > {cap['kpis']}")
+        if lay == 'quote' and len(s.get('quote', '')) > cap['quote']:
+            p0.append(f"{tag}: quote {len(s.get('quote',''))} chars > capacity {cap['quote']}")
+
+        text = all_text(s)
+        for ph in PLACEHOLDERS:
+            if ph in text:
+                p0.append(f"{tag}: placeholder leak '{ph}'")
+        for w in SLOP:
+            if w in text:
+                p1.append(f"{tag}: anti-slop phrase '{w}'")
+        if lay not in ('cover', 'section', 'closing', 'agenda', 'quote'):
+            if title.strip().lower() in GENERIC_TITLES or len(title.strip()) < 6:
+                p1.append(f"{tag}: title is generic, use a full assertion sentence: '{title}'")
+            if lay in ('data', 'table', 'kpi') and not s.get('source') and lay != 'kpi':
+                p1.append(f"{tag}: data slide without source line")
+            if lay == 'kpi':
+                for k in s.get('kpis', []):
+                    if not k.get('source'):
+                        p1.append(f"{tag}: KPI '{k.get('label','')}' without source")
+        if not s.get('note') and lay not in ('cover',):
+            p1.append(f"{tag}: no speaker note")
+        # number provenance (kickers and chart category labels are not claims)
+        if facts:
+            probe = dict(s)
+            probe.pop('kicker', None)
+            if lay == 'data' and 'chart' in probe:
+                ch2 = dict(probe['chart'])
+                ch2.pop('categories', None)
+                probe = dict(probe, chart=ch2)
+            if lay == 'table' and 'table' in probe:
+                probe = dict(probe, table={'headers': probe['table'].get('headers', [])})
+            nums = set(re.findall(r'\d+(?:\.\d+)?\s?%|\d+(?:\.\d+)?', all_text(probe)))
+            chart_nums = set()
+            if lay == 'data':
+                for ser in s.get('chart', {}).get('series', []):
+                    chart_nums |= {str(v) for v in ser.get('values', [])}
+            for n in nums:
+                nn = n.replace(' ', '')
+                if nn in chart_nums or any(nn in d.replace(' ', '') for d in fact_displays if d):
+                    continue
+                p0.append(f"{tag}: unregistered number '{n}' (not in facts.json / chart data)")
+    return p0, p1
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('project')
+    ap.add_argument('--style', default='swiss-grid')
+    args = ap.parse_args()
+    p0, p1 = lint(args.project, args.style)
+    for m in p0:
+        print(f"P0 FAIL  {m}")
+    for m in p1:
+        print(f"P1 warn  {m}")
+    print(f"lint: {len(p0)} P0, {len(p1)} P1 -> {'FAIL' if p0 else 'PASS'}")
+    sys.exit(1 if p0 else 0)
+
+
+if __name__ == '__main__':
+    main()

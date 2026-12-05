@@ -1,0 +1,20 @@
+{
+  "bg": "000000",
+  "ink": "F5F5F7",
+  "muted": "86868B",
+  "accent": "2997FF",
+  "accent2": "F5F5F7",
+  "surface": "1D1D1F",
+  "line": "333333",
+  "title_font": "Arial",
+  "body_font": "Arial",
+  "ea_font": "PingFang SC",
+  "cover": "full",
+  "cover_bg": "000000",
+  "cover_ink": "F5F5F7",
+  "section_bg": "000000",
+  "section_ink": "F5F5F7",
+  "cover_size": 54,
+  "title_size": 32,
+  "name": "keynote-black"
+}

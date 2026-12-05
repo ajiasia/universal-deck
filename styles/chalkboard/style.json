@@ -1,0 +1,16 @@
+{
+  "bg": "22392F",
+  "ink": "F5F1E6",
+  "muted": "C9C2AE",
+  "accent": "F2C230",
+  "accent2": "F5F1E6",
+  "surface": "2A4638",
+  "line": "47614F",
+  "title_font": "Georgia",
+  "body_font": "Arial",
+  "ea_font": "Microsoft YaHei",
+  "cover": "plain",
+  "section_bg": "22392F",
+  "section_ink": "F5F1E6",
+  "name": "chalkboard"
+}

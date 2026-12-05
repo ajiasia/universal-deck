@@ -1,0 +1,17 @@
+{
+  "bg": "08090A",
+  "ink": "F7F8F8",
+  "muted": "8A8F98",
+  "accent": "5E6AD2",
+  "accent2": "F7F8F8",
+  "surface": "101113",
+  "line": "26282B",
+  "title_font": "Arial",
+  "body_font": "Arial",
+  "ea_font": "Microsoft YaHei",
+  "cover": "plain",
+  "section_bg": "08090A",
+  "section_ink": "F7F8F8",
+  "title_bold": false,
+  "name": "linear-dark"
+}

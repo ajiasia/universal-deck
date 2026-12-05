@@ -1,0 +1,15 @@
+{
+  "bg": "FFFFFF",
+  "ink": "111111",
+  "muted": "555555",
+  "accent": "FF4D00",
+  "accent2": "111111",
+  "surface": "F2F0EB",
+  "line": "DAD5C8",
+  "title_font": "Arial",
+  "body_font": "Arial",
+  "ea_font": "Microsoft YaHei",
+  "cover": "split",
+  "cover_size": 48,
+  "name": "bold-editorial"
+}

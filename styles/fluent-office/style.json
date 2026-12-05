@@ -1,0 +1,14 @@
+{
+  "bg": "FFFFFF",
+  "ink": "242424",
+  "muted": "616161",
+  "accent": "0F6CBD",
+  "accent2": "242424",
+  "surface": "F5F5F5",
+  "line": "D1D1D1",
+  "title_font": "Segoe UI",
+  "body_font": "Segoe UI",
+  "ea_font": "Microsoft YaHei",
+  "cover": "band",
+  "name": "fluent-office"
+}

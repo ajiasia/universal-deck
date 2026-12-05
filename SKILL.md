@@ -1,0 +1,125 @@
+---
+name: universal-deck
+description: |
+  综合型 PPT skill：任意内容（商业汇报、产品发布、融资路演、论文报告、培训、周报）
+  都能做成原生可编辑的 PowerPoint。内容 / 风格 / 版式三层分离，16 种风格
+  （学术媒介风 + 大厂设计系统 + 商业咨询风），引擎渲染真文本框、真表格、原生图表，
+  lint 硬门禁拦截 AI 味（假数字、占位符、溢出、主题式标题、套话）。
+  Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
+  for any topic, and wants the result editable in PowerPoint.
+version: 0.1.0
+license: MIT
+---
+
+# Universal Deck · 综合 PPT Skill
+
+把任何内容做成一份**能直接在 PowerPoint 里改字改数**的演示稿。
+设计哲学综合自 academic_niceslides（语义源 + 引擎 + 检查）、baoyu-slide-deck
+（风格广度 + 自动选风）、guizang-ppt-skill（锁定版式）、luobo-ppt（三层分离 +
+容量标注）、huashu-design（品牌资产协议 + 先出样张再选）、OfficeCLI / yuanmou
+（数值化门禁 + Anti-Slop）。各来源与许可证见 NOTICE.md。
+
+## 铁律（先读）
+
+1. **原生可编辑优先**：文字必须是真文本框、表格是真表格、图表是原生图表（双击改数据）。
+   禁止把整页渲染成图片交付（baoyu 式生图只允许用在封面配图等明确的图片槽位）。
+2. **三层分离**：`deck.json` 只装内容，`styles/<name>/style.json` 只装风格 token，
+   `plan.json` 只装版式规划。改内容不动风格，换风格不动内容，重排版只动 plan。
+3. **数字必须有出处**：正文里出现的每个数字，要么来自 `facts.json` 的登记，
+   要么是图表/表格的原始数据。编不出来的数字不许上台面 — lint 会拦。
+4. **标题是结论句**：除封面/章节/目录外，每页标题必须是一句完整的结论
+   （Action Title），禁止「概述 / 背景 / 总结」这类主题式标题。
+5. **P0 不过不交付**：`engine/lint.py` 的 P0（占位符泄露、对比度、容量溢出、
+   未登记数字、字体超过 2 种）任何一条失败，先修再交。
+
+## 工作流
+
+```
+- [ ] 1. 澄清：主题、受众、场合、时长、已有素材（文档/数据/公司模板/logo）
+- [ ] 2. 内容层：把素材整理成 deck.json（先标题后内容，标题先给用户确认 = 幽灵稿）
+- [ ] 3. 登记 facts.json：每个要上台面的数字写清 value / display / source
+- [ ] 4. 选风格：按信号自动推荐（见下表）；拿不准就用同 1 页内容出 3 种样张让用户挑
+- [ ] 5. 规划：engine/plan.py 生成 plan.json，容量超限在大纲阶段就换版式
+- [ ] 6. 构建：engine/build_pptx.py 生成 .pptx（可 --gallery 一次出全部 16 种）
+- [ ] 7. 门禁：engine/lint.py 全风格跑，P0 清零
+- [ ] 8. 看图自检：转 PDF/PNG 逐页看，溢出、压字、配色翻车就只重排那一页
+      （deck.json 里给该页加 "locked": true 可锁住手改页不被重排覆盖）
+- [ ] 9. 交付：.pptx + 一句话说明（风格、页数、数字出处、还差什么素材）
+```
+
+## deck.json 速查
+
+```json
+{
+  "meta": {"title": "…", "short_title": "页脚短标题", "speaker": "…", "org": "…", "date": "…"},
+  "slides": [
+    {"layout": "cover",   "kicker": "…", "title": "…", "subtitle": "…", "note": "讲稿"},
+    {"layout": "agenda",  "title": "…", "items": ["…", "…"]},
+    {"layout": "section", "kicker": "01", "title": "…"},
+    {"layout": "bullets", "title": "结论句", "bullets": [{"text": "…", "detail": "…"}], "takeaway": "…"},
+    {"layout": "two-col", "title": "结论句", "columns": [{"heading": "…", "bullets": []}, {"heading": "…", "bullets": []}], "takeaway": "…"},
+    {"layout": "data",    "title": "结论句", "chart": {"type": "bar|line|hbar", "categories": [], "series": [{"name": "…", "values": []}]}, "side": "侧栏解读", "source": "数据来源：…"},
+    {"layout": "table",   "title": "结论句", "table": {"headers": [], "rows": [[]]}, "source": "…"},
+    {"layout": "kpi",     "title": "结论句", "kpis": [{"value": "32%", "label": "…", "source": "…"}], "takeaway": "…"},
+    {"layout": "quote",   "quote": "…", "attribution": "…"},
+    {"layout": "image",   "title": "结论句", "image": "assets/x.png", "bullets": [], "caption": "图注"},
+    {"layout": "closing", "title": "…", "points": ["…", "…", "…"]}
+  ]
+}
+```
+
+版式容量（超限 lint 报 P0）：bullets ≤6 条/条 ≤68 字；two-col 每栏 ≤5 条；
+data 类别 ≤8、系列 ≤3；table ≤7 行 × 6 列；kpi ≤4 个；quote ≤90 字。
+完整表在 `engine/lint.py` 的 `CAPACITY`。
+
+## 选风格（信号 → 风格）
+
+| 内容信号 | 风格 | 出处 |
+|---|---|---|
+| 学术报告、论文、答辩（严谨网格） | `swiss-grid` | academic 瑞士网格 |
+| 学术人文、专著感、文化 | `journal-plate` / `vintage-editorial` | academic 期刊图版 / baoyu vintage |
+| 教学、培训、科普 | `chalkboard` / `riso-duotone` | academic 黑板 / 双色孔版 |
+| 技术方案、架构、数据平台 | `carbon-tech` / `blueprint` | IBM Carbon / baoyu blueprint |
+| 企业汇报、周报、产品方案（微软系公司） | `fluent-office` | Microsoft Fluent 2 |
+| 产品发布、移动端、消费科技 | `material-color` / `keynote-black` | Google M3 / Apple Keynote |
+| 融资路演、SaaS、增长汇报 | `stripe-clean` / `bold-editorial` | Stripe / baoyu bold-editorial |
+| 开发者产品、深色科技感 | `linear-dark` | Linear |
+| 咨询交付、战略、董事会 | `consulting-navy` | McKinsey 式 |
+| 国企/大企业正式汇报、红色品牌 | `huawei-red` | 华为 VI |
+| 产品文档、知识分享、SaaS 演示 | `notion-doc` | baoyu notion |
+
+16 种风格的 token 与硬规则在 `styles/<name>/STYLE.md` + `style.json`。
+风格 = 一套 token（bg/ink/muted/accent/surface/line/字体），不是换个配色名字：
+每种风格的 STYLE.md 写明了它区别于其它风格的构图纪律。
+
+## 品牌定制（brand.json）
+
+用户给公司 VI / 模板时，不要改风格文件，在项目目录放 `brand.json`：
+
+```json
+{"tokens": {"accent": "CF0A2C", "ink": "191919", "title_font": "Arial", "ea_font": "Microsoft YaHei"}}
+```
+
+构建时自动覆盖所选风格的同名 token。品牌色不要凭记忆写：先查官网/VI 手册
+核实 hex 再落盘（借 huashu 的品牌资产协议）。公司已有 .pptx 模板时，
+优先把模板的主题色和字体抄进 brand.json，而不是套内置风格。
+
+## 命令
+
+```bash
+pip install -r requirements.txt
+python3 engine/plan.py  <project>                      # 版式规划 + 容量预检
+python3 engine/lint.py  <project> --style <name>       # 门禁（P0 必须清零）
+python3 engine/build_pptx.py <project> --style <name>  # 出稿到 <project>/out/<name>.pptx
+python3 engine/build_pptx.py <project> --gallery       # 16 种风格各出一份，供挑风格
+```
+
+## 反 AI 味清单（交付前自问）
+
+- 有没有一页是「大标题 + 6 张一模一样的圆角卡片 + 图标」？拆掉，换版式。
+- 有没有标题上方的全大写小标签、超大装饰数字？lint 的精神就是拦这些，绕过去 = 翻车。
+- 有没有「赋能 / 颠覆 / 综上所述 / 值得一提的是」？lint P1 有词表，逐条改掉。
+- 图表选型对不对：类别比较用柱状、时序用折线、占比（2–5 份）才用饼图、KPI 用 kpi 版式不用仪表盘。
+- 每页有没有讲稿备注？没有的页，讲的人会卡住 — 补上（目的/要点/转场各一句）。
+
+方法论细节（网格、字号下限、图表选型表、逐页自检表）在 METHOD.md。

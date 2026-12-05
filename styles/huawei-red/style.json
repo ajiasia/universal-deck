@@ -1,0 +1,14 @@
+{
+  "bg": "FFFFFF",
+  "ink": "191919",
+  "muted": "666666",
+  "accent": "CF0A2C",
+  "accent2": "191919",
+  "surface": "F5F5F5",
+  "line": "E0E0E0",
+  "title_font": "Arial",
+  "body_font": "Arial",
+  "ea_font": "Microsoft YaHei",
+  "cover": "band",
+  "name": "huawei-red"
+}

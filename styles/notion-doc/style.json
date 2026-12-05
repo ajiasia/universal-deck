@@ -1,0 +1,14 @@
+{
+  "bg": "FFFFFF",
+  "ink": "37352F",
+  "muted": "787774",
+  "accent": "2383E2",
+  "accent2": "37352F",
+  "surface": "F7F6F3",
+  "line": "E9E8E4",
+  "title_font": "Arial",
+  "body_font": "Arial",
+  "ea_font": "Microsoft YaHei",
+  "cover": "plain",
+  "name": "notion-doc"
+}

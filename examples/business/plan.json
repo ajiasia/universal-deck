@@ -1,0 +1,103 @@
+{
+  "meta": {
+    "date": "2026 年 12 月",
+    "org": "云岭咖啡",
+    "short_title": "云岭咖啡 · 2026 渠道报告",
+    "speaker": "林晓",
+    "title": "云岭咖啡 2026 年度渠道报告"
+  },
+  "slides": [
+    {
+      "page": 1,
+      "layout": "cover",
+      "title": "把好咖啡卖到更多城市去",
+      "capacity": {
+        "title": 60
+      },
+      "locked": false,
+      "suggest_if_overflow": null
+    },
+    {
+      "page": 2,
+      "layout": "agenda",
+      "title": "今天讲三件事",
+      "capacity": {
+        "items": 7,
+        "item": 30
+      },
+      "locked": false,
+      "suggest_if_overflow": null
+    },
+    {
+      "page": 3,
+      "layout": "kpi",
+      "title": "全年营收增长 32%，跑赢行业平均",
+      "capacity": {
+        "title": 56,
+        "kpis": 4,
+        "label": 30
+      },
+      "locked": false,
+      "suggest_if_overflow": "data"
+    },
+    {
+      "page": 4,
+      "layout": "data",
+      "title": "电商渠道占比一年提升了 9 个百分点",
+      "capacity": {
+        "title": 56,
+        "categories": 8,
+        "series": 3
+      },
+      "locked": false,
+      "suggest_if_overflow": null
+    },
+    {
+      "page": 5,
+      "layout": "two-col",
+      "title": "新城市打法已经验证：小店模型回本更快",
+      "capacity": {
+        "title": 56,
+        "bullets_per_col": 5,
+        "bullet": 60
+      },
+      "locked": false,
+      "suggest_if_overflow": null
+    },
+    {
+      "page": 6,
+      "layout": "table",
+      "title": "明年预算向电商和会员倾斜，门店扩张降速",
+      "capacity": {
+        "title": 56,
+        "rows": 7,
+        "cols": 6,
+        "cell": 24
+      },
+      "locked": false,
+      "suggest_if_overflow": "data"
+    },
+    {
+      "page": 7,
+      "layout": "quote",
+      "title": "",
+      "capacity": {
+        "quote": 90
+      },
+      "locked": false,
+      "suggest_if_overflow": "bullets"
+    },
+    {
+      "page": 8,
+      "layout": "closing",
+      "title": "明年只做对三件事",
+      "capacity": {
+        "title": 50,
+        "points": 4,
+        "point": 50
+      },
+      "locked": false,
+      "suggest_if_overflow": null
+    }
+  ]
+}
