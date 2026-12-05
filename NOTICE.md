@@ -17,6 +17,14 @@
 - **OfficeCLI / morph-ppt**（iOfficeAI）— 数值化视觉下限、Delivery Gate、图表选型表。
 - **ppt-master**（hugohe3）、**yuanmou-ppt-skill**（YuanMouJun）— 原生对象保真、
   代码门禁质检。
+- **ppt-master 的 pptx_animations 模块**（hugohe3/ppt-master 内的同名实现）—
+  `engine/motion.py` 的时序树结构（mainSeq、clickEffect / afterEffect 叶子、
+  set 可见性 + animEffect 配对、bldLst）参照其与 PowerPoint 原生导出一致的写法
+  独立实现，未复制代码；preset 编号按 ECMA-376 与 PowerPoint 原生效果目录核对。
+- **MG 动画规则**— 缓动曲线、交错间隔、时长分级取自 School of Motion /
+  Motion Design School 的公开教学与迪士尼 12 原则在 MG 中的通行用法
+  （ease-out 入场、stagger 50–200ms、overshoot/anticipation 在 PPT 原生中
+  不可实现故明确舍弃）。
 
 大厂风格 token 来源：IBM Carbon、Microsoft Fluent 2、Google Material 3、
 Apple HIG 的官方公开色板/令牌；Stripe、Linear、McKinsey、华为的色值取自

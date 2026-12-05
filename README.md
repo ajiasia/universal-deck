@@ -40,6 +40,9 @@ python3 engine/build_pptx.py examples/business --style swiss-grid
 
 python3 engine/build_pptx.py examples/business --gallery
 # -> out/ 下 16 份，一种风格一份，同一内容零改动
+
+python3 engine/build_pptx.py examples/business --style swiss-grid --motion on
+# -> 动画版：页间转场 + MG 规则编排的元素入场动画（默认静态，两种模式可选）
 ```
 
 ## 做自己的 deck
@@ -58,7 +61,7 @@ python3 engine/build_pptx.py examples/business --gallery
 ```
 SKILL.md          agent 入口：铁律、工作流、选风格表
 METHOD.md         方法论：网格、字号下限、图表选型、逐页自检
-engine/           build_pptx.py（渲染）· lint.py（门禁）· plan.py（版式规划）
+engine/           build_pptx.py（渲染）· motion.py（转场/动画注入）· lint.py（门禁）· plan.py（版式规划）
 styles/<name>/    STYLE.md（纪律）+ style.json（token）
 examples/business/  样例：deck.json + facts.json + plan.json
 NOTICE.md         借鉴来源与许可证说明

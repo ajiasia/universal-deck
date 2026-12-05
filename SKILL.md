@@ -5,9 +5,11 @@ description: |
   都能做成原生可编辑的 PowerPoint。内容 / 风格 / 版式三层分离，16 种风格
   （学术媒介风 + 大厂设计系统 + 商业咨询风），引擎渲染真文本框、真表格、原生图表，
   lint 硬门禁拦截 AI 味（假数字、占位符、溢出、主题式标题、套话）。
+  静态 / 动画双模式：动画模式带页间转场 + 按 MG（motion graphics）规则编排的
+  元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 0.1.0
+version: 0.2.0
 license: MIT
 ---
 
@@ -40,7 +42,8 @@ license: MIT
 - [ ] 3. 登记 facts.json：每个要上台面的数字写清 value / display / source
 - [ ] 4. 选风格：按信号自动推荐（见下表）；拿不准就用同 1 页内容出 3 种样张让用户挑
 - [ ] 5. 规划：engine/plan.py 生成 plan.json，容量超限在大纲阶段就换版式
-- [ ] 6. 构建：engine/build_pptx.py 生成 .pptx（可 --gallery 一次出全部 16 种）
+- [ ] 6. 构建：engine/build_pptx.py 生成 .pptx（可 --gallery 一次出全部 16 种）；
+      静态还是动画在这一步定（见「静态还是动画」一节，默认静态）
 - [ ] 7. 门禁：engine/lint.py 全风格跑，P0 清零
 - [ ] 8. 看图自检：转 PDF/PNG 逐页看，溢出、压字、配色翻车就只重排那一页
       （deck.json 里给该页加 "locked": true 可锁住手改页不被重排覆盖）
@@ -104,6 +107,38 @@ data 类别 ≤8、系列 ≤3；table ≤7 行 × 6 列；kpi ≤4 个；quote 
 核实 hex 再落盘（借 huashu 的品牌资产协议）。公司已有 .pptx 模板时，
 优先把模板的主题色和字体抄进 brand.json，而不是套内置风格。
 
+## 静态还是动画（motion）
+
+每份 deck 二选一，**默认静态**。用户没提动画就出静态版；用户要「有动画 /
+适合演讲放映 / MG 风」才开动画。打印、发人改稿、存档 → 静态；现场演讲、
+发布会、投屏路演 → 动画。
+
+开启方式（三选一，优先级从高到低）：
+
+1. 命令行：`build_pptx.py <project> --style <name> --motion on`（`off` 强制静态）
+2. deck.json 顶层加 `"motion": {...}`（写了这个块就默认开启，除非块里 `"enabled": false`）
+3. style.json 里的 `"motion"` 块只调默认值（转场类型、时长），不单独开启
+
+```json
+"motion": {
+  "transition": "fade",      // fade|push|wipe|cover|split|none，页间转场
+  "transition_dur": 0.55,    // 秒
+  "entrance": "rise",        // 默认入场：rise（淡入+上浮，MG 基本功）|fade|fly|wipe|appear
+  "trigger": "auto",         // auto=进页自动按编排播放 | click=每一步一次单击
+  "stagger": 0.12,           // 交错间隔（秒），MG 惯例 0.05–0.2
+  "dur": 0.5                 // 默认入场时长（秒）
+}
+```
+
+编排是引擎按版式写死的，不用在 deck.json 里逐个标：标题先行、要点逐条交错入场
+（detail 跟随所属要点同一步）、KPI 逐个、图表从左擦入（draw-on 感）、结论条最后。
+页脚、背景、出处行不参与动画。动画规则（缓动、时长分级、一条纪律：
+一页最多一个焦点动效）见 METHOD.md「动画纪律」。
+
+边界：动画是 PowerPoint 原生时序（timing 树），在 PowerPoint 里可逐条改/删；
+不支持 Morph 平滑转场和路径动画（OOXML 注入不可靠，需要时在 PowerPoint 里手动加）。
+交付动画版前用 PowerPoint 实际放映一遍确认节奏，LibreOffice 只能验文件完整性。
+
 ## 命令
 
 ```bash
@@ -111,6 +146,7 @@ pip install -r requirements.txt
 python3 engine/plan.py  <project>                      # 版式规划 + 容量预检
 python3 engine/lint.py  <project> --style <name>       # 门禁（P0 必须清零）
 python3 engine/build_pptx.py <project> --style <name>  # 出稿到 <project>/out/<name>.pptx
+python3 engine/build_pptx.py <project> --style <name> --motion on   # 动画版（转场+入场动画）
 python3 engine/build_pptx.py <project> --gallery       # 16 种风格各出一份，供挑风格
 ```
 

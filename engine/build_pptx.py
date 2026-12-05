@@ -5,6 +5,9 @@ native, fully editable .pptx (real text boxes, real tables, native charts).
 Usage:
     python3 engine/build_pptx.py <project_dir> --style <style_name> [--out <file.pptx>]
     python3 engine/build_pptx.py <project_dir> --gallery   # one pptx per style
+    python3 engine/build_pptx.py <project_dir> --style <name> --motion on
+        # animated: slide transitions + MG-choreographed entrance animations
+        # (engine/motion.py); default is static, or deck.json "motion" decides
 
 deck.json schema: see SKILL.md / examples/business/deck.json
 """
@@ -19,6 +22,10 @@ from pptx.enum.shapes import MSO_SHAPE
 from pptx.chart.data import CategoryChartData
 from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION
 from pptx.oxml.ns import qn
+from pptx.oxml import parse_xml
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from motion import resolve_config, transition_xml, timing_xml
 
 ROOT = Path(__file__).resolve().parent.parent
 EMU_W, EMU_H = Inches(13.333), Inches(7.5)
@@ -86,7 +93,7 @@ def add_rect(slide, x, y, w, h, fill, line=None):
 
 
 class Deck:
-    def __init__(self, deck, style):
+    def __init__(self, deck, style, motion_cfg=None):
         self.d = deck
         self.s = style
         self.meta = deck.get('meta', {})
@@ -95,12 +102,72 @@ class Deck:
         self.prs.slide_height = EMU_H
         self.blank = self.prs.slide_layouts[6]
         self.page = 0
+        self.motion_cfg = motion_cfg or {'enabled': False}
+        self.motion_on = bool(self.motion_cfg.get('enabled'))
+        self.all_steps = []      # per-slide animation steps, aligned with slides
+        self.cur_steps = None
+
+    # ---------- motion ----------
+    def anim_step(self, *targets, effect=None, dur=None, delay=None):
+        """Register one entrance-animation step for the current slide.
+        targets: shapes, or (shape, (para_start, para_end)) for text ranges."""
+        if not self.motion_on or self.cur_steps is None:
+            return
+        tlist = []
+        for t in targets:
+            if isinstance(t, tuple):
+                shape, rng = t
+                tlist.append((shape.shape_id, rng))
+            else:
+                tlist.append((t.shape_id, None))
+        if tlist:
+            self.cur_steps.append({'targets': tlist, 'effect': effect,
+                                   'dur': dur, 'delay': delay})
+
+    @staticmethod
+    def _para_groups(bullets, has_heading=False):
+        """Paragraph (start, end) group per bullet (bullet + its detail line)."""
+        groups = []
+        idx = 1 if has_heading else 0
+        pending_head = 0 if has_heading else None
+        for b in bullets:
+            if isinstance(b, str):
+                b = {'text': b}
+            st = idx
+            en = idx + (1 if b.get('detail') else 0)
+            idx = en + 1
+            if pending_head is not None:
+                st = pending_head
+                pending_head = None
+            groups.append((st, en))
+        if pending_head is not None:
+            groups.append((0, 0))
+        return groups
+
+    def _inject_motion(self):
+        trans = transition_xml(self.motion_cfg)
+        for slide, steps in zip(self.prs.slides, self.all_steps):
+            timing = timing_xml(steps, self.motion_cfg)
+            if not trans and not timing:
+                continue
+            sld = slide._element
+            idx = 0
+            for i, child in enumerate(sld):
+                if child.tag in (qn('p:cSld'), qn('p:clrMapOvr')):
+                    idx = i + 1
+            if trans:
+                sld.insert(idx, parse_xml(trans))
+                idx += 1
+            if timing:
+                sld.insert(idx, parse_xml(timing))
 
     # ---------- shared chrome ----------
     def new_slide(self, bg=None):
         slide = self.prs.slides.add_slide(self.blank)
         add_rect(slide, 0, 0, EMU_W, EMU_H, bg or self.s['bg'])
         self.page += 1
+        self.cur_steps = []
+        self.all_steps.append(self.cur_steps)
         return slide
 
     def footer(self, slide, dark_bg=False):
@@ -127,7 +194,8 @@ class Deck:
                       'bold': self.s.get('title_bold', True),
                       'color': self.s['ink'], 'font': self.s['title_font'],
                       'ea': self.s.get('ea_font'), 'line_spacing': 1.04})
-        add_text(slide, MARGIN, y + Inches(0.18), Inches(11.5), Inches(1.15), lines)
+        box = add_text(slide, MARGIN, y + Inches(0.18), Inches(11.5), Inches(1.15), lines)
+        self.anim_step(box, dur=0.5, delay=0.1)
         return Inches(2.0)
 
     def notes(self, slide, item):
@@ -158,15 +226,17 @@ class Deck:
         if item.get('subtitle'):
             lines.append({'text': item['subtitle'], 'size': 17, 'color': sub,
                           'font': st['body_font'], 'ea': st.get('ea_font'), 'line_spacing': 1.25})
-        add_text(slide, MARGIN, Inches(2.15), Inches(10.6 if mode != 'split' else 7.2),
-                 Inches(2.9), lines)
+        box = add_text(slide, MARGIN, Inches(2.15), Inches(10.6 if mode != 'split' else 7.2),
+                       Inches(2.9), lines)
+        self.anim_step(box, effect='rise', dur=0.65, delay=0.15)
         meta = ' · '.join(x for x in [item.get('speaker') or self.meta.get('speaker'),
                                       item.get('org') or self.meta.get('org'),
                                       item.get('date') or self.meta.get('date')] if x)
         if meta:
-            add_text(slide, MARGIN, Inches(6.35), Inches(9), Inches(0.4),
-                     [{'text': meta, 'size': 12, 'color': sub, 'font': st['body_font'],
-                       'ea': st.get('ea_font')}])
+            mbox = add_text(slide, MARGIN, Inches(6.35), Inches(9), Inches(0.4),
+                            [{'text': meta, 'size': 12, 'color': sub, 'font': st['body_font'],
+                              'ea': st.get('ea_font')}])
+            self.anim_step(mbox, effect='fade', dur=0.5, delay=0.3)
         self.notes(slide, item)
 
     def lay_section(self, item):
@@ -182,7 +252,8 @@ class Deck:
         if item.get('subtitle'):
             lines.append({'text': item['subtitle'], 'size': 15, 'color': ink,
                           'font': st['body_font'], 'ea': st.get('ea_font'), 'space_before': 10})
-        add_text(slide, MARGIN, Inches(2.9), Inches(11.5), Inches(1.8), lines)
+        box = add_text(slide, MARGIN, Inches(2.9), Inches(11.5), Inches(1.8), lines)
+        self.anim_step(box, effect='rise', dur=0.6, delay=0.1)
         self.notes(slide, item)
 
     def lay_agenda(self, item):
@@ -193,7 +264,9 @@ class Deck:
             lines.append({'text': f"{i:02d}   {t}", 'size': 17,
                           'color': self.s['ink'], 'font': self.s['body_font'],
                           'ea': self.s.get('ea_font'), 'space_after': 13})
-        add_text(slide, MARGIN, y + Inches(0.25), Inches(11.5), Inches(4.4), lines)
+        box = add_text(slide, MARGIN, y + Inches(0.25), Inches(11.5), Inches(4.4), lines)
+        for i in range(len(item.get('items', []))):
+            self.anim_step((box, (i, i)))
         self.footer(slide)
         self.notes(slide, item)
 
@@ -214,19 +287,23 @@ class Deck:
     def lay_bullets(self, item):
         slide = self.new_slide()
         y = self.header(slide, item['title'], item.get('kicker'))
-        add_text(slide, MARGIN, y + Inches(0.2), Inches(11.5), Inches(4.5),
-                 self._bullet_lines(item.get('bullets', [])))
+        bullets = item.get('bullets', [])
+        box = add_text(slide, MARGIN, y + Inches(0.2), Inches(11.5), Inches(4.5),
+                       self._bullet_lines(bullets))
+        for g in self._para_groups(bullets):
+            self.anim_step((box, g))
         if item.get('takeaway'):
             self._takeaway(slide, item['takeaway'])
         self.footer(slide)
         self.notes(slide, item)
 
     def _takeaway(self, slide, text):
-        add_rect(slide, MARGIN, Inches(6.28), Inches(11.49), Inches(0.52), self.s.get('surface', 'F2F2F2'))
-        add_rect(slide, MARGIN, Inches(6.28), Inches(0.06), Inches(0.52), self.s['accent'])
-        add_text(slide, MARGIN + Inches(0.22), Inches(6.39), Inches(11.1), Inches(0.34),
-                 [{'text': text, 'size': 13.5, 'bold': True, 'color': self.s['ink'],
-                   'font': self.s['body_font'], 'ea': self.s.get('ea_font')}])
+        bg = add_rect(slide, MARGIN, Inches(6.28), Inches(11.49), Inches(0.52), self.s.get('surface', 'F2F2F2'))
+        bar = add_rect(slide, MARGIN, Inches(6.28), Inches(0.06), Inches(0.52), self.s['accent'])
+        box = add_text(slide, MARGIN + Inches(0.22), Inches(6.39), Inches(11.1), Inches(0.34),
+                       [{'text': text, 'size': 13.5, 'bold': True, 'color': self.s['ink'],
+                         'font': self.s['body_font'], 'ea': self.s.get('ea_font')}])
+        self.anim_step(bg, bar, box, effect='fade', dur=0.5, delay=0.2)
 
     def lay_two_col(self, item):
         slide = self.new_slide()
@@ -242,8 +319,12 @@ class Deck:
                               'font': self.s['title_font'], 'ea': self.s.get('ea_font'),
                               'space_after': 9})
             lines += self._bullet_lines(col.get('bullets', []), size=14.5, detail_size=12)
-            add_text(slide, x, y + Inches(0.2), w, Inches(4.3), lines)
-        add_rect(slide, Inches(6.6), y + Inches(0.25), Pt(0.9), Inches(4.1), self.s.get('line', 'D9D9D9'))
+            box = add_text(slide, x, y + Inches(0.2), w, Inches(4.3), lines)
+            for g in self._para_groups(col.get('bullets', []),
+                                       has_heading=bool(col.get('heading'))):
+                self.anim_step((box, g))
+        div = add_rect(slide, Inches(6.6), y + Inches(0.25), Pt(0.9), Inches(4.1), self.s.get('line', 'D9D9D9'))
+        self.anim_step(div, effect='fade', dur=0.4, delay=0.1)
         if item.get('takeaway'):
             self._takeaway(slide, item['takeaway'])
         self.footer(slide)
@@ -261,6 +342,7 @@ class Deck:
                  'hbar': XL_CHART_TYPE.BAR_CLUSTERED, 'line': XL_CHART_TYPE.LINE_MARKERS}
         gf = slide.shapes.add_chart(types.get(ch.get('type', 'bar'), XL_CHART_TYPE.COLUMN_CLUSTERED),
                                     MARGIN, y + Inches(0.15), Inches(8.1), Inches(4.35), cd)
+        self.anim_step(gf, effect='wipe', dur=0.9, delay=0.15)
         chart = gf.chart
         chart.font.size = Pt(11)
         chart.font.name = self.s['body_font']
@@ -282,10 +364,11 @@ class Deck:
             pass
         side = item.get('side') or item.get('takeaway')
         if side:
-            add_text(slide, Inches(9.35), y + Inches(0.3), Inches(3.05), Inches(3.6),
-                     [{'text': side, 'size': 14.5, 'color': self.s['ink'],
-                       'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
-                       'line_spacing': 1.25}])
+            sbox = add_text(slide, Inches(9.35), y + Inches(0.3), Inches(3.05), Inches(3.6),
+                            [{'text': side, 'size': 14.5, 'color': self.s['ink'],
+                              'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
+                              'line_spacing': 1.25}])
+            self.anim_step(sbox, effect='fade', dur=0.5, delay=0.2)
         if item.get('source'):
             add_text(slide, MARGIN, Inches(6.62), Inches(11.5), Inches(0.3),
                      [{'text': item['source'], 'size': 9.5, 'color': self.s['muted'],
@@ -300,6 +383,7 @@ class Deck:
         rows, cols = len(t['rows']) + 1, len(t['headers'])
         gf = slide.shapes.add_table(rows, cols, MARGIN, y + Inches(0.2),
                                     Inches(11.49), Inches(0.5 * rows))
+        self.anim_step(gf, effect='fade', dur=0.55, delay=0.15)
         table = gf.table
         for j, htxt in enumerate(t['headers']):
             cell = table.cell(0, j)
@@ -332,7 +416,7 @@ class Deck:
         w = 11.49 / max(len(kpis), 1)
         for i, k in enumerate(kpis):
             x = MARGIN + Inches(w * i)
-            add_rect(slide, x, y + Inches(0.45), Inches(0.5), Inches(0.05), self.s['accent'])
+            bar = add_rect(slide, x, y + Inches(0.45), Inches(0.5), Inches(0.05), self.s['accent'])
             lines = [
                 {'text': k['value'], 'size': 40, 'bold': True, 'color': self.s['ink'],
                  'font': self.s['title_font'], 'ea': self.s.get('ea_font'), 'space_after': 4,
@@ -344,7 +428,8 @@ class Deck:
                 lines.append({'text': k['source'], 'size': 9.5, 'color': self.s['muted'],
                               'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
                               'space_before': 6})
-            add_text(slide, x, y + Inches(0.55), Inches(w - 0.35), Inches(2.2), lines)
+            box = add_text(slide, x, y + Inches(0.55), Inches(w - 0.35), Inches(2.2), lines)
+            self.anim_step(bar, box, dur=0.55)
         if item.get('takeaway'):
             self._takeaway(slide, item['takeaway'])
         self.footer(slide)
@@ -352,14 +437,15 @@ class Deck:
 
     def lay_quote(self, item):
         slide = self.new_slide()
-        add_rect(slide, MARGIN, Inches(2.2), Inches(0.07), Inches(1.9), self.s['accent'])
+        bar = add_rect(slide, MARGIN, Inches(2.2), Inches(0.07), Inches(1.9), self.s['accent'])
         lines = [{'text': item['quote'], 'size': 30, 'bold': True, 'color': self.s['ink'],
                   'font': self.s['title_font'], 'ea': self.s.get('ea_font'), 'line_spacing': 1.2}]
         if item.get('attribution'):
             lines.append({'text': item['attribution'], 'size': 14, 'color': self.s['muted'],
                           'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
                           'space_before': 16})
-        add_text(slide, MARGIN + Inches(0.4), Inches(2.2), Inches(10.8), Inches(2.6), lines)
+        box = add_text(slide, MARGIN + Inches(0.4), Inches(2.2), Inches(10.8), Inches(2.6), lines)
+        self.anim_step(bar, box, effect='rise', dur=0.6, delay=0.15)
         self.footer(slide)
         self.notes(slide, item)
 
@@ -370,17 +456,22 @@ class Deck:
         if not img_path.is_absolute():
             img_path = Path(self.d.get('_base', '.')) / img_path
         if img_path.exists():
-            slide.shapes.add_picture(str(img_path), Inches(6.1), y + Inches(0.15),
-                                     width=Inches(6.3), height=Inches(4.3))
+            pic = slide.shapes.add_picture(str(img_path), Inches(6.1), y + Inches(0.15),
+                                           width=Inches(6.3), height=Inches(4.3))
+            self.anim_step(pic, effect='wipe', dur=0.7, delay=0.15)
         else:
-            add_rect(slide, Inches(6.1), y + Inches(0.15), Inches(6.3), Inches(4.3),
-                     self.s.get('surface', 'F2F2F2'), self.s.get('line', 'D9D9D9'))
+            ph = add_rect(slide, Inches(6.1), y + Inches(0.15), Inches(6.3), Inches(4.3),
+                          self.s.get('surface', 'F2F2F2'), self.s.get('line', 'D9D9D9'))
             add_text(slide, Inches(6.35), y + Inches(2.1), Inches(5.8), Inches(0.4),
                      [{'text': f"[图片缺失: {item['image']}]", 'size': 12,
                        'color': self.s['muted'], 'font': self.s['body_font'],
                        'ea': self.s.get('ea_font')}])
-        add_text(slide, MARGIN, y + Inches(0.2), Inches(4.9), Inches(4.2),
-                 self._bullet_lines(item.get('bullets', []), size=14.5, detail_size=12))
+            self.anim_step(ph, effect='fade', dur=0.5, delay=0.15)
+        bullets = item.get('bullets', [])
+        bbox = add_text(slide, MARGIN, y + Inches(0.2), Inches(4.9), Inches(4.2),
+                        self._bullet_lines(bullets, size=14.5, detail_size=12))
+        for g in self._para_groups(bullets):
+            self.anim_step((bbox, g))
         if item.get('caption'):
             add_text(slide, Inches(6.1), Inches(6.5), Inches(6.3), Inches(0.3),
                      [{'text': item['caption'], 'size': 9.5, 'color': self.s['muted'],
@@ -398,7 +489,10 @@ class Deck:
             lines.append({'text': f"▪  {p}", 'size': 16, 'color': ink,
                           'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
                           'space_after': 10})
-        add_text(slide, MARGIN, Inches(2.3), Inches(11.5), Inches(3.4), lines)
+        box = add_text(slide, MARGIN, Inches(2.3), Inches(11.5), Inches(3.4), lines)
+        self.anim_step((box, (0, 0)), effect='rise', dur=0.6, delay=0.1)
+        for i in range(len(item.get('points', []))):
+            self.anim_step((box, (i + 1, i + 1)))
         self.notes(slide, item)
 
     def build(self, out):
@@ -413,6 +507,8 @@ class Deck:
             if fn is None:
                 raise SystemExit(f"unknown layout: {item.get('layout')}")
             fn(item)
+        if self.motion_on:
+            self._inject_motion()
         self.prs.save(out)
         return out
 
@@ -423,6 +519,9 @@ def main():
     ap.add_argument('--style', default='swiss-grid')
     ap.add_argument('--out', default=None)
     ap.add_argument('--gallery', action='store_true')
+    ap.add_argument('--motion', choices=['on', 'off'], default=None,
+                    help='on: transitions + entrance animations; off: static slides. '
+                         'Default: deck.json "motion" decides, else static.')
     args = ap.parse_args()
     proj = Path(args.project)
     deck = load_json(proj / 'deck.json')
@@ -438,8 +537,9 @@ def main():
         if brand_file.exists():
             style.update(load_json(brand_file).get('tokens', {}))
         out = args.out if (args.out and len(styles) == 1) else str(outdir / f"{name}.pptx")
-        Deck(deck, style).build(out)
-        print(f"built {out}")
+        motion_cfg = resolve_config(style.get('motion'), deck.get('motion'), args.motion)
+        Deck(deck, style, motion_cfg).build(out)
+        print(f"built {out}" + (' [motion]' if motion_cfg.get('enabled') else ''))
 
 
 if __name__ == '__main__':
