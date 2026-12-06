@@ -45,3 +45,10 @@ Analyst Academy《How to Build PowerPoint Slides Like a Graphic Designer》6,079
 图表叙事规则（METHOD.md「图表叙事」）来源：Cole Nussbaumer Knaflic
 《Storytelling with Data》（灰掉一切、只彩色故事线）与 Edward Tufte
 的数据墨水比（去网格线等 chartjunk），均为公开出版物的方法论引用。
+
+2026 趋势调研（METHOD.md「2026 趋势：采纳与拒绝」）来源：VisualBest
+《Presentation Design Trends 2026》（含明确的 adopt/avoid 判定）、
+WGSN × Coloro 2026 年度色 Transformative Teal（Coloro 092-37-14）、
+Pantone 2026 年度色 Cloud Dancer、European Accessibility Act（2025-06
+起执法）、Google Material 3 Expressive（2025-05 发布）。只借鉴其公开
+的设计结论，不含其模板与素材文件。

@@ -188,6 +188,12 @@ def embed_svg(pic, slide, svg_blob):
     svgBlip.set(qn('r:embed'), rId)
 
 
+def set_alt(pic, text):
+    """Alt text on pictures — accessibility baseline (screen readers, EAA era)."""
+    if pic is not None and text:
+        pic._element.nvPicPr.cNvPr.set('descr', text)
+
+
 def duotone_path(src, ink_hex, bg_hex):
     """Map a photo's luminance onto the style's ink->bg ramp (Sander's
     recolor-to-palette trick), cached in /tmp by content key."""
@@ -365,7 +371,7 @@ class Deck:
         if item.get('kicker'):
             lines.append({'text': item['kicker'], 'size': 15, 'bold': True, 'color': st['accent'],
                           'font': st['body_font'], 'ea': st.get('ea_font'), 'space_after': 12})
-        lines.append({'text': item['title'], 'size': 36, 'bold': True, 'color': ink,
+        lines.append({'text': item['title'], 'size': 40, 'bold': True, 'color': ink,
                       'font': st['title_font'], 'ea': st.get('ea_font'), 'line_spacing': 1.1})
         if item.get('subtitle'):
             lines.append({'text': item['subtitle'], 'size': 15, 'color': ink,
@@ -503,7 +509,8 @@ class Deck:
             plot = chart.plots[0]
             if not is_line:
                 plot.gap_width = 70
-            if ch.get('labels'):  # direct value labels beat axis-reading
+            if ch.get('labels', hl is not None):  # direct labels beat axis-reading;
+                    # default ON when a highlight story is set (2026 data-viz norm)
                 plot.has_data_labels = True
                 dl = plot.data_labels
                 dl.font.size = Pt(10.5)
@@ -615,6 +622,7 @@ class Deck:
         if img_path.exists():
             pic = slide.shapes.add_picture(str(img_path), Inches(6.1), y + Inches(0.15),
                                            width=Inches(6.3), height=Inches(4.3))
+            set_alt(pic, item.get('caption') or item.get('title', ''))
             self.anim_step(pic, effect='wipe', dur=0.7, delay=0.15)
         else:
             ph = add_rect(slide, Inches(6.1), y + Inches(0.15), Inches(6.3), Inches(4.3),
@@ -662,6 +670,7 @@ class Deck:
                 crop = (1 - r / target) / 2
                 pic.crop_top = crop
                 pic.crop_bottom = crop
+            set_alt(pic, item.get('title', ''))
         ov = add_rect(slide, 0, 0, EMU_W, EMU_H, '000000')
         darkness = max(0, min(90, int(item.get('overlay', 55))))
         if item.get('gradient', True) and pic is not None:
@@ -713,6 +722,7 @@ class Deck:
                     embed_svg(pic, slide, blob)
                 except Exception:
                     pic = pic  # PNG fallback alone is still a valid figure
+                set_alt(pic, item.get('caption') or item.get('title', ''))
                 self.anim_step(pic, effect='fade', dur=0.7, delay=0.15)
         if pic is None:
             ph = add_rect(slide, MARGIN, box_y, Inches(11.49), box_h, self.s['surface'])

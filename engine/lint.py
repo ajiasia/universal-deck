@@ -111,6 +111,10 @@ def lint(project, style_name):
     cra = contrast(style['accent'], style['bg'])
     if cra < 3.0:
         p1.append(f"style {style_name}: accent/bg contrast {cra:.2f} < 3.0 (large text only)")
+    crm = contrast(style['muted'], style['bg'])
+    if crm < 4.5:  # muted carries footers/captions/sources — small text, full floor
+        p1.append(f"style {style_name}: muted/bg contrast {crm:.2f} < 4.5 "
+                  f"(muted is small text: footer, caption, source)")
 
     prev_lay = None
     for idx, s in enumerate(deck.get('slides', []), 1):
@@ -150,6 +154,9 @@ def lint(project, style_name):
                 p0.append(f"{tag}: chart categories > {cap['categories']}")
             if len(ch.get('series', [])) > cap['series']:
                 p0.append(f"{tag}: chart series > {cap['series']}")
+            if len(ch.get('series', [])) >= 3 and ch.get('highlight') is None:
+                p1.append(f"{tag}: 3 series and no highlight — one chart, one message; "
+                          f"set \"highlight\" to the story series")
         if lay == 'table':
             t = s.get('table', {})
             if len(t.get('rows', [])) > cap['rows'] or len(t.get('headers', [])) > cap['cols']:

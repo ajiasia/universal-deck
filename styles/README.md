@@ -10,6 +10,7 @@
 | `carbon-tech` | Carbon 科技 · IBM Carbon | IBM Carbon：2x 网格、8px 基数、灰阶主导，蓝色只给交互与重点数据。 |
 | `chalkboard` | 黑板 · Chalkboard | 深绿黑板上的白粉笔和一支黄粉笔，唯一的深色学术风格。 |
 | `consulting-navy` | 咨询藏青 · McKinsey Style | 麦肯锡式咨询：每页顶部一句完整结论，蓝色一页只出现一次，页脚必带来源。 |
+| `deep-teal` | 深青大地 · Deep Teal | 2026 年度色 Transformative Teal：冷调鼠尾草白底（非奶油黄）、深青锚点、陶土第二系列，适合健康、可持续、新消费。 |
 | `emerald-velvet` | 祖母绿金 · Emerald Velvet | 公认奢华配色：整幅祖母绿封面，内页奶油底绿锚点、金点缀，适合健康养生、高端餐饮、酒店文旅。 |
 | `fluent-office` | Fluent 办公 · Microsoft Fluent 2 | 微软 Fluent 2：中性灰分层、品牌蓝只做主操作，生产力型密集排版。 |
 | `huawei-red` | 华为红 · Huawei Corporate | 华为企业汇报：白灰底，红只做锚点（标题方块、目录栏、关键数字、箭头），红面积 ≤10%。 |
