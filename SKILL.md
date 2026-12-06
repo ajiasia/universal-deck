@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 0.12.0
+version: 0.13.0
 license: MIT
 ---
 
@@ -197,6 +197,8 @@ python3 engine/lint.py  <project> --style <name>       # 门禁（P0 必须清�
 python3 engine/build_pptx.py <project> --style <name>  # 出稿到 <project>/out/<name>.pptx
 python3 engine/build_pptx.py <project> --style <name> --motion on   # 动画版（转场+入场动画）
 python3 engine/build_pptx.py <project> --gallery       # 21 种风格各出一份，供挑风格
+python3 engine/audit_color.py <name> <slide-png-dir> --deck <project>/deck.json
+                                                       # 60-30-10 像素实测（自检，非门禁）
 ```
 
 ## 反 AI 味清单（交付前自问）
