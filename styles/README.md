@@ -6,7 +6,7 @@
 |---|---|---|
 | `blueprint` | 蓝图 · Blueprint | baoyu 默认风：网格 + 冷色 + 技术感，适合架构与系统设计讲解。 |
 | `bold-editorial` | 大胆编辑 · Bold Editorial | baoyu 发布会风：干净底 + 高饱和锚点色 + 杂志式大标题，适合产品发布与 keynote。 |
-| `burgundy` | 勃艮第酒红 · Burgundy | 公认奢华配色：酒红锚点 + 铜次级 + 奶油底，胡桃褐黑墨色，适合酒类、heritage、金融信托。 |
+| `burgundy` | 勃艮第酒红 · Burgundy | 深酒红暗场（非市面通行的奶油底）：酒红掺黑做底、象牙字、亮铜锚点，正酒红只做封面，适合酒类、heritage、晚间庆典。 |
 | `carbon-tech` | Carbon 科技 · IBM Carbon | IBM Carbon：2x 网格、8px 基数、灰阶主导，蓝色只给交互与重点数据。 |
 | `chalkboard` | 黑板 · Chalkboard | 深绿黑板上的白粉笔和一支黄粉笔，唯一的深色学术风格。 |
 | `consulting-navy` | 咨询藏青 · McKinsey Style | 麦肯锡式咨询：每页顶部一句完整结论，蓝色一页只出现一次，页脚必带来源。 |

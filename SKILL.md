@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 0.8.0
+version: 0.8.1
 license: MIT
 ---
 
@@ -107,7 +107,7 @@ data 类别 ≤8、系列 ≤3；table ≤7 行 × 6 列；kpi ≤4 个；quote 
 | 产品文档、知识分享、SaaS 演示 | `notion-doc` | baoyu notion |
 | 奢侈品、品牌发布、庆典 | `noir-gold` | 公认奢华配色·黑金 |
 | 健康养生、高端餐饮、酒店文旅 | `emerald-velvet` | 公认奢华配色·祖母绿金 |
-| 酒类、文创 heritage、金融信托 | `burgundy` | 公认奢华配色·勃艮第 |
+| 酒类、文创 heritage、金融信托 | `burgundy` | 深酒红暗场·勃艮第 |
 | 艺术展、设计、时尚发布 | `klein-blue` | 克莱因蓝 + 奶油白 |
 
 20 种风格的 token 与硬规则在 `styles/<name>/STYLE.md` + `style.json`。
