@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 0.8.2
+version: 0.9.0
 license: MIT
 ---
 
@@ -34,7 +34,11 @@ license: MIT
 4. **标题是结论句**：除封面/章节/目录外，每页标题必须是一句完整的结论
    （Action Title），禁止「概述 / 背景 / 总结」这类主题式标题。
 5. **P0 不过不交付**：`engine/lint.py` 的 P0（占位符泄露、对比度、容量溢出、
-   未登记数字、字体超过 2 种）任何一条失败，先修再交。
+   未登记数字、字体超过 2 种、图片缺失或未授权）任何一条失败，先修再交。
+6. **图片必须有来源**：取图优先级——用户自备 > 文生图生成 > 明确免费商用
+   图库（Wikimedia Commons / Openverse / Unsplash / Pexels 等）。每张图登记
+   `assets.json`（source / license，CC 类还要 credit 署名）；来源不明的网图
+   一律不许扒进 deck。用户自己的图片在 user_data 页豁免登记。
 
 ## 工作流
 
@@ -42,6 +46,7 @@ license: MIT
 - [ ] 1. 澄清：主题、受众、场合、时长、已有素材（文档/数据/公司模板/logo）
 - [ ] 2. 内容层：把素材整理成 deck.json（先标题后内容，标题先给用户确认 = 幽灵稿）
 - [ ] 3. 登记 facts.json：引用的外部数字写清 value / display / source；用户提供的数据标 user_data 豁免，不登记不标注
+- [ ] 3b. 登记 assets.json：每张配图写清 source / license（见铁律 6）；没有图先按优先级取图，不许用来源不明的网图
 - [ ] 4. 选风格：按信号自动推荐（见下表）；拿不准就用同 1 页内容出 3 种样张让用户挑
 - [ ] 5. 规划：engine/plan.py 生成 plan.json，容量超限在大纲阶段就换版式
 - [ ] 6. 构建：engine/build_pptx.py 生成 .pptx（可 --gallery 一次出全部 20 种）；

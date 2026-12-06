@@ -58,6 +58,10 @@
   图表和表格的原始数据自带出处行（source 字段），不重复登记。
   用户自己提供的数据不在此列：不登记、不标注出处（deck.json 标
   `"user_data": true` 豁免门禁与来源行要求）——出处标记只加在引用别处的数据上。
+- 图片同理（assets.json 是图片版的 facts）：取图优先级 用户自备 > 文生图 >
+  明确免费商用的图库（Wikimedia Commons / Openverse / Unsplash / Pexels）；
+  每张图登记 source / license，CC-BY / CC-BY-SA 必须写 credit 并在图注或
+  末页署名；来源不明的网图禁止使用，lint 对未授权 license 直接 P0。
 - 用户素材里没有的数字、案例、引语，一律不许编造；缺数据就留
   「待补充：需要 XX 数据」在讲稿备注里，而不是在台面上放假数。
 - 引用原话用 quote 版式并写明出处；转述不许加引号。

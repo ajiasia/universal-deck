@@ -3,10 +3,12 @@
 
 P0 (fail): placeholder leak, contrast below WCAG floor, layout capacity overflow,
            unregistered numbers when facts.json is present, >2 font families in style,
-           emoji in slide text (loudest AI tell).
+           emoji in slide text (loudest AI tell), missing image file, image with an
+           unusable license in assets.json.
 P1 (warn): generic (non-assertion) titles, anti-slop phrases, missing speaker notes,
            missing source on data/table/kpi slides, near-identical bullet lengths,
-           same layout on consecutive slides (AI-flavor monotony).
+           same layout on consecutive slides (AI-flavor monotony), image not
+           registered in assets.json, CC image without attribution credit.
 
 Usage: python3 engine/lint.py <project_dir> [--style <name>]
 Exit code 1 when any P0 fails.
@@ -40,6 +42,11 @@ SLOP = ['赋能', '颠覆', '革命性', '里程碑', '新篇章', '综上所述
         'delve', 'ever-evolving', 'unlock', 'harness']
 EMOJI = re.compile(r'[\U0001F000-\U0001FAFF\u2728\u2764\uFE0F]')
 PLACEHOLDERS = ['TODO', 'TBD', 'lorem', 'Lorem', '{{', '}}', 'xxx', 'XXX', '待补充', '占位']
+# Image licenses the gate accepts; anything else (or a missing entry) means
+# the picture's provenance is unknown — the image twin of facts.json.
+ALLOWED_LICENSES = {'user', 'generated', 'cc0', 'public-domain', 'cc-by',
+                    'cc-by-sa', 'free-commercial'}
+CREDIT_LICENSES = {'cc-by', 'cc-by-sa'}
 
 
 def lum(hexstr):
@@ -80,6 +87,10 @@ def lint(project, style_name):
     ff = proj / 'facts.json'
     if ff.exists():
         facts = json.loads(ff.read_text(encoding='utf-8'))
+    assets = {}
+    af = proj / 'assets.json'
+    if af.exists():
+        assets = json.loads(af.read_text(encoding='utf-8'))
     fact_displays = {v.get('display', '') for v in facts.values()} | set(facts.keys())
     p0, p1 = [], []
 
@@ -140,6 +151,27 @@ def lint(project, style_name):
             p0.append(f"{tag}: kpis > {cap['kpis']}")
         if lay == 'quote' and len(s.get('quote', '')) > cap['quote']:
             p0.append(f"{tag}: quote {len(s.get('quote',''))} chars > capacity {cap['quote']}")
+        # image provenance (the facts.json gate, for pictures): the file must
+        # exist, and unless the slide is the user's own material it must be
+        # registered in assets.json with a usable license. Never scrape an
+        # image of unknown provenance into a deck.
+        if lay in ('image', 'image-full') and s.get('image'):
+            img = s['image']
+            if not (proj / img).exists():
+                p0.append(f"{tag}: image file missing: {img}")
+            elif not s.get('user_data'):
+                reg = assets.get(img)
+                if reg is None:
+                    p1.append(f"{tag}: image not registered in assets.json: {img} "
+                              f"(register source + license)")
+                else:
+                    lic = str(reg.get('license', '')).strip().lower()
+                    if lic not in ALLOWED_LICENSES:
+                        p0.append(f"{tag}: image license '{reg.get('license')}' not usable: {img} "
+                                  f"(allowed: user / generated / CC0 / public-domain / "
+                                  f"CC-BY / CC-BY-SA / free-commercial)")
+                    elif lic in CREDIT_LICENSES and not reg.get('credit'):
+                        p1.append(f"{tag}: {lic.upper()} image without attribution credit: {img}")
 
         text = all_text(s)
         for ph in PLACEHOLDERS:
