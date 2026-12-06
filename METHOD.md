@@ -35,6 +35,15 @@
 | 几个关键数字 | kpi 版式（每个数字带 source） | 仪表盘、装饰性大数字 |
 | 精确查数 | table 版式 | 图表（读不出准数） |
 
+图表叙事（Knaflic《Storytelling with Data》+ Tufte 数据墨水比）：
+- **灰掉一切，只彩色故事线**：chart 里写 `"highlight": 系列序号`，其余系列
+  自动变浅灰，故事系列用 accent——这是数据演示里最强的一招；
+  没有单一故事线就不要设 highlight，全彩色平均用力等于没重点。
+- 引擎已默认去数值轴网格线、柱间距收紧到 70；精确数值重要时加
+  `"labels": true` 直接标在柱/点上，别让听众回轴上读数。
+- 类别比较先按值排序（时间顺序除外）；柱状图从 0 起（引擎默认），
+  折线可以不起 0 但要在侧栏写明口径。
+
 ## 内容纪律（借 academic_niceslides 的取证规则，推广到商业内容）
 
 - 每个数字登记进 facts.json：value / display / source 三件套。
@@ -79,10 +88,14 @@ Analyst Academy《Build Slides Like a Graphic Designer》6,079 赞。
 1. **60-30-10 配色**（PAPAYA）：主色 60% / 辅色 30% / 强调色 10%；
    强调色高饱和只做焦点。本 skill 的 bg/surface ≈ 60、ink/muted ≈ 30、
    accent ≤ 10 就是这条的 token 化。
-2. **深色舞台 + 全幅图**（Luis / Leila）：电影感 = 大图铺满 + 半透明黑叠层
+2. **深色舞台 + 全幅图**（Luis / Leila）：电影感 = 大图铺满 + 暗色叠层
    + 白色大字，文字色可以从图里取。引擎 `image-full` 版式就是它
-   （cover-fit 裁切不拉伸，`overlay` 控制叠层浓度）；留白不一定是白色，
-   任何纯色或虚化背景都算留白。
+   （cover-fit 裁切不拉伸；叠层默认是上轻下重的渐变 scrim，
+   `overlay` 控制底部浓度，`"gradient": false` 退回平色叠层；
+   `"duotone": true` 把照片按当前风格的 ink→bg 双色调重着色，
+   让图和配色长成一体——Sander 的 recolor 手法）；留白不一定是白色，
+   任何纯色或虚化背景都算留白。构图按三分法：主体别放正中，
+   标题区（左下）要留出相对干净的画面。
 3. **字距与字重三级**（Luis / Sander）：kicker 拉开字距（引擎 cover 与
    image-full 的 kicker 已带 spc）；标题重、正文轻、重点词加粗——
    正文内部的关键词用 `**…**` 加粗，是标题之下的第二层级

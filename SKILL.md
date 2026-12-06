@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 0.5.0
+version: 0.6.0
 license: MIT
 ---
 
@@ -61,12 +61,12 @@ license: MIT
     {"layout": "section", "kicker": "01", "title": "…"},
     {"layout": "bullets", "title": "结论句", "bullets": [{"text": "…", "detail": "…"}], "takeaway": "…"},
     {"layout": "two-col", "title": "结论句", "columns": [{"heading": "…", "bullets": []}, {"heading": "…", "bullets": []}], "takeaway": "…"},
-    {"layout": "data",    "title": "结论句", "chart": {"type": "bar|line|hbar", "categories": [], "series": [{"name": "…", "values": []}]}, "side": "侧栏解读", "source": "数据来源：…"},
+    {"layout": "data",    "title": "结论句", "chart": {"type": "bar|line|hbar", "categories": [], "series": [{"name": "…", "values": []}], "highlight": 0, "labels": false}, "side": "侧栏解读", "source": "数据来源：…"},
     {"layout": "table",   "title": "结论句", "table": {"headers": [], "rows": [[]]}, "source": "…"},
     {"layout": "kpi",     "title": "结论句", "kpis": [{"value": "32%", "label": "…", "source": "…"}], "takeaway": "…"},
     {"layout": "quote",   "quote": "…", "attribution": "…"},
     {"layout": "image",   "title": "结论句", "image": "assets/x.png", "bullets": [], "caption": "图注"},
-    {"layout": "image-full", "title": "大字短句", "image": "assets/x.jpg", "kicker": "章节", "subtitle": "", "overlay": 45},
+    {"layout": "image-full", "title": "大字短句", "image": "assets/x.jpg", "kicker": "章节", "subtitle": "", "overlay": 55, "duotone": false},
     {"layout": "closing", "title": "…", "points": ["…", "…", "…"]}
   ]
 }
@@ -77,8 +77,10 @@ data 类别 ≤8、系列 ≤3；table ≤7 行 × 6 列；kpi ≤4 个；quote 
 完整表在 `engine/lint.py` 的 `CAPACITY`。
 
 写作提示：bullets 正文里用 `**关键词**` 给重点词加粗（第二层级，见 METHOD
-「高级感配方」）；`image-full` 是全幅图 + 暗叠层 + 大字的电影感章节页，
-图会被 cover-fit 裁切铺满不拉伸，`overlay` 是叠层浓度（默认 45）。
+「高级感配方」）；`image-full` 是全幅图 + 渐变暗叠层 + 大字的电影感章节页，
+图会被 cover-fit 裁切铺满不拉伸，`overlay` 是叠层底部浓度（默认 55），
+`duotone: true` 可把照片按风格色双色调重着色；data 图表用
+`"highlight": 序号` 把非故事系列灰化（见 METHOD「图表叙事」）。
 
 ## 选风格（信号 → 风格）
 

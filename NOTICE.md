@@ -41,3 +41,7 @@ Slides by Sander《How to make a good PowerPoint slide》17,617 赞、
 PAPAYA 電腦教室《如何找出好配色》10,552 赞、
 Analyst Academy《How to Build PowerPoint Slides Like a Graphic Designer》6,079 赞。
 只借鉴其公开讲解的设计原则，不含其模板与素材文件。
+
+图表叙事规则（METHOD.md「图表叙事」）来源：Cole Nussbaumer Knaflic
+《Storytelling with Data》（灰掉一切、只彩色故事线）与 Edward Tufte
+的数据墨水比（去网格线等 chartjunk），均为公开出版物的方法论引用。

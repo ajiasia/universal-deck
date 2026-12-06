@@ -21,7 +21,7 @@ from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.chart.data import CategoryChartData
 from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION
-from pptx.oxml.ns import qn
+from pptx.oxml.ns import qn, nsdecls
 from pptx.oxml import parse_xml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -112,6 +112,49 @@ def set_fill_alpha(shape, opacity_pct):
         return
     clr.append(clr.makeelement(qn('a:alpha'),
                                {'val': str(int(opacity_pct * 1000))}))
+
+
+def set_gradient_overlay(shape, top_opacity, bottom_opacity, color='000000'):
+    """Vertical black gradient (light at top, dark at bottom) — the cinematic
+    scrim behind bottom-anchored titles; replaces the shape's flat fill."""
+    spPr = shape._element.spPr
+    for tag in ('a:noFill', 'a:solidFill', 'a:gradFill', 'a:blipFill',
+                'a:pattFill', 'a:grpFill'):
+        for el in spPr.findall(qn(tag)):
+            spPr.remove(el)
+    grad = parse_xml(
+        f'<a:gradFill {nsdecls("a")} rotWithShape="1"><a:gsLst>'
+        f'<a:gs pos="0"><a:srgbClr val="{color}">'
+        f'<a:alpha val="{int(top_opacity * 1000)}"/></a:srgbClr></a:gs>'
+        f'<a:gs pos="100000"><a:srgbClr val="{color}">'
+        f'<a:alpha val="{int(bottom_opacity * 1000)}"/></a:srgbClr></a:gs>'
+        f'</a:gsLst><a:lin ang="5400000" scaled="1"/></a:gradFill>')
+    ln = spPr.find(qn('a:ln'))
+    if ln is not None:
+        ln.addprevious(grad)
+    else:
+        spPr.append(grad)
+
+
+def duotone_path(src, ink_hex, bg_hex):
+    """Map a photo's luminance onto the style's ink->bg ramp (Sander's
+    recolor-to-palette trick), cached in /tmp by content key."""
+    import hashlib, tempfile
+    from PIL import Image as PILImage
+    src = Path(src)
+    key = hashlib.md5(f'{src}|{ink_hex}|{bg_hex}|{src.stat().st_mtime}'.encode()
+                      ).hexdigest()[:12]
+    out = Path(tempfile.gettempdir()) / f'ud-duotone-{key}.jpg'
+    if out.exists():
+        return out
+    ik = [int(ink_hex[i:i + 2], 16) for i in (0, 2, 4)]
+    bgc = [int(bg_hex[i:i + 2], 16) for i in (0, 2, 4)]
+    lut = []
+    for chn in range(3):
+        lut += [round(ik[chn] + (bgc[chn] - ik[chn]) * v / 255)
+                for v in range(256)]
+    PILImage.open(src).convert('RGB').point(lut).save(out, quality=88)
+    return out
 
 
 class Deck:
@@ -385,13 +428,39 @@ class Deck:
             chart.legend.font.size = Pt(11)
         palette = [self.s['accent'], self.s['ink'], self.s['muted'],
                    self.s.get('accent2', self.s['accent'])]
+        # Data storytelling (Knaflic): with "highlight": i set, every other
+        # series goes neutral gray and only the story series keeps the accent.
+        hl = ch.get('highlight')
+        is_line = ch.get('type') == 'line'
         for i, ser in enumerate(chart.series):
-            ser.format.fill.solid()
-            ser.format.fill.fore_color.rgb = C(palette[i % len(palette)])
+            grayed = hl is not None and i != hl
+            col = ('D9D9D9' if grayed else
+                   self.s['accent'] if hl is not None else palette[i % len(palette)])
+            if is_line:
+                ser.format.line.color.rgb = C(col)
+                ser.format.line.width = Pt(1.75 if grayed else 2.75)
+                ser.smooth = False
+            else:
+                ser.format.fill.solid()
+                ser.format.fill.fore_color.rgb = C(col)
+        try:
+            plot = chart.plots[0]
+            if not is_line:
+                plot.gap_width = 70
+            if ch.get('labels'):  # direct value labels beat axis-reading
+                plot.has_data_labels = True
+                dl = plot.data_labels
+                dl.font.size = Pt(10.5)
+                dl.font.name = self.s['body_font']
+                dl.font.color.rgb = C(self.s['ink'])
+                dl.number_format = '0'
+                dl.number_format_is_linked = False
+        except Exception:
+            pass
         try:
             chart.value_axis.tick_labels.font.size = Pt(11)
             chart.category_axis.tick_labels.font.size = Pt(11)
-            chart.value_axis.has_major_gridlines = True
+            chart.value_axis.has_major_gridlines = False  # Tufte: kill chartjunk
         except Exception:
             pass
         side = item.get('side') or item.get('takeaway')
@@ -514,7 +583,9 @@ class Deck:
     def lay_image_full(self, item):
         """Full-bleed photo + dark overlay + big type — the 'cinematic' slide
         from the most-liked YouTube presentation tutorials (Luis Urrutia).
-        item: {image, kicker, title, subtitle, overlay (darkness 0-90, default 45)}"""
+        item: {image, kicker, title, subtitle, overlay (bottom darkness 0-90,
+        default 55; gradient scrim unless "gradient": false), duotone: true
+        recolors the photo onto the style's ink->bg ramp}"""
         from PIL import Image as PILImage
         slide = self.new_slide(self.s['ink'])
         img_path = Path(item['image'])
@@ -522,6 +593,8 @@ class Deck:
             img_path = Path(self.d.get('_base', '.')) / img_path
         pic = None
         if img_path.exists():
+            if item.get('duotone'):
+                img_path = duotone_path(img_path, self.s['ink'], self.s['bg'])
             iw, ih = PILImage.open(img_path).size
             pic = slide.shapes.add_picture(str(img_path), 0, 0, EMU_W, EMU_H)
             target, r = EMU_W / EMU_H, iw / ih
@@ -534,7 +607,11 @@ class Deck:
                 pic.crop_top = crop
                 pic.crop_bottom = crop
         ov = add_rect(slide, 0, 0, EMU_W, EMU_H, '000000')
-        set_fill_alpha(ov, max(0, min(90, int(item.get('overlay', 45)))))
+        darkness = max(0, min(90, int(item.get('overlay', 55))))
+        if item.get('gradient', True) and pic is not None:
+            set_gradient_overlay(ov, max(0, darkness - 45), darkness)
+        else:
+            set_fill_alpha(ov, darkness)
         lines = []
         if item.get('kicker'):
             lines.append({'text': item['kicker'], 'size': 13, 'bold': True,

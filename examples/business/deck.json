@@ -99,7 +99,8 @@
       ]
      }
     ],
-    "type": "bar"
+    "type": "bar",
+    "highlight": 1
    },
    "layout": "data",
    "note": "讲图的方法：先说结论（标题），再指四季度的柱子，最后落到侧栏那句话。",
