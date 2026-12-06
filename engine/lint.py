@@ -247,7 +247,7 @@ def lint(project, style_name):
                               f"a row of bordered boxes is the loudest diagram "
                               f"tell; recompose openly (baseline + numerals + "
                               f"whitespace, no box array)")
-                # diagram complexity budget (diagram-design, loose lines):
+                # diagram complexity budget (loose lines):
                 # accent is a focal system, not a paint bucket; a diagram
                 # needing 30 labels is two diagrams
                 n_acc = svg_text.count('{{ACCENT}}')
@@ -365,7 +365,7 @@ def lint(project, style_name):
         p1.append(f"deck: {len(tilted)}/{n_slides} slides carry a tilt — a break "
                   f"on every page is not a break, it is noise; keep one tilted "
                   f"element on at most a third of the pages")
-    # eyebrow discipline (hallmark's tell): a kicker above every heading
+    # eyebrow discipline: a kicker above every heading
     # is a template reflex — kickers mark real chapters, not every page
     content = [s for s in deck.get('slides', [])
                if s.get('layout') not in ('cover', 'closing', 'image-full')]

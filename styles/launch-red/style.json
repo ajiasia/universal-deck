@@ -1,14 +1,14 @@
 {
   "bg": "FFFFFF",
-  "ink": "161616",
-  "muted": "525252",
-  "accent": "0F62FE",
-  "accent2": "161616",
-  "surface": "F4F4F4",
+  "ink": "191919",
+  "muted": "666666",
+  "accent": "CF0A2C",
+  "accent2": "191919",
+  "surface": "F5F5F5",
   "line": "E0E0E0",
   "title_font": "Arial",
   "body_font": "Arial",
   "ea_font": "Microsoft YaHei",
   "cover": "band",
-  "name": "carbon-tech"
+  "name": "launch-red"
 }

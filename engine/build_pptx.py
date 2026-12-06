@@ -141,7 +141,7 @@ ICON_DIR = Path(__file__).resolve().parent.parent / 'icons'
 
 
 def icon_png(name, hex_color):
-    """Render a bundled stroke icon (Tabler, MIT) in one flat style color.
+    """Render a bundled stroke icon (MIT-licensed) in one flat style color.
     Icons are pictograms, not text: they ship as high-res PNGs tinted in a
     single token color — never multicolor, never emoji-style fills."""
     import hashlib, tempfile
@@ -413,8 +413,8 @@ class Deck:
     def notes(self, slide, item):
         note = item.get('note')
         if isinstance(note, dict):
-            # Structured speaker contract (borrowed from guizang's presenter
-            # mode): purpose / points / transition / planned seconds. The
+            # Structured speaker contract (the presenter-mode contract):
+            # purpose / points / transition / planned seconds. The
             # duration budget feeds back into page count and density.
             parts = []
             if note.get('purpose'):
@@ -531,8 +531,8 @@ class Deck:
 
     @staticmethod
     def _split_bold(text):
-        """'a **key** b' -> [(text, is_bold), ...] — McKinsey-style keyword
-        bolding inside a bullet (second hierarchy layer, Analyst Academy)."""
+        """'a **key** b' -> [(text, is_bold), ...] — consulting-style keyword
+        bolding inside a bullet (second hierarchy layer)."""
         return [(p, i % 2 == 1) for i, p in enumerate(text.split('**')) if p]
 
     def _bullet_lines(self, bullets, size=15.5, detail_size=12.5):

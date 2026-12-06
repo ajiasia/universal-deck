@@ -7,7 +7,7 @@
 - 标题粗黑大字，允许轻微错版式的色块偏移
 - 忌光滑渐变，要纸感和印刷感
 
-来源：academic_niceslides 双色孔版。token 见同目录 style.json；改色改字体只改 style.json，不要改引擎。
+来源：孔版印刷的双色工艺传统。token 见同目录 style.json；改色改字体只改 style.json，不要改引擎。
 
 ## 破功条件
 出现以下任一情况，即视为跑偏本风格，评审时打回：

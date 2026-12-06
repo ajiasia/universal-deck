@@ -7,7 +7,7 @@
 - 密度放低，一页一个知识点，留出呼吸感
 - 适合教学、培训、科普讲解
 
-来源：academic_niceslides 黑板 + baoyu chalkboard。token 见同目录 style.json；改色改字体只改 style.json，不要改引擎。
+来源：黑板粉笔的教学排版传统。token 见同目录 style.json；改色改字体只改 style.json，不要改引擎。
 
 ## 破功条件
 出现以下任一情况，即视为跑偏本风格，评审时打回：

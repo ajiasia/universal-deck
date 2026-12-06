@@ -1,13 +1,13 @@
 # 大胆编辑 · Bold Editorial
 
-baoyu 发布会风：干净底 + 高饱和锚点色 + 杂志式大标题，适合产品发布与 keynote。
+发布会风：干净底 + 高饱和锚点色 + 杂志式大标题，适合产品发布会。
 
 ## 硬规则
 - 封面用 split 色块压住场面，正文页回到白底克制
 - 大标题敢给，正文密度反而要降
 - 一页一个爆点，其余元素给它让路
 
-来源：baoyu-slide-deck bold-editorial 预设。token 见同目录 style.json；改色改字体只改 style.json，不要改引擎。
+来源：杂志编辑排版传统。token 见同目录 style.json；改色改字体只改 style.json，不要改引擎。
 
 ## 破功条件
 出现以下任一情况，即视为跑偏本风格，评审时打回：

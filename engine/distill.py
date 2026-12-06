@@ -2,9 +2,8 @@
 """Distill a new style draft from a reference: a .pptx the user likes,
 or a reference image (poster / screenshot / photo).
 
-Borrowed from ppt-master's Create Template route and slide-maker's
-brand extraction — with our discipline bolted on: a distilled palette is
-a DRAFT, never a style. It lands in distilled/<name>/ with an audit
+The template-distillation route, with our discipline bolted on: a
+distilled palette is a DRAFT, never a style. It lands in distilled/<name>/ with an audit
 report (contrast gates + role mapping); only a draft that passes the
 same gates as the built-in styles may be promoted into styles/ with
 --promote. Extraction is evidence-based: colors and fonts are counted

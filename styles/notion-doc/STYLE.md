@@ -7,7 +7,7 @@ Notion 式文档感：暖灰纸面、细分隔线、信息密度高但呼吸感�
 - 强调色只给链接式重点和当前状态
 - 适合知识型、产品型长内容拆页
 
-来源：baoyu-slide-deck notion 预设 + Notion 产品视觉。token 见同目录 style.json；改色改字体只改 style.json，不要改引擎。
+来源：文档型产品的视觉传统。token 见同目录 style.json；改色改字体只改 style.json，不要改引擎。
 
 ## 破功条件
 出现以下任一情况，即视为跑偏本风格，评审时打回：

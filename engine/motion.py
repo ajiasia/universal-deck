@@ -13,8 +13,7 @@ Two modes, chosen per deck (see SKILL.md):
       * durations scale with weight: chrome 400ms, body 500ms, hero 650ms.
 
 Timing-tree structure follows PowerPoint's own export shape (mainSeq,
-clickEffect / afterEffect leaves, set-visibility + animEffect pairs, bldLst),
-cross-checked against the ppt-master animation module (see NOTICE.md).
+clickEffect / afterEffect leaves, set-visibility + animEffect pairs, bldLst).
 
 Config resolution order (later wins):
   built-in defaults < style.json "motion" < deck.json "motion" < CLI --motion

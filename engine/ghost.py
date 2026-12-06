@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Ghost deck: the titles-only outline of a project, for storyline
-confirmation BEFORE any layout work (borrowed from luobo-ppt's ghost
-draft and the Minto ghost-deck test).
+confirmation BEFORE any layout work (the ghost-draft step, after the
+Minto ghost-deck test).
 
 Read only the kicker + assertion-title sequence: if the story does not
 read end-to-end from titles alone, no layout will save it. Prints the

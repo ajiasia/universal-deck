@@ -64,11 +64,11 @@ Muse 会自动走完：问清场景 → 登记数字 → 选风格 → 排版 �
 | 学术答辩、论文报告 | swiss-grid 瑞士网格 / journal-plate 期刊图版 |
 | 课堂教学、培训 | chalkboard 黑板 / blueprint 蓝图 |
 | 咨询汇报、董事会 | consulting-navy 咨询藏青 |
-| 科技产品、技术方案 | carbon-tech（IBM）/ linear-dark / blueprint |
-| 日常办公汇报 | fluent-office（微软）/ material-color（谷歌） |
-| 产品发布、keynote | keynote-black（苹果）/ bold-editorial / stripe-clean |
+| 科技产品、技术方案 | grid-tech / dev-dark / blueprint |
+| 日常办公汇报 | biz-office / vivid-color |
+| 产品发布、发布会 | stage-black / bold-editorial / fintech-clean |
 | 内部文档型演示 | notion-doc |
-| 国企、正式场合 | huawei-red 华为红 |
+| 国企、正式场合 | launch-red 发布红 |
 | 奢侈品、品牌发布、庆典 | noir-gold 黑金 |
 | 健康养生、高端餐饮、酒店 | emerald-velvet 祖母绿金 |
 | 健康、可持续、新消费 | deep-teal 深青大地 |

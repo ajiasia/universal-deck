@@ -3,28 +3,27 @@ name: universal-deck
 description: |
   综合型 PPT skill：任意内容（商业汇报、产品发布、融资路演、论文报告、培训、周报）
   都能做成原生可编辑的 PowerPoint。内容 / 风格 / 版式三层分离，23 种风格
-  （学术媒介风 + 大厂设计系统 + 商业咨询风），引擎渲染真文本框、真表格、原生图表，
+  （学术媒介风 + 设计系统风 + 商业咨询风），引擎渲染真文本框、真表格、原生图表，
   lint 硬门禁拦截 AI 味（假数字、占位符、溢出、主题式标题、套话）。
   静态 / 动画双模式：动画模式带页间转场 + 按 MG（motion graphics）规则编排的
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.4.0
+version: 1.5.0
 license: MIT
 ---
 
 # Universal Deck · 综合 PPT Skill
 
 把任何内容做成一份**能直接在 PowerPoint 里改字改数**的演示稿。
-设计哲学综合自 academic_niceslides（语义源 + 引擎 + 检查）、baoyu-slide-deck
-（风格广度 + 自动选风）、guizang-ppt-skill（锁定版式）、luobo-ppt（三层分离 +
-容量标注）、huashu-design（品牌资产协议 + 先出样张再选）、OfficeCLI / yuanmou
-（数值化门禁 + Anti-Slop）。各来源与许可证见 NOTICE.md。
+设计哲学：语义源 + 引擎渲染 + 逐页检查，风格广度与按信号自动选风，
+锁定版式与容量标注，内容 / 风格 / 版式三层分离，先出样张再定风格，
+数值化门禁 + Anti-Slop。第三方资产的许可证见 NOTICE.md。
 
 ## 铁律（先读）
 
 1. **原生可编辑优先**：文字必须是真文本框、表格是真表格、图表是原生图表（双击改数据）。
-   禁止把整页渲染成图片交付（baoyu 式生图只允许用在封面配图等明确的图片槽位）。
+   禁止把整页渲染成图片交付（整页生图只允许用在封面配图等明确的图片槽位）。
 2. **三层分离**：`deck.json` 只装内容，`styles/<name>/style.json` 只装风格 token，
    `plan.json` 只装版式规划。改内容不动风格，换风格不动内容，重排版只动 plan。
 3. **数字必须有出处（只管引用数据）**：引用外部的数字必须登记 `facts.json`
@@ -122,7 +121,8 @@ accent 只给 1–2 个焦点、正交连接）；颜色占位符必须带 `#`
 可加 `"edge": "栏目名"` 在左页边竖排一条拉开字距的标签（刊物家具）。
 破格有门禁：单页倾斜 ≤20°，全册带倾斜的页 ≤40%。
 图标：KPI 与 agenda 条目可加 `"icon": "名字"`，用内置单线图标库
-（`icons/` 共 50 个，Tabler MIT，清单见 icons/README.md）——KPI 图标
+（`icons/` 共 50 个，MIT 许可、许可文本见 icons/LICENSE，清单见
+icons/ 目录）——KPI 图标
 accent 色置于数字上方，agenda 图标替代序号、ink 色；每条至多一个，
 未知图标名 lint 报 P0；只许单线单色，禁止彩色填充图标，禁止与 emoji
 混用（emoji 本身就是 P0）。
@@ -153,17 +153,17 @@ accent 色置于数字上方，agenda 图标替代序号、ink 色；每条至�
 
 | 内容信号 | 风格 | 出处 |
 |---|---|---|
-| 学术报告、论文、答辩（严谨网格） | `swiss-grid` | academic 瑞士网格 |
-| 学术人文、专著感、文化 | `journal-plate` / `vintage-editorial` | academic 期刊图版 / baoyu vintage |
-| 教学、培训、科普 | `chalkboard` / `riso-duotone` | academic 黑板 / 双色孔版 |
-| 技术方案、架构、数据平台 | `carbon-tech` / `blueprint` | IBM Carbon / baoyu blueprint |
-| 企业汇报、周报、产品方案（微软系公司） | `fluent-office` | Microsoft Fluent 2 |
-| 产品发布、移动端、消费科技 | `material-color` / `keynote-black` | Google M3 / Apple Keynote |
-| 融资路演、SaaS、增长汇报 | `stripe-clean` / `bold-editorial` | Stripe / baoyu bold-editorial |
-| 开发者产品、深色科技感 | `linear-dark` | Linear |
-| 咨询交付、战略、董事会 | `consulting-navy` | McKinsey 式 |
-| 国企/大企业正式汇报、红色品牌 | `huawei-red` | 华为 VI |
-| 产品文档、知识分享、SaaS 演示 | `notion-doc` | baoyu notion |
+| 学术报告、论文、答辩（严谨网格） | `swiss-grid` | 瑞士网格风 |
+| 学术人文、专著感、文化 | `journal-plate` / `vintage-editorial` | 期刊图版风 / 复古编辑风 |
+| 教学、培训、科普 | `chalkboard` / `riso-duotone` | 黑板风 / 双色孔版风 |
+| 技术方案、架构、数据平台 | `grid-tech` / `blueprint` | 工程网格风 / 蓝图风 |
+| 企业汇报、周报、产品方案 | `biz-office` | 办公生产力风 |
+| 产品发布、移动端、消费科技 | `vivid-color` / `stage-black` | 角色色系统 / 发布会黑场风 |
+| 融资路演、SaaS、增长汇报 | `fintech-clean` / `bold-editorial` | 金融科技风 / 大胆编辑风 |
+| 开发者产品、深色科技感 | `dev-dark` | 开发者深色风 |
+| 咨询交付、战略、董事会 | `consulting-navy` | 咨询交付风 |
+| 国企/大企业正式汇报、红色品牌 | `launch-red` | 正式汇报·红锚点风 |
+| 产品文档、知识分享、SaaS 演示 | `notion-doc` | 文档风 |
 | 奢侈品、品牌发布、庆典 | `noir-gold` | 公认奢华配色·黑金 |
 | 健康养生、高端餐饮、酒店文旅 | `emerald-velvet` | 公认奢华配色·祖母绿金 |
 | 健康、可持续、环保、新消费品牌 | `deep-teal` | WGSN 2026 年度色·深青大地 |
@@ -208,7 +208,7 @@ statement 巨字和 KPI 数字使用（缺省与 title_font 相同，多数风�
 图表数据可直接引 CSV：chart 里写 `"data_file": "sales.csv"`（首列
 类别、表头是系列名），构建与 lint 都会展开；CSV 里的数字同样受出处
 门禁约束——引用外部数据要登记 facts，用户自有数据标 user_data 豁免。
-核实 hex 再落盘（借 huashu 的品牌资产协议）。公司已有 .pptx 模板时，
+核实 hex 再落盘（按品牌资产协议核对来源）。公司已有 .pptx 模板时，
 优先把模板的主题色和字体抄进 brand.json，而不是套内置风格。
 
 ## 静态还是动画（motion）

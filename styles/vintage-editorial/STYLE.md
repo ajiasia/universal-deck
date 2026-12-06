@@ -7,7 +7,7 @@
 -  accent 只用砖红一只，忌多彩复古贴纸
 - 图片页配一行图注，像杂志内页
 
-来源：baoyu-slide-deck vintage 预设。token 见同目录 style.json；改色改字体只改 style.json，不要改引擎。
+来源：复古杂志编辑排版传统。token 见同目录 style.json；改色改字体只改 style.json，不要改引擎。
 
 ## 破功条件
 出现以下任一情况，即视为跑偏本风格，评审时打回：

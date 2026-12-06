@@ -13,8 +13,8 @@
 
 | 已有 skill 的毛病 | 这里的做法 |
 |---|---|
-| 生图路线（baoyu）：文字烧进图片，PPT 里改不了字 | 原生对象路线：文本框/表格/图表全是 PowerPoint 原生对象 |
-| 学术专用（academic_niceslides）：只伺候论文 | 同一套取证与检查规则，推广到任意内容 |
+| 生图路线：文字烧进图片，PPT 里改不了字 | 原生对象路线：文本框/表格/图表全是 PowerPoint 原生对象 |
+| 学术专用：只伺候论文 | 同一套取证与检查规则，推广到任意内容 |
 | 换配色冒充换风格 | 23 种风格各有构图纪律（STYLE.md），token 只是其中一半 |
 | AI 编数字、放占位符、标题写「概述」 | lint P0 门禁：未登记数字、占位符、主题式标题、容量溢出，一条不过不交付 |
 | 改一处内容全册重排 | 内容 / 风格 / 版式三层分离（deck.json / style.json / plan.json），手改页可 locked |
@@ -22,13 +22,13 @@
 ## 23 种风格
 
 学术媒介：瑞士网格、期刊图版、双色孔版、黑板 ·
-大厂设计系统：IBM Carbon、微软 Fluent、Google Material、Apple Keynote 黑场、Stripe、Linear ·
-商业咨询：麦肯锡藏青、华为红 ·
+设计系统风：工程网格、商务办公、明快色、舞台黑、金融科技、开发者深色 ·
+商业咨询：咨询藏青、发布红 ·
 奢华经典（公认演示配色，深锚点 + 浅底 + 金属点缀）：黑金、祖母绿金、勃艮第酒红、克莱因蓝 ·
 通用：蓝图、大胆编辑、Notion 文档、复古编辑 ·
 2026 趋势：深青大地（WGSN × Coloro 年度色 Transformative Teal）·
 Pantone 热议搭配转译：樱桃水蓝、深海蓝绿。
-全表见 [styles/README.md](styles/README.md)，大厂色值均有官方/实测出处标注。
+全表见 [styles/README.md](styles/README.md)。
 
 ## 快速开始
 
@@ -70,9 +70,9 @@ METHOD.md         方法论：网格、字号下限、图表选型、逐页自�
 engine/           build_pptx.py（渲染）· motion.py（转场/动画注入）· lint.py（门禁）· plan.py（版式规划）
 styles/<name>/    STYLE.md（纪律）+ style.json（token）
 examples/business/  样例：deck.json + facts.json + plan.json
-NOTICE.md         借鉴来源与许可证说明
+NOTICE.md         第三方许可说明
 ```
 
 ## 许可证
 
-MIT。借鉴的各项目与品牌设计语言的归属见 NOTICE.md。
+MIT。第三方资产的许可见 NOTICE.md。
