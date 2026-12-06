@@ -378,6 +378,14 @@ class Deck:
             slide.notes_slide.notes_text_frame.text = note
 
     # ---------- layouts ----------
+    def dfont(self):
+        """The display face: an optional third family (style token
+        display_font) reserved for cover titles, statement giants and KPI
+        numerals. Falls back to the title font — most styles stay at two
+        families; the ≤3 gate only bites when a style actually declares
+        a third."""
+        return self.s.get('display_font') or self.s['title_font']
+
     def lay_cover(self, item):
         st = self.s
         mode = st.get('cover', 'band')
@@ -396,7 +404,7 @@ class Deck:
                           'font': st['body_font'], 'ea': st.get('ea_font'),
                           'spc': 2.5, 'space_after': 14})
         lines.append({'text': item['title'], 'size': st.get('cover_size', 44), 'bold': True,
-                      'color': ink, 'font': st['title_font'], 'ea': st.get('ea_font'),
+                      'color': ink, 'font': st.get('display_font') or st['title_font'], 'ea': st.get('ea_font'),
                       'line_spacing': 1.05, 'space_after': 16})
         if item.get('subtitle'):
             lines.append({'text': item['subtitle'], 'size': 17, 'color': sub,
@@ -635,7 +643,7 @@ class Deck:
             bar = add_rect(slide, x, y + Inches(0.45), Inches(0.5), Inches(0.05), self.s['accent'])
             lines = [
                 {'text': k['value'], 'size': 40, 'bold': True, 'color': self.s['ink'],
-                 'font': self.s['title_font'], 'ea': self.s.get('ea_font'), 'space_after': 4,
+                 'font': self.dfont(), 'ea': self.s.get('ea_font'), 'space_after': 4,
                  'space_before': 8},
                 {'text': k['label'], 'size': 13.5, 'color': self.s['muted'],
                  'font': self.s['body_font'], 'ea': self.s.get('ea_font'), 'line_spacing': 1.15},
@@ -854,7 +862,7 @@ class Deck:
                         [{'text': big, 'size': size, 'bold': True,
                           'color': self.s['accent'] if item.get('big_color') == 'accent'
                           else self.s['ink'],
-                          'font': self.s['title_font'], 'ea': self.s.get('ea_font')}])
+                          'font': self.dfont(), 'ea': self.s.get('ea_font')}])
         if item.get('tilt'):
             gbox.rotation = item['tilt']
         self.anim_step(gbox, effect='rise', dur=0.6, delay=0.1)

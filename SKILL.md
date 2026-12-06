@@ -34,7 +34,7 @@ license: MIT
 4. **标题是结论句**：除封面/章节/目录外，每页标题必须是一句完整的结论
    （Action Title），禁止「概述 / 背景 / 总结」这类主题式标题。
 5. **P0 不过不交付**：`engine/lint.py` 的 P0（占位符泄露、对比度、容量溢出、
-   未登记数字、字体超过 2 种、图片缺失或未授权）任何一条失败，先修再交。
+   未登记数字、字体超过 3 种、图片缺失或未授权）任何一条失败，先修再交。
 6. **图片必须有来源**：取图优先级——用户自备 > 文生图生成 > 明确免费商用
    图库（Wikimedia Commons / Openverse / Unsplash / Pexels 等）。每张图登记
    `assets.json`（source / license，CC 类还要 credit 署名）；来源不明的网图
@@ -154,7 +154,9 @@ SVG 里的描边方框，≥3 个报警）。
 
 23 种风格的 token 与硬规则在 `styles/<name>/STYLE.md` + `style.json`。
 风格 = 一套 token（bg/ink/muted/accent/surface/line/字体），不是换个配色名字：
-每种风格的 STYLE.md 写明了它区别于其它风格的构图纪律。
+每种风格的 STYLE.md 写明了它区别于其它风格的构图纪律。字体上限 3 族：
+title_font / body_font 之外可再设一个可选的 `display_font`，只供封面题、
+statement 巨字和 KPI 数字使用（缺省与 title_font 相同，多数风格用不上）。
 
 ## 品牌定制（brand.json）
 

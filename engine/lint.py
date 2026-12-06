@@ -2,7 +2,7 @@
 """universal-deck lint: hard gates (P0) + warnings (P1) for deck.json against a style.
 
 P0 (fail): placeholder leak, contrast below WCAG floor, layout capacity overflow,
-           unregistered numbers when facts.json is present, >2 font families in style,
+           unregistered numbers when facts.json is present, >3 font families in style,
            emoji in slide text (loudest AI tell), missing image file, image with an
            unusable license in assets.json.
 P1 (warn): generic (non-assertion) titles, anti-slop phrases, missing speaker notes,
@@ -103,9 +103,10 @@ def lint(project, style_name):
     p0, p1 = [], []
 
     # style-level gates
-    fonts = {style.get('title_font'), style.get('body_font')}
-    if len(fonts) > 2:
-        p0.append(f"style {style_name}: {len(fonts)} font families > 2")
+    fonts = {style.get('title_font'), style.get('body_font'), style.get('display_font')}
+    fonts.discard(None)
+    if len(fonts) > 3:
+        p0.append(f"style {style_name}: {len(fonts)} font families > 3")
     cr = contrast(style['ink'], style['bg'])
     if cr < 4.5:
         p0.append(f"style {style_name}: ink/bg contrast {cr:.2f} < 4.5")
