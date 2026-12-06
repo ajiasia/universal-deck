@@ -211,7 +211,7 @@ def propose(ex, name):
         'muted': solve_muted(ink, bg), 'accent': accent, 'accent2': accent2,
         'surface': mix(bg, ink, 0.07), 'line': mix(bg, ink, 0.18),
         'title_font': title_font, 'body_font': body_font,
-        'ea_font': ex['ea_fonts'].most_common(1)[0][0] if ex['ea_fonts'] else 'Microsoft YaHei',
+        'ea_font': ex['ea_fonts'].most_common(1)[0][0] if ex['ea_fonts'] else 'Source Han Sans SC',
         'cover': 'full', 'cover_bg': accent if not dark else ink,
         'cover_ink': bg, 'section_bg': accent if not dark else ink,
         'section_ink': bg,

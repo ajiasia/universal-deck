@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.5.1
+version: 1.6.0
 license: MIT
 ---
 
@@ -179,13 +179,16 @@ accent 色置于数字上方，agenda 图标替代序号、ink 色；每条至�
 （见 METHOD「交付前评审」）。字体上限 3 族：
 title_font / body_font 之外可再设一个可选的 `display_font`，只供封面题、
 statement 巨字和 KPI 数字使用（缺省与 title_font 相同，多数风格用不上）。
+东亚字体（ea_font）统一用思源黑体 Source Han Sans SC / 思源宋体
+Source Han Serif SC（OFL 开源许可）；打开的机器没装时，PowerPoint 会
+自动回退到系统黑体/宋体，不影响内容。
 
 ## 品牌定制（brand.json）
 
 用户给公司 VI / 模板时，不要改风格文件，在项目目录放 `brand.json`：
 
 ```json
-{"tokens": {"accent": "CF0A2C", "ink": "191919", "title_font": "Arial", "ea_font": "Microsoft YaHei"}}
+{"tokens": {"accent": "CF0A2C", "ink": "191919", "title_font": "Arial", "ea_font": "Source Han Sans SC"}}
 ```
 
 构建时自动覆盖所选风格的同名 token。品牌色不要凭记忆写：先查官网/VI 手册
