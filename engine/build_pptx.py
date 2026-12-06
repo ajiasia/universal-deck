@@ -187,6 +187,21 @@ def embed_svg(pic, slide, svg_blob):
     svgBlip.set(qn('r:embed'), rId)
 
 
+def _lum(h):
+    """Relative luminance of a hex color (0..1)."""
+    def f(c):
+        c = c / 255
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+
+
+def _mix(h1, h2, t):
+    """Blend two hex colors: t of the way from h1 to h2."""
+    return ''.join(f'{round(int(h1[i:i + 2], 16) * (1 - t) + int(h2[i:i + 2], 16) * t):02X}'
+                   for i in (0, 2, 4))
+
+
 def duotone_path(src, ink_hex, bg_hex):
     """Map a photo's luminance onto the style's ink->bg ramp (Sander's
     recolor-to-palette trick), cached in /tmp by content key."""
@@ -483,9 +498,13 @@ class Deck:
         # series goes neutral gray and only the story series keeps the accent.
         hl = ch.get('highlight')
         is_line = ch.get('type') == 'line'
+        # The context gray adapts to the page: D9D9D9 is quiet on light pages
+        # but glares on dark ones, so dark styles mix bg toward ink instead.
+        gray_ctx = ('D9D9D9' if _lum(self.s['bg']) >= 0.25
+                    else _mix(self.s['bg'], self.s['ink'], 0.38))
         for i, ser in enumerate(chart.series):
             grayed = hl is not None and i != hl
-            col = ('D9D9D9' if grayed else
+            col = (gray_ctx if grayed else
                    self.s['accent'] if hl is not None else palette[i % len(palette)])
             if is_line:
                 ser.format.line.color.rgb = C(col)
