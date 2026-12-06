@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.3.0
+version: 1.4.0
 license: MIT
 ---
 
@@ -174,7 +174,9 @@ accent 色置于数字上方，agenda 图标替代序号、ink 色；每条至�
 
 23 种风格的 token 与硬规则在 `styles/<name>/STYLE.md` + `style.json`。
 风格 = 一套 token（bg/ink/muted/accent/surface/line/字体），不是换个配色名字：
-每种风格的 STYLE.md 写明了它区别于其它风格的构图纪律。字体上限 3 族：
+每种风格的 STYLE.md 写明了它区别于其它风格的构图纪律，末尾还有
+「破功条件」一节：这个风格哪些不变量一破就算跑偏，评审时逐项对照
+（见 METHOD「交付前评审」）。字体上限 3 族：
 title_font / body_font 之外可再设一个可选的 `display_font`，只供封面题、
 statement 巨字和 KPI 数字使用（缺省与 title_font 相同，多数风格用不上）。
 
