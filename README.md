@@ -24,7 +24,7 @@
 学术媒介：瑞士网格、期刊图版、双色孔版、黑板 ·
 大厂设计系统：IBM Carbon、微软 Fluent、Google Material、Apple Keynote 黑场、Stripe、Linear ·
 商业咨询：麦肯锡藏青、华为红 ·
-艺术配色：莫奈睡莲、莫奈日出、莫兰迪粉灰、莫兰迪蓝灰 ·
+奢华经典（公认演示配色，深锚点 + 浅底 + 金属点缀）：黑金、祖母绿金、勃艮第酒红、克莱因蓝 ·
 通用：蓝图、大胆编辑、Notion 文档、复古编辑。
 全表见 [styles/README.md](styles/README.md)，大厂色值均有官方/实测出处标注。
 

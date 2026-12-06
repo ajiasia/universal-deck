@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 0.3.0
+version: 0.4.0
 license: MIT
 ---
 
@@ -90,10 +90,10 @@ data 类别 ≤8、系列 ≤3；table ≤7 行 × 6 列；kpi ≤4 个；quote 
 | 咨询交付、战略、董事会 | `consulting-navy` | McKinsey 式 |
 | 国企/大企业正式汇报、红色品牌 | `huawei-red` | 华为 VI |
 | 产品文档、知识分享、SaaS 演示 | `notion-doc` | baoyu notion |
-| 美妆、个护、生活方式品牌 | `morandi-rose` | 莫兰迪粉灰（高档化妆品主线） |
-| 健康、家居、医美、冷静科技 | `morandi-blue` | 莫兰迪蓝灰 |
-| 文创、艺术展、文旅、婚礼 | `monet-lily` | 莫奈《睡莲》 |
-| 品牌故事、暖场、晨光感发布 | `monet-sunrise` | 莫奈《日出·印象》 |
+| 奢侈品、品牌发布、庆典 | `noir-gold` | 公认奢华配色·黑金 |
+| 健康养生、高端餐饮、酒店文旅 | `emerald-velvet` | 公认奢华配色·祖母绿金 |
+| 酒类、文创 heritage、金融信托 | `burgundy` | 公认奢华配色·勃艮第 |
+| 艺术展、设计、时尚发布 | `klein-blue` | 克莱因蓝 + 奶油白 |
 
 20 种风格的 token 与硬规则在 `styles/<name>/STYLE.md` + `style.json`。
 风格 = 一套 token（bg/ink/muted/accent/surface/line/字体），不是换个配色名字：
