@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 0.6.0
+version: 0.6.1
 license: MIT
 ---
 
@@ -27,8 +27,10 @@ license: MIT
    禁止把整页渲染成图片交付（baoyu 式生图只允许用在封面配图等明确的图片槽位）。
 2. **三层分离**：`deck.json` 只装内容，`styles/<name>/style.json` 只装风格 token，
    `plan.json` 只装版式规划。改内容不动风格，换风格不动内容，重排版只动 plan。
-3. **数字必须有出处**：正文里出现的每个数字，要么来自 `facts.json` 的登记，
-   要么是图表/表格的原始数据。编不出来的数字不许上台面 — lint 会拦。
+3. **数字必须有出处（只管引用数据）**：引用外部的数字必须登记 `facts.json`
+   或是图表/表格的原始数据，编不出来的数字不许上台面 — lint 会拦。
+   **用户自己提供的数据免登记、免标注**：该页（或该 KPI 条目）标
+   `"user_data": true` 即豁免，不要给用户的数据加来源标记。
 4. **标题是结论句**：除封面/章节/目录外，每页标题必须是一句完整的结论
    （Action Title），禁止「概述 / 背景 / 总结」这类主题式标题。
 5. **P0 不过不交付**：`engine/lint.py` 的 P0（占位符泄露、对比度、容量溢出、
@@ -39,7 +41,7 @@ license: MIT
 ```
 - [ ] 1. 澄清：主题、受众、场合、时长、已有素材（文档/数据/公司模板/logo）
 - [ ] 2. 内容层：把素材整理成 deck.json（先标题后内容，标题先给用户确认 = 幽灵稿）
-- [ ] 3. 登记 facts.json：每个要上台面的数字写清 value / display / source
+- [ ] 3. 登记 facts.json：引用的外部数字写清 value / display / source；用户提供的数据标 user_data 豁免，不登记不标注
 - [ ] 4. 选风格：按信号自动推荐（见下表）；拿不准就用同 1 页内容出 3 种样张让用户挑
 - [ ] 5. 规划：engine/plan.py 生成 plan.json，容量超限在大纲阶段就换版式
 - [ ] 6. 构建：engine/build_pptx.py 生成 .pptx（可 --gallery 一次出全部 20 种）；

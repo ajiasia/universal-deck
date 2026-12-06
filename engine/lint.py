@@ -140,16 +140,20 @@ def lint(project, style_name):
         if lay not in ('cover', 'section', 'closing', 'agenda', 'quote', 'image-full'):
             if title.strip().lower() in GENERIC_TITLES or len(title.strip()) < 6:
                 p1.append(f"{tag}: title is generic, use a full assertion sentence: '{title}'")
-            if lay in ('data', 'table', 'kpi') and not s.get('source') and lay != 'kpi':
+            if lay in ('data', 'table', 'kpi') and not s.get('source') and lay != 'kpi' \
+                    and not s.get('user_data'):
                 p1.append(f"{tag}: data slide without source line")
             if lay == 'kpi':
                 for k in s.get('kpis', []):
-                    if not k.get('source'):
+                    if not k.get('source') and not k.get('user_data') \
+                            and not s.get('user_data'):
                         p1.append(f"{tag}: KPI '{k.get('label','')}' without source")
         if not s.get('note') and lay not in ('cover',):
             p1.append(f"{tag}: no speaker note")
-        # number provenance (kickers and chart category labels are not claims)
-        if facts:
+        # number provenance (kickers and chart category labels are not claims;
+        # slides/items flagged user_data carry the user's own numbers, which
+        # need no registration or source marking — only cited data does)
+        if facts and not s.get('user_data'):
             probe = dict(s)
             probe.pop('kicker', None)
             if lay == 'data' and 'chart' in probe:
