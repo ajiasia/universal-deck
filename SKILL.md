@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 0.11.0
+version: 0.12.0
 license: MIT
 ---
 
@@ -87,7 +87,9 @@ data 类别 ≤8、系列 ≤3；table ≤7 行 × 6 列；kpi ≤4 个；quote 
 完整表在 `engine/lint.py` 的 `CAPACITY`。
 
 写作提示：bullets 正文里用 `**关键词**` 给重点词加粗（第二层级，见 METHOD
-「高级感配方」）；`image-full` 是全幅图 + 渐变暗叠层 + 大字的电影感章节页，
+「高级感配方」）；内容页可加 `"tone": "surface"` 让整页落在风格的 surface
+色上（同色系换一档明暗，查阅/次要页用它安静下来，占比 ≤1/3，见 METHOD
+「统一与变化」）；`image-full` 是全幅图 + 渐变暗叠层 + 大字的电影感章节页，
 图会被 cover-fit 裁切铺满不拉伸，`overlay` 是叠层底部浓度（默认 55），
 `duotone: true` 可把照片按风格色双色调重着色；data 图表用
 `"highlight": 序号` 把非故事系列灰化（见 METHOD「图表叙事」）。

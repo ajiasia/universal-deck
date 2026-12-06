@@ -293,6 +293,14 @@ class Deck:
         self.all_steps.append(self.cur_steps)
         return slide
 
+    def page_bg(self, item):
+        """Per-page tone within one palette: default the style bg;
+        "tone": "surface" rests the page on the style's own surface tint —
+        a quieter page without leaving the deck's color system. The tone is
+        recorded so the takeaway bar can invert against it."""
+        self._tone = item.get('tone') if item.get('tone') == 'surface' else None
+        return self.s.get('surface', self.s['bg']) if self._tone else self.s['bg']
+
     def footer(self, slide, dark_bg=False):
         ink = self.s['bg'] if dark_bg else self.s['muted']
         left = self.meta.get('short_title') or self.meta.get('title', '')
@@ -381,7 +389,7 @@ class Deck:
         self.notes(slide, item)
 
     def lay_agenda(self, item):
-        slide = self.new_slide()
+        slide = self.new_slide(self.page_bg(item))
         y = self.header(slide, item['title'])
         lines = []
         for i, t in enumerate(item.get('items', []), 1):
@@ -418,7 +426,7 @@ class Deck:
         return lines
 
     def lay_bullets(self, item):
-        slide = self.new_slide()
+        slide = self.new_slide(self.page_bg(item))
         y = self.header(slide, item['title'], item.get('kicker'))
         bullets = item.get('bullets', [])
         box = add_text(slide, MARGIN, y + Inches(0.2), Inches(11.5), Inches(4.5),
@@ -431,7 +439,8 @@ class Deck:
         self.notes(slide, item)
 
     def _takeaway(self, slide, text):
-        bg = add_rect(slide, MARGIN, Inches(6.28), Inches(11.49), Inches(0.52), self.s.get('surface', 'F2F2F2'))
+        fill = self.s['bg'] if getattr(self, '_tone', None) else self.s.get('surface', 'F2F2F2')
+        bg = add_rect(slide, MARGIN, Inches(6.28), Inches(11.49), Inches(0.52), fill)
         bar = add_rect(slide, MARGIN, Inches(6.28), Inches(0.06), Inches(0.52), self.s['accent'])
         box = add_text(slide, MARGIN + Inches(0.22), Inches(6.39), Inches(11.1), Inches(0.34),
                        [{'text': text, 'size': 13.5, 'bold': True, 'color': self.s['ink'],
@@ -439,7 +448,7 @@ class Deck:
         self.anim_step(bg, bar, box, effect='fade', dur=0.5, delay=0.2)
 
     def lay_two_col(self, item):
-        slide = self.new_slide()
+        slide = self.new_slide(self.page_bg(item))
         y = self.header(slide, item['title'], item.get('kicker'))
         cols = item.get('columns', [])
         w = Inches(5.55)
@@ -464,7 +473,7 @@ class Deck:
         self.notes(slide, item)
 
     def lay_data(self, item):
-        slide = self.new_slide()
+        slide = self.new_slide(self.page_bg(item))
         y = self.header(slide, item['title'], item.get('kicker'))
         ch = item['chart']
         cd = CategoryChartData()
@@ -541,7 +550,7 @@ class Deck:
         self.notes(slide, item)
 
     def lay_table(self, item):
-        slide = self.new_slide()
+        slide = self.new_slide(self.page_bg(item))
         y = self.header(slide, item['title'], item.get('kicker'))
         t = item['table']
         rows, cols = len(t['rows']) + 1, len(t['headers'])
@@ -574,7 +583,7 @@ class Deck:
         self.notes(slide, item)
 
     def lay_kpi(self, item):
-        slide = self.new_slide()
+        slide = self.new_slide(self.page_bg(item))
         y = self.header(slide, item['title'], item.get('kicker'))
         kpis = item.get('kpis', [])[:4]
         w = 11.49 / max(len(kpis), 1)
@@ -600,7 +609,7 @@ class Deck:
         self.notes(slide, item)
 
     def lay_quote(self, item):
-        slide = self.new_slide()
+        slide = self.new_slide(self.page_bg(item))
         bar = add_rect(slide, MARGIN, Inches(2.2), Inches(0.07), Inches(1.9), self.s['accent'])
         lines = [{'text': item['quote'], 'size': 30, 'bold': True, 'color': self.s['ink'],
                   'font': self.s['title_font'], 'ea': self.s.get('ea_font'), 'line_spacing': 1.2}]
@@ -614,7 +623,7 @@ class Deck:
         self.notes(slide, item)
 
     def lay_image(self, item):
-        slide = self.new_slide()
+        slide = self.new_slide(self.page_bg(item))
         y = self.header(slide, item['title'], item.get('kicker'))
         img_path = Path(item['image'])
         if not img_path.is_absolute():
@@ -702,7 +711,7 @@ class Deck:
         embedded natively (vector in PowerPoint, PNG fallback elsewhere).
         item: {svg, title, kicker, caption, source}"""
         from PIL import Image as PILImage
-        slide = self.new_slide()
+        slide = self.new_slide(self.page_bg(item))
         y = self.header(slide, item['title'], item.get('kicker'))
         svg_path = Path(item['svg'])
         if not svg_path.is_absolute():

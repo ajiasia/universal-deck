@@ -115,6 +115,10 @@ def lint(project, style_name):
     if crm < 4.5:  # muted carries footers/captions/sources — small text, full floor
         p1.append(f"style {style_name}: muted/bg contrast {crm:.2f} < 4.5 "
                   f"(muted is small text: footer, caption, source)")
+    crs = contrast(style['ink'], style.get('surface', style['bg']))
+    if crs < 4.5:  # surface hosts body text on "tone": "surface" pages
+        p1.append(f"style {style_name}: ink/surface contrast {crs:.2f} < 4.5 "
+                  f"(surface pages carry body text)")
 
     prev_lay = None
     content_lays = []
