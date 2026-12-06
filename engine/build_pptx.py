@@ -161,6 +161,20 @@ def icon_png(name, hex_color):
     return png
 
 
+def load_chart_csv(path):
+    """A chart's data may live in a CSV instead of inline JSON:
+    header row = [category column, series names...], one row per
+    category. Returns (categories, series) in deck.json chart shape."""
+    import csv
+    rows = [r for r in csv.reader(open(path, encoding='utf-8-sig')) if any(c.strip() for c in r)]
+    header, body = rows[0], rows[1:]
+    cats = [r[0] for r in body]
+    series = [{'name': header[i],
+               'values': [float(r[i].replace(',', '').replace('%', '')) for r in body]}
+              for i in range(1, len(header))]
+    return cats, series
+
+
 def render_svg_figure(svg_path, style):
     """Substitute style tokens ({{ACCENT}} etc.) into an SVG, render a PNG
     fallback via cairosvg, and return (png_path, substituted_svg_bytes).
@@ -625,6 +639,9 @@ class Deck:
         slide = self.new_slide(self.page_bg(item))
         y = self.header(slide, item['title'], item.get('kicker'))
         ch = item['chart']
+        if ch.get('data_file'):
+            cats, sers = load_chart_csv(Path(self.d.get('_base', '.')) / ch['data_file'])
+            ch['categories'], ch['series'] = cats, sers
         if ch.get('type') == 'funnel':
             self._funnel(slide, item, y)
             side = item.get('side') or item.get('takeaway')

@@ -36,6 +36,8 @@ Pantone 热议搭配转译：樱桃水蓝、深海蓝绿。
 pip install -r requirements.txt   # python-pptx + Pillow + cairosvg（SVG 图页回退渲染）
 
 # 用样例（虚构的咖啡品牌渠道报告，12 页，含图表/漏斗/表格/KPI/SVG 图页/引用页/巨字宣言页）：
+python3 engine/ghost.py examples/business   # 幽灵稿：契约 + 标题序列 + 总时长
+python3 engine/distill.py 参考稿.pptx --name my-style   # 蒸馏新风格（出草稿，审计过才 --promote 入库）
 python3 engine/plan.py examples/business
 python3 engine/lint.py examples/business --style swiss-grid
 python3 engine/build_pptx.py examples/business --style swiss-grid

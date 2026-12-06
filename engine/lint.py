@@ -88,6 +88,18 @@ def all_text(item):
     return '\n'.join(out)
 
 
+def load_chart_csv(path):
+    """Same CSV shape as the builder: header = [category, series...]."""
+    import csv
+    rows = [r for r in csv.reader(open(path, encoding='utf-8-sig')) if any(c.strip() for c in r)]
+    header, body = rows[0], rows[1:]
+    cats = [r[0] for r in body]
+    series = [{'name': header[i],
+               'values': [float(r[i].replace(',', '').replace('%', '')) for r in body]}
+              for i in range(1, len(header))]
+    return cats, series
+
+
 def lint(project, style_name):
     proj = Path(project)
     deck = json.loads((proj / 'deck.json').read_text(encoding='utf-8'))
@@ -136,6 +148,12 @@ def lint(project, style_name):
         prev_lay = lay
         cap = CAPACITY.get(lay)
         tag = f"slide {idx} ({lay})"
+        if lay in ('data', 'funnel') and s.get('chart', {}).get('data_file'):
+            try:
+                cats, sers = load_chart_csv(proj / s['chart']['data_file'])
+                s = dict(s, chart=dict(s['chart'], categories=cats, series=sers))
+            except Exception as e:
+                p0.append(f"{tag}: data_file unreadable ({e})")
         if cap is None:
             p0.append(f"{tag}: unknown layout")
             continue

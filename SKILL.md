@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.1.0
+version: 1.2.0
 license: MIT
 ---
 
@@ -182,6 +182,25 @@ statement 巨字和 KPI 数字使用（缺省与 title_font 相同，多数风�
 ```
 
 构建时自动覆盖所选风格的同名 token。品牌色不要凭记忆写：先查官网/VI 手册
+
+## 参考稿蒸馏新风格（distill）
+
+用户给了一份喜欢的 .pptx 或一张参考图（海报/截图/照片）想"照这个
+感觉做"时，用 `engine/distill.py` 蒸馏：按出现频次统计参考本身的
+颜色与字体（全幅形状判底色、字符加权判正文墨色、分层对比度判墨色
+档位、填充色判强调色），生成 **草稿**到 `distilled/<name>/`（style.json
++ 带门禁审计的 STYLE.md）。纪律：
+
+- 蒸馏产物永远是草稿，不是风格：muted/surface/line 由 ink↔bg 混合
+  求解，审计（ink/muted 对比度 ≥4.5、accent ≥3）不过不许入库；
+- 审计全过后 `engine/distill.py --promote <name>` 才进 `styles/`，
+  入库后还要补写 STYLE.md 的构图纪律、并跑全册 lint 才算成品；
+- 图片只能提色不能提字体（草稿里会注明占位），字体人工指定；
+- 蒸馏不覆盖品牌场景：有正式 VI 仍走 brand.json。
+
+图表数据可直接引 CSV：chart 里写 `"data_file": "sales.csv"`（首列
+类别、表头是系列名），构建与 lint 都会展开；CSV 里的数字同样受出处
+门禁约束——引用外部数据要登记 facts，用户自有数据标 user_data 豁免。
 核实 hex 再落盘（借 huashu 的品牌资产协议）。公司已有 .pptx 模板时，
 优先把模板的主题色和字体抄进 brand.json，而不是套内置风格。
 
