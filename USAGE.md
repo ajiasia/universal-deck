@@ -67,7 +67,7 @@ Muse 会自动走完：问清场景 → 登记数字 → 选风格 → 排版 �
 | 科技产品、技术方案 | grid-tech / dev-dark / blueprint |
 | 日常办公汇报 | biz-office / vivid-color |
 | 产品发布、发布会 | stage-black / bold-editorial / fintech-clean |
-| 内部文档型演示 | notion-doc |
+| 内部文档型演示 | doc-clean 文档简净 |
 | 国企、正式场合 | launch-red 发布红 |
 | 奢侈品、品牌发布、庆典 | noir-gold 黑金 |
 | 健康养生、高端餐饮、酒店 | emerald-velvet 祖母绿金 |

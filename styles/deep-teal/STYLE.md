@@ -1,6 +1,6 @@
 # 深青大地 · Deep Teal
 
-WGSN × Coloro 2026 年度色 Transformative Teal 打底的大地色系：
+深青（014D4E）打底的大地色系：
 冷调鼠尾草白做底（不是奶油黄），深青做锚，陶土只给第二数据系列。
 
 ## 硬规则
@@ -9,8 +9,7 @@ WGSN × Coloro 2026 年度色 Transformative Teal 打底的大地色系：
 - 陶土（B4552D）只出现在第二数据系列和图页次级节点，不做文字色
 - 衬线贯穿全册；适合健康、可持续、新消费、文旅品牌，忌配冷蓝与荧光色
 
-来源：WGSN × Coloro 2026 年度色 Transformative Teal（Coloro 092-37-14，
-近似 #014D4E）+ 2026 大地色系回潮（深绿、陶土、暖中性）。token 见同目录
+配色：深青 #014D4E + 大地色系（深绿、陶土、暖中性）。token 见同目录
 style.json；改色改字体只改 style.json，不要改引擎。
 
 ## 破功条件

@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.5.0
+version: 1.5.1
 license: MIT
 ---
 
@@ -163,12 +163,12 @@ accent 色置于数字上方，agenda 图标替代序号、ink 色；每条至�
 | 开发者产品、深色科技感 | `dev-dark` | 开发者深色风 |
 | 咨询交付、战略、董事会 | `consulting-navy` | 咨询交付风 |
 | 国企/大企业正式汇报、红色品牌 | `launch-red` | 正式汇报·红锚点风 |
-| 产品文档、知识分享、SaaS 演示 | `notion-doc` | 文档风 |
+| 产品文档、知识分享、SaaS 演示 | `doc-clean` | 文档简净风 |
 | 奢侈品、品牌发布、庆典 | `noir-gold` | 公认奢华配色·黑金 |
 | 健康养生、高端餐饮、酒店文旅 | `emerald-velvet` | 公认奢华配色·祖母绿金 |
-| 健康、可持续、环保、新消费品牌 | `deep-teal` | WGSN 2026 年度色·深青大地 |
-| 时尚、美妆、家居、消费品牌发布 | `cherry-aqua` | Pantone 搭配转译·樱桃水蓝 |
-| 科技、户外海洋、数据产品（暗场） | `deep-surf` | Pantone 搭配反转·深海蓝绿 |
+| 健康、可持续、环保、新消费品牌 | `deep-teal` | 大地色系·深青大地 |
+| 时尚、美妆、家居、消费品牌发布 | `cherry-aqua` | 水蓝 + 樱桃红·樱桃水蓝 |
+| 科技、户外海洋、数据产品（暗场） | `deep-surf` | 深蓝绿 + 水蓝·深海蓝绿 |
 | 酒类、文创 heritage、金融信托 | `burgundy` | 深酒红暗场·勃艮第 |
 | 艺术展、设计、时尚发布 | `klein-blue` | 克莱因蓝 + 奶油白 |
 
