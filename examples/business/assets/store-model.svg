@@ -1,44 +1,38 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 400" width="1240" height="400" font-family="{{FONT}}, sans-serif">
-  <!-- step 1 -->
-  <rect x="10" y="90" width="270" height="220" fill="#{{SURFACE}}" stroke="#{{INK}}" stroke-width="2"/>
-  <circle cx="52" cy="132" r="21" fill="#{{ACCENT}}"/>
-  <text x="52" y="141" font-size="21" font-weight="bold" fill="#{{BG}}" text-anchor="middle">1</text>
-  <text x="86" y="141" font-size="27" font-weight="bold" fill="#{{INK}}" font-family="{{TITLE_FONT}}, sans-serif">选址</text>
-  <text x="34" y="196" font-size="19" fill="#{{MUTED}}">通勤动线优先，不追地标</text>
-  <text x="34" y="230" font-size="19" fill="#{{MUTED}}">站点与写字楼步行圈内</text>
-  <text x="34" y="264" font-size="19" fill="#{{MUTED}}">租金上限先于面积谈</text>
-  <!-- step 2 -->
-  <rect x="330" y="90" width="270" height="220" fill="#{{SURFACE}}" stroke="#{{INK}}" stroke-width="2"/>
-  <circle cx="372" cy="132" r="21" fill="#{{ACCENT}}"/>
-  <text x="372" y="141" font-size="21" font-weight="bold" fill="#{{BG}}" text-anchor="middle">2</text>
-  <text x="406" y="141" font-size="27" font-weight="bold" fill="#{{INK}}" font-family="{{TITLE_FONT}}, sans-serif">冷启动</text>
-  <text x="354" y="196" font-size="19" fill="#{{MUTED}}">外卖与团购先行造势</text>
-  <text x="354" y="230" font-size="19" fill="#{{MUTED}}">先有单，再有到店客</text>
-  <text x="354" y="264" font-size="19" fill="#{{MUTED}}">开业月只看复购苗头</text>
-  <!-- step 3 -->
-  <rect x="650" y="90" width="270" height="220" fill="#{{SURFACE}}" stroke="#{{INK}}" stroke-width="2"/>
-  <circle cx="692" cy="132" r="21" fill="#{{ACCENT}}"/>
-  <text x="692" y="141" font-size="21" font-weight="bold" fill="#{{BG}}" text-anchor="middle">3</text>
-  <text x="726" y="141" font-size="27" font-weight="bold" fill="#{{INK}}" font-family="{{TITLE_FONT}}, sans-serif">盈亏平衡</text>
-  <text x="674" y="196" font-size="19" fill="#{{MUTED}}">小面积、高周转打底</text>
-  <text x="674" y="230" font-size="19" fill="#{{MUTED}}">SKU 集中在高复购品类</text>
-  <text x="674" y="264" font-size="19" fill="#{{MUTED}}">平衡点前不开第二家</text>
-  <!-- step 4 -->
-  <rect x="970" y="90" width="260" height="220" fill="#{{SURFACE}}" stroke="#{{ACCENT}}" stroke-width="3"/>
-  <circle cx="1012" cy="132" r="21" fill="#{{ACCENT}}"/>
-  <text x="1012" y="141" font-size="21" font-weight="bold" fill="#{{BG}}" text-anchor="middle">4</text>
-  <text x="1046" y="141" font-size="27" font-weight="bold" fill="#{{INK}}" font-family="{{TITLE_FONT}}, sans-serif">复制扩张</text>
-  <text x="994" y="196" font-size="19" fill="#{{MUTED}}">模型跑通才同城加密</text>
-  <text x="994" y="230" font-size="19" fill="#{{MUTED}}">店长从平衡店里出</text>
-  <text x="994" y="264" font-size="19" fill="#{{MUTED}}">供应链半径内推进</text>
-  <!-- arrows -->
-  <g stroke="#{{ACCENT}}" stroke-width="3" fill="#{{ACCENT}}">
-    <line x1="284" y1="200" x2="322" y2="200"/>
-    <polygon points="322,192 338,200 322,208"/>
-    <line x1="604" y1="200" x2="642" y2="200"/>
-    <polygon points="642,192 658,200 642,208"/>
-    <line x1="924" y1="200" x2="962" y2="200"/>
-    <polygon points="962,192 978,200 962,208"/>
+  <!-- open composition: one baseline, big numerals, whitespace — no boxes -->
+  <line x1="10" y1="168" x2="1230" y2="168" stroke="#{{LINE}}" stroke-width="2"/>
+  <g fill="#{{ACCENT}}">
+    <circle cx="14" cy="168" r="5"/>
+    <circle cx="334" cy="168" r="5"/>
+    <circle cx="654" cy="168" r="5"/>
+    <circle cx="974" cy="168" r="5"/>
+    <polygon points="296,160 312,168 296,176"/>
+    <polygon points="616,160 632,168 616,176"/>
+    <polygon points="936,160 952,168 936,176"/>
   </g>
+  <!-- step 1 -->
+  <text x="10" y="88" font-size="58" font-weight="bold" fill="#{{ACCENT}}" font-family="{{TITLE_FONT}}, sans-serif">01</text>
+  <text x="10" y="140" font-size="27" font-weight="bold" fill="#{{INK}}" font-family="{{TITLE_FONT}}, sans-serif">选址</text>
+  <text x="10" y="222" font-size="19" fill="#{{MUTED}}">通勤动线优先，不追地标</text>
+  <text x="10" y="256" font-size="19" fill="#{{MUTED}}">站点与写字楼步行圈内</text>
+  <text x="10" y="290" font-size="19" fill="#{{MUTED}}">租金上限先于面积谈</text>
+  <!-- step 2 -->
+  <text x="330" y="88" font-size="58" font-weight="bold" fill="#{{ACCENT}}" font-family="{{TITLE_FONT}}, sans-serif">02</text>
+  <text x="330" y="140" font-size="27" font-weight="bold" fill="#{{INK}}" font-family="{{TITLE_FONT}}, sans-serif">冷启动</text>
+  <text x="330" y="222" font-size="19" fill="#{{MUTED}}">外卖与团购先行造势</text>
+  <text x="330" y="256" font-size="19" fill="#{{MUTED}}">先有单，再有到店客</text>
+  <text x="330" y="290" font-size="19" fill="#{{MUTED}}">开业月只看复购苗头</text>
+  <!-- step 3 -->
+  <text x="650" y="88" font-size="58" font-weight="bold" fill="#{{ACCENT}}" font-family="{{TITLE_FONT}}, sans-serif">03</text>
+  <text x="650" y="140" font-size="27" font-weight="bold" fill="#{{INK}}" font-family="{{TITLE_FONT}}, sans-serif">盈亏平衡</text>
+  <text x="650" y="222" font-size="19" fill="#{{MUTED}}">小面积、高周转打底</text>
+  <text x="650" y="256" font-size="19" fill="#{{MUTED}}">SKU 集中在高复购品类</text>
+  <text x="650" y="290" font-size="19" fill="#{{MUTED}}">平衡点前不开第二家</text>
+  <!-- step 4 -->
+  <text x="970" y="88" font-size="58" font-weight="bold" fill="#{{ACCENT}}" font-family="{{TITLE_FONT}}, sans-serif">04</text>
+  <text x="970" y="140" font-size="27" font-weight="bold" fill="#{{INK}}" font-family="{{TITLE_FONT}}, sans-serif">复制扩张</text>
+  <text x="970" y="222" font-size="19" fill="#{{MUTED}}">模型跑通才同城加密</text>
+  <text x="970" y="256" font-size="19" fill="#{{MUTED}}">店长从平衡店里出</text>
+  <text x="970" y="290" font-size="19" fill="#{{MUTED}}">供应链半径内推进</text>
   <text x="620" y="368" font-size="19" fill="#{{MUTED}}" text-anchor="middle">四步是一个循环：第四步的每家新店，重新从第一步走起</text>
 </svg>

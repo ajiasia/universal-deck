@@ -176,6 +176,16 @@ def lint(project, style_name):
             if not s.get('attribution'):
                 p1.append(f"{tag}: quote without attribution — a quotation with "
                           f"no source is a claim with no provenance")
+        if lay == 'figure' and s.get('svg'):
+            svg_p = proj / s['svg']
+            if svg_p.exists():
+                boxed = len(re.findall(r'<rect[^>]*\bstroke\s*=',
+                                       svg_p.read_text(encoding='utf-8')))
+                if boxed >= 3:
+                    p1.append(f"{tag}: figure SVG has {boxed} stroked boxes — "
+                              f"a row of bordered boxes is the loudest diagram "
+                              f"tell; recompose openly (baseline + numerals + "
+                              f"whitespace, no box array)")
         # image provenance (the facts.json gate, for pictures): the file must
         # exist, and unless the slide is the user's own material it must be
         # registered in assets.json with a usable license. Never scrape an

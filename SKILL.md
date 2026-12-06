@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 0.14.0
+version: 0.15.0
 license: MIT
 ---
 
@@ -97,7 +97,9 @@ data 类别 ≤8、系列 ≤3；table ≤7 行 × 6 列；kpi ≤4 个；quote 
 （`{{ACCENT}}` `{{INK}}` `{{MUTED}}` `{{SURFACE}}` `{{BG}}` `{{LINE}}`
 `{{ACCENT2}}`、字体 `{{FONT}}`/`{{TITLE_FONT}}`），引擎按当前风格替换后
 原生嵌入——同一张图在 23 种风格里自动换色；图内文字 lint 看不见，
-图里的数字要自己对 facts 核一遍。
+图里的数字要自己对 facts 核一遍。图内构图同样守去 AI 味：**开放式
+排版**——基线 + 大编号 + 留白，禁止把步骤画成一排描边方框（lint 会数
+SVG 里的描边方框，≥3 个报警）。
 
 ## 版式决策表（内容 → 版式，每页当作品）
 
