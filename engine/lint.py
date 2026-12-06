@@ -25,6 +25,7 @@ CAPACITY = {  # layout -> hard limits (borrowed mechanism: capacity declared per
     'kpi':     {'title': 56, 'kpis': 4, 'label': 30},
     'quote':   {'quote': 90},
     'image':   {'title': 56, 'bullets': 5, 'bullet': 60},
+    'image-full': {'title': 44, 'subtitle': 90},
     'closing': {'title': 50, 'points': 4, 'point': 50},
 }
 GENERIC_TITLES = {'概述', '介绍', '总结', '背景', '现状', '问题', '方案', '结论', '目录',
@@ -136,7 +137,7 @@ def lint(project, style_name):
         for w in SLOP:
             if w in text:
                 p1.append(f"{tag}: anti-slop phrase '{w}'")
-        if lay not in ('cover', 'section', 'closing', 'agenda', 'quote'):
+        if lay not in ('cover', 'section', 'closing', 'agenda', 'quote', 'image-full'):
             if title.strip().lower() in GENERIC_TITLES or len(title.strip()) < 6:
                 p1.append(f"{tag}: title is generic, use a full assertion sentence: '{title}'")
             if lay in ('data', 'table', 'kpi') and not s.get('source') and lay != 'kpi':

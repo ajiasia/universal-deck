@@ -66,6 +66,34 @@
 - PPT 原生做不到的（预期 anticipation、过冲 overshoot、挤压拉伸）不硬凑：
   用时长和交错把节奏做对，比假装有弹性更重要。
 
+## 高级感配方（YouTube 高赞教程共识，2026-12 实测点赞数）
+
+来源：Luis Urrutia《Cinematic presentations in POWERPOINT》81,917 赞、
+Leila Gharani《PowerPoint Design Ideas: 5 Tips》41,102 赞、
+Dan Galletta《McKinsey’s 3-Step Framework》29,404 赞、
+Slides by Sander《How to make a good PowerPoint slide》17,617 赞、
+PAPAYA 電腦教室《如何找出好配色》10,552 赞、
+Analyst Academy《Build Slides Like a Graphic Designer》6,079 赞。
+反复出现的同一套东西，已全部落进引擎或上面的纪律：
+
+1. **60-30-10 配色**（PAPAYA）：主色 60% / 辅色 30% / 强调色 10%；
+   强调色高饱和只做焦点。本 skill 的 bg/surface ≈ 60、ink/muted ≈ 30、
+   accent ≤ 10 就是这条的 token 化。
+2. **深色舞台 + 全幅图**（Luis / Leila）：电影感 = 大图铺满 + 半透明黑叠层
+   + 白色大字，文字色可以从图里取。引擎 `image-full` 版式就是它
+   （cover-fit 裁切不拉伸，`overlay` 控制叠层浓度）；留白不一定是白色，
+   任何纯色或虚化背景都算留白。
+3. **字距与字重三级**（Luis / Sander）：kicker 拉开字距（引擎 cover 与
+   image-full 的 kicker 已带 spc）；标题重、正文轻、重点词加粗——
+   正文内部的关键词用 `**…**` 加粗，是标题之下的第二层级
+   （Analyst Academy 的麦肯锡页实证）。
+4. **对齐即信任、邻近即分组**（Analyst Academy）：错位一像素都显廉价；
+   图表标签贴数据放，不要甩到远处图例里找。
+5. **数据先可视化**（Leila / Dan）：能画图不列表格；标题写结论句，
+   故事线走 SCR（情境-冲突-解法），横向是逻辑链、纵向是证据链。
+6. **装饰要降权**（Sander）：装饰元素透明度拉高、内阴影做层次；
+   与内容抢注意力的装饰等于噪音。
+
 ## 局部返工
 
 - 只重排坏页：改 deck.json 里那一页，重新 build 即可；其它页在 deck.json 里

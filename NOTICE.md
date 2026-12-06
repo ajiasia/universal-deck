@@ -31,3 +31,13 @@ Apple HIG 的官方公开色板/令牌；Stripe、Linear、McKinsey、华为的�
 官网实测与公开 VI 资料，已逐项标注在各 `styles/*/STYLE.md`。
 品牌名与商标归各自公司所有，本项目仅用其公开设计语言做风格预设，
 与这些公司无隶属关系。
+
+「高级感配方」（METHOD.md）与 image-full 版式、关键词加粗的来源：
+YouTube 高赞演示设计教程的字幕与简介（2026-12 实测点赞数）——
+Luis Urrutia《Cinematic presentations in POWERPOINT》81,917 赞、
+Leila Gharani《PowerPoint Design Ideas: 5 Tips for Professional Slides》41,102 赞、
+Dan Galletta《Storytelling in PowerPoint: Learn McKinsey’s 3-Step Framework》29,404 赞、
+Slides by Sander《How to make a good PowerPoint slide》17,617 赞、
+PAPAYA 電腦教室《如何找出好配色》10,552 赞、
+Analyst Academy《How to Build PowerPoint Slides Like a Graphic Designer》6,079 赞。
+只借鉴其公开讲解的设计原则，不含其模板与素材文件。

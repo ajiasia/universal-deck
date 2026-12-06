@@ -40,13 +40,15 @@ def load_json(p):
     return json.loads(Path(p).read_text(encoding='utf-8'))
 
 
-def set_run(run, text, size, bold, color, font, ea_font=None):
+def set_run(run, text, size, bold, color, font, ea_font=None, spc=None):
     run.text = text
     f = run.font
     f.size = Pt(size)
     f.bold = bold
     f.name = font
     f.color.rgb = C(color)
+    if spc:  # letter spacing, in points (rPr spc is 1/100 pt)
+        run._r.get_or_add_rPr().set('spc', str(int(spc * 100)))
     if ea_font:
         rPr = run._r.get_or_add_rPr()
         ea = rPr.find(qn('a:ea'))
@@ -71,8 +73,15 @@ def add_text(slide, x, y, w, h, lines, align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TO
         if ln.get('space_before'):
             p.space_before = Pt(ln['space_before'])
         p.line_spacing = ln.get('line_spacing', line_spacing)
-        set_run(p.add_run(), ln['text'], ln['size'], ln.get('bold', False),
-                ln['color'], ln['font'], ln.get('ea'))
+        if ln.get('runs'):
+            for rn in ln['runs']:
+                set_run(p.add_run(), rn['text'], rn.get('size', ln['size']),
+                        rn.get('bold', ln.get('bold', False)),
+                        rn.get('color', ln['color']), rn.get('font', ln['font']),
+                        rn.get('ea', ln.get('ea')), rn.get('spc', ln.get('spc')))
+        else:
+            set_run(p.add_run(), ln['text'], ln['size'], ln.get('bold', False),
+                    ln['color'], ln['font'], ln.get('ea'), ln.get('spc'))
     return box
 
 
@@ -90,6 +99,19 @@ def add_rect(slide, x, y, w, h, fill, line=None):
         sp.line.width = Pt(0.75)
     sp.shadow.inherit = False
     return sp
+
+
+def set_fill_alpha(shape, opacity_pct):
+    """Set a solid fill's opacity (0-100) via a:alpha — python-pptx has no API
+    for fill transparency; used for image overlays / blended backgrounds."""
+    solidFill = shape._element.spPr.find(qn('a:solidFill'))
+    if solidFill is None:
+        return
+    clr = solidFill.find(qn('a:srgbClr'))
+    if clr is None:
+        return
+    clr.append(clr.makeelement(qn('a:alpha'),
+                               {'val': str(int(opacity_pct * 1000))}))
 
 
 class Deck:
@@ -219,7 +241,8 @@ class Deck:
         if item.get('kicker'):
             lines.append({'text': item['kicker'], 'size': 13, 'bold': True,
                           'color': st['accent'] if mode != 'full' else st['bg'],
-                          'font': st['body_font'], 'ea': st.get('ea_font'), 'space_after': 14})
+                          'font': st['body_font'], 'ea': st.get('ea_font'),
+                          'spc': 2.5, 'space_after': 14})
         lines.append({'text': item['title'], 'size': st.get('cover_size', 44), 'bold': True,
                       'color': ink, 'font': st['title_font'], 'ea': st.get('ea_font'),
                       'line_spacing': 1.05, 'space_after': 16})
@@ -270,12 +293,21 @@ class Deck:
         self.footer(slide)
         self.notes(slide, item)
 
+    @staticmethod
+    def _split_bold(text):
+        """'a **key** b' -> [(text, is_bold), ...] — McKinsey-style keyword
+        bolding inside a bullet (second hierarchy layer, Analyst Academy)."""
+        return [(p, i % 2 == 1) for i, p in enumerate(text.split('**')) if p]
+
     def _bullet_lines(self, bullets, size=15.5, detail_size=12.5):
         lines = []
         for b in bullets:
             if isinstance(b, str):
                 b = {'text': b}
-            lines.append({'text': f"▪  {b['text']}", 'size': size, 'color': self.s['ink'],
+            runs = [{'text': '▪  ', 'bold': False}]
+            runs += [{'text': t, 'bold': bold}
+                     for t, bold in self._split_bold(b['text'])]
+            lines.append({'runs': runs, 'size': size, 'color': self.s['ink'],
                           'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
                           'space_after': 5, 'line_spacing': 1.12})
             if b.get('detail'):
@@ -479,6 +511,49 @@ class Deck:
         self.footer(slide)
         self.notes(slide, item)
 
+    def lay_image_full(self, item):
+        """Full-bleed photo + dark overlay + big type — the 'cinematic' slide
+        from the most-liked YouTube presentation tutorials (Luis Urrutia).
+        item: {image, kicker, title, subtitle, overlay (darkness 0-90, default 45)}"""
+        from PIL import Image as PILImage
+        slide = self.new_slide(self.s['ink'])
+        img_path = Path(item['image'])
+        if not img_path.is_absolute():
+            img_path = Path(self.d.get('_base', '.')) / img_path
+        pic = None
+        if img_path.exists():
+            iw, ih = PILImage.open(img_path).size
+            pic = slide.shapes.add_picture(str(img_path), 0, 0, EMU_W, EMU_H)
+            target, r = EMU_W / EMU_H, iw / ih
+            if r > target:  # too wide: crop left/right (cover-fit, no stretch)
+                crop = (1 - target / r) / 2
+                pic.crop_left = crop
+                pic.crop_right = crop
+            elif r < target:  # too tall: crop top/bottom
+                crop = (1 - r / target) / 2
+                pic.crop_top = crop
+                pic.crop_bottom = crop
+        ov = add_rect(slide, 0, 0, EMU_W, EMU_H, '000000')
+        set_fill_alpha(ov, max(0, min(90, int(item.get('overlay', 45)))))
+        lines = []
+        if item.get('kicker'):
+            lines.append({'text': item['kicker'], 'size': 13, 'bold': True,
+                          'color': 'FFFFFF', 'font': self.s['body_font'],
+                          'ea': self.s.get('ea_font'), 'spc': 2.5, 'space_after': 12})
+        lines.append({'text': item['title'], 'size': self.s.get('cover_size', 44),
+                      'bold': True, 'color': 'FFFFFF', 'font': self.s['title_font'],
+                      'ea': self.s.get('ea_font'), 'line_spacing': 1.08,
+                      'space_after': 12})
+        if item.get('subtitle'):
+            lines.append({'text': item['subtitle'], 'size': 15.5, 'color': 'EDEDED',
+                          'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
+                          'line_spacing': 1.3})
+        box = add_text(slide, MARGIN, Inches(4.15), Inches(11.49), Inches(2.9), lines)
+        if pic is not None:
+            self.anim_step(pic, effect='fade', dur=0.9, delay=0.1)
+        self.anim_step(box, effect='rise', dur=0.65, delay=0.35)
+        self.notes(slide, item)
+
     def lay_closing(self, item):
         slide = self.new_slide(self.s.get('section_bg', self.s['ink']))
         ink = self.s.get('section_ink', self.s['bg'])
@@ -501,7 +576,7 @@ class Deck:
                     'two-col': self.lay_two_col, 'data': self.lay_data,
                     'table': self.lay_table, 'kpi': self.lay_kpi,
                     'quote': self.lay_quote, 'image': self.lay_image,
-                    'closing': self.lay_closing}
+                    'image-full': self.lay_image_full, 'closing': self.lay_closing}
         for item in self.d['slides']:
             fn = dispatch.get(item.get('layout', 'bullets'))
             if fn is None:

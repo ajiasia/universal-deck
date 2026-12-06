@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 0.4.0
+version: 0.5.0
 license: MIT
 ---
 
@@ -66,6 +66,7 @@ license: MIT
     {"layout": "kpi",     "title": "结论句", "kpis": [{"value": "32%", "label": "…", "source": "…"}], "takeaway": "…"},
     {"layout": "quote",   "quote": "…", "attribution": "…"},
     {"layout": "image",   "title": "结论句", "image": "assets/x.png", "bullets": [], "caption": "图注"},
+    {"layout": "image-full", "title": "大字短句", "image": "assets/x.jpg", "kicker": "章节", "subtitle": "", "overlay": 45},
     {"layout": "closing", "title": "…", "points": ["…", "…", "…"]}
   ]
 }
@@ -74,6 +75,10 @@ license: MIT
 版式容量（超限 lint 报 P0）：bullets ≤6 条/条 ≤68 字；two-col 每栏 ≤5 条；
 data 类别 ≤8、系列 ≤3；table ≤7 行 × 6 列；kpi ≤4 个；quote ≤90 字。
 完整表在 `engine/lint.py` 的 `CAPACITY`。
+
+写作提示：bullets 正文里用 `**关键词**` 给重点词加粗（第二层级，见 METHOD
+「高级感配方」）；`image-full` 是全幅图 + 暗叠层 + 大字的电影感章节页，
+图会被 cover-fit 裁切铺满不拉伸，`overlay` 是叠层浓度（默认 45）。
 
 ## 选风格（信号 → 风格）
 
@@ -140,7 +145,7 @@ data 类别 ≤8、系列 ≤3；table ≤7 行 × 6 列；kpi ≤4 个；quote 
 一页最多一个焦点动效）见 METHOD.md「动画纪律」。
 
 边界：动画是 PowerPoint 原生时序（timing 树），在 PowerPoint 里可逐条改/删；
-不支持 Morph 平滑转场和路径动画（OOXML 注入不可靠，需要时在 PowerPoint 里手动加）。
+不支持 Morph 平滑转场和路径动画（OOXML 注入不可靠，需要时在 PowerPoint 里手动加）。YouTube 高赞电影感教程（Luis Urrutia 81,917 赞等）的核心正是 Morph：同一元素在两页间换位置/裁切再 Morph——要那种效果时，交付后提示用户在 PowerPoint 里复制页、挪元素、给后一页加 Morph，引擎的 auto 级联入场是它的静态近似。
 交付动画版前用 PowerPoint 实际放映一遍确认节奏，LibreOffice 只能验文件完整性。
 
 ## 命令

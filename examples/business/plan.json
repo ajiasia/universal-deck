@@ -19,6 +19,17 @@
     },
     {
       "page": 2,
+      "layout": "image-full",
+      "title": "把店开进城市的日常里",
+      "capacity": {
+        "title": 44,
+        "subtitle": 90
+      },
+      "locked": false,
+      "suggest_if_overflow": null
+    },
+    {
+      "page": 3,
       "layout": "agenda",
       "title": "今天讲三件事",
       "capacity": {
@@ -29,7 +40,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 3,
+      "page": 4,
       "layout": "kpi",
       "title": "全年营收增长 32%，跑赢行业平均",
       "capacity": {
@@ -41,7 +52,7 @@
       "suggest_if_overflow": "data"
     },
     {
-      "page": 4,
+      "page": 5,
       "layout": "data",
       "title": "电商渠道占比一年提升了 9 个百分点",
       "capacity": {
@@ -53,7 +64,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 5,
+      "page": 6,
       "layout": "two-col",
       "title": "新城市打法已经验证：小店模型回本更快",
       "capacity": {
@@ -65,7 +76,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 6,
+      "page": 7,
       "layout": "table",
       "title": "明年预算向电商和会员倾斜，门店扩张降速",
       "capacity": {
@@ -78,7 +89,7 @@
       "suggest_if_overflow": "data"
     },
     {
-      "page": 7,
+      "page": 8,
       "layout": "quote",
       "title": "",
       "capacity": {
@@ -88,7 +99,7 @@
       "suggest_if_overflow": "bullets"
     },
     {
-      "page": 8,
+      "page": 9,
       "layout": "closing",
       "title": "明年只做对三件事",
       "capacity": {
