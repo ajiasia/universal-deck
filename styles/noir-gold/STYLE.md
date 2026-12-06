@@ -8,14 +8,4 @@
 - 衬线贯穿全册；禁止彩色闯入，全册只有黑、白、金三色
 - 内页墨色是暖黑不是纯黑，灰阶带一点褐才显贵
 
-## Token
-- `bg`: F8F5EF
-- `ink`: 191713
-- `muted`: 6F6353
-- `accent`: 96771F
-- `accent2`: 3A3733
-- `surface`: EFE7D6
-- `title_font`: Georgia
-- `body_font`: Georgia
-
 来源：奢侈品牌公认配色 Gilded Noir（Noir #111111 / Antique Gold #C9A84C / Ivory #F8F5EF，金在浅底加深一档适配演示对比度）。token 见同目录 style.json；改色改字体只改 style.json，不要改引擎。

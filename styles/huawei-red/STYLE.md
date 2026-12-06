@@ -7,14 +7,4 @@
 - 标题左对齐，结构页多用流程与数据条
 - 品牌位固定右上（用 brand.json 注入 logo 说明）
 
-## Token
-- `bg`: FFFFFF
-- `ink`: 191919
-- `muted`: 666666
-- `accent`: CF0A2C
-- `accent2`: 191919
-- `surface`: F5F5F5
-- `title_font`: Arial
-- `body_font`: Arial
-
 来源：华为 VI（品牌红 #CF0A2C）+ 公开华为风汇报模板归纳。token 见同目录 style.json；改色改字体只改 style.json，不要改引擎。

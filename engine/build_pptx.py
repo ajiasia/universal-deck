@@ -26,6 +26,7 @@ from pptx.oxml import parse_xml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from motion import resolve_config, transition_xml, timing_xml
+from lint import lum as _lum, mix as _mix  # single source for color math
 
 ROOT = Path(__file__).resolve().parent.parent
 EMU_W, EMU_H = Inches(13.333), Inches(7.5)
@@ -185,21 +186,6 @@ def embed_svg(pic, slide, svg_blob):
     svgBlip = etree.SubElement(
         ext, '{http://schemas.microsoft.com/office/drawing/2016/SVG/main}svgBlip')
     svgBlip.set(qn('r:embed'), rId)
-
-
-def _lum(h):
-    """Relative luminance of a hex color (0..1)."""
-    def f(c):
-        c = c / 255
-        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
-    r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
-    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
-
-
-def _mix(h1, h2, t):
-    """Blend two hex colors: t of the way from h1 to h2."""
-    return ''.join(f'{round(int(h1[i:i + 2], 16) * (1 - t) + int(h2[i:i + 2], 16) * t):02X}'
-                   for i in (0, 2, 4))
 
 
 def duotone_path(src, ink_hex, bg_hex):

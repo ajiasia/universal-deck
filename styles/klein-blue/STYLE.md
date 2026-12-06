@@ -8,14 +8,4 @@
 - 无衬线、粗标题；灰蓝色（accent2）只做第二系列，不许做标题
 - 适合艺术展、设计、时尚、品牌发布；严肃财务与政务汇报不要用
 
-## Token
-- `bg`: F5F0E1
-- `ink`: 171721
-- `muted`: 5C5C66
-- `accent`: 002FA7
-- `accent2`: 6E7B94
-- `surface`: EAE2CE
-- `title_font`: Arial
-- `body_font`: Arial
-
 来源：国际克莱因蓝 IKB #002FA7 + 奶油白 #F5F0E1（中文设计圈公认高级感组合）。token 见同目录 style.json；改色改字体只改 style.json，不要改引擎。

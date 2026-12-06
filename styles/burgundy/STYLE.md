@@ -10,16 +10,6 @@
 - 衬线贯穿全册；灰阶一律带暖，禁止冷蓝与正红闯入
 - 适合酒类、文创 heritage、金融信托、周年庆典的晚间场；白天大屏强光环境慎用（暗场通病）
 
-## Token
-- `bg`: 33141C
-- `ink`: F3EAE0
-- `muted`: B8A89C
-- `accent`: C99A5B
-- `accent2`: 9C4453
-- `surface`: 45222B
-- `title_font`: Georgia
-- `body_font`: Georgia
-
 来源：勃艮第酒红 #6B1E2B 本色——不做浅底稀释，整册以酒红掺黑为底、亮铜提亮，
 与市面通行的「奶油底勃艮第」明确区分。token 见同目录 style.json；
 改色改字体只改 style.json，不要改引擎。

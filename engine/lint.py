@@ -62,6 +62,13 @@ def contrast(a, b):
     return (hi + 0.05) / (lo + 0.05)
 
 
+def mix(h1, h2, t):
+    """Blend two hex colors: t of the way from h1 to h2."""
+    a, b = h1.replace('#', ''), h2.replace('#', '')
+    return ''.join(f'{round(int(a[i:i + 2], 16) * (1 - t) + int(b[i:i + 2], 16) * t):02X}'
+                   for i in (0, 2, 4))
+
+
 def all_text(item):
     out = []
     def walk(o):

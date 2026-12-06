@@ -7,14 +7,4 @@
 - 密度放低，一页一个知识点，留出呼吸感
 - 适合教学、培训、科普讲解
 
-## Token
-- `bg`: 22392F
-- `ink`: F5F1E6
-- `muted`: C9C2AE
-- `accent`: F2C230
-- `accent2`: F5F1E6
-- `surface`: 2A4638
-- `title_font`: Georgia
-- `body_font`: Arial
-
 来源：academic_niceslides 黑板 + baoyu chalkboard。token 见同目录 style.json；改色改字体只改 style.json，不要改引擎。
