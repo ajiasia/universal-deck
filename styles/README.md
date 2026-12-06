@@ -1,4 +1,4 @@
-# 风格库 · 16 种
+# 风格库 · 20 种
 
 换风格只换 token 与纪律，内容（deck.json）零改动。每个风格目录含 `style.json`（token）+ `STYLE.md`（硬规则与来源）。
 
@@ -15,6 +15,10 @@
 | `keynote-black` | Keynote 黑场 · Apple | Apple Keynote：一页一个观点，超大标题 + 巨量黑场留白，文字极少。 |
 | `linear-dark` | Linear 深色 · Linear | Linear：深色原生，层级靠亮度堆叠，全局近乎无彩色，靛蓝只给焦点。 |
 | `material-color` | Material · Google Material 3 | Google Material 3 基准方案：单一 seed 色生成整套色调，只用角色色。 |
+| `monet-lily` | 莫奈睡莲 · Monet Water Lilies | 印象派画册：柔光纸面，雾蓝锚点、睡莲紫点缀、荷叶绿只做面与线，适合文创、艺术、文旅。 |
+| `monet-sunrise` | 莫奈日出 · Monet Sunrise | 《日出·印象》：米金雾底，日出橙与塞纳蓝对撞，橙面积 ≤10%，适合品牌故事与暖场发布。 |
+| `morandi-blue` | 莫兰迪蓝灰 · Morandi Blue | 雾霾蓝唯一锚点、冷灰分层、无衬线，灰玫瑰只做第二系列，适合健康、家居、医美。 |
+| `morandi-rose` | 莫兰迪粉灰 · Morandi Rose | 高档化妆品式克制：全员掺灰，灰豆沙红唯一锚点，衬线大留白，适合美妆、个护、生活方式。 |
 | `notion-doc` | Notion 文档 · Notion | Notion 式文档感：暖灰纸面、细分隔线、信息密度高但呼吸感好，适合产品演示与 SaaS。 |
 | `riso-duotone` | 双色孔版 · Two-ink Riso | 米色纸上只印两只墨：蓝与橙，叠印处出现第三色。 |
 | `stripe-clean` | Stripe 简洁 · Stripe | Stripe：永不用纯黑，海军蓝标题 + blurple 唯一强调，白与浅蓝横带交替分段。 |

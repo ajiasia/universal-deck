@@ -2,14 +2,14 @@
 name: universal-deck
 description: |
   综合型 PPT skill：任意内容（商业汇报、产品发布、融资路演、论文报告、培训、周报）
-  都能做成原生可编辑的 PowerPoint。内容 / 风格 / 版式三层分离，16 种风格
+  都能做成原生可编辑的 PowerPoint。内容 / 风格 / 版式三层分离，20 种风格
   （学术媒介风 + 大厂设计系统 + 商业咨询风），引擎渲染真文本框、真表格、原生图表，
   lint 硬门禁拦截 AI 味（假数字、占位符、溢出、主题式标题、套话）。
   静态 / 动画双模式：动画模式带页间转场 + 按 MG（motion graphics）规则编排的
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 0.2.0
+version: 0.3.0
 license: MIT
 ---
 
@@ -42,7 +42,7 @@ license: MIT
 - [ ] 3. 登记 facts.json：每个要上台面的数字写清 value / display / source
 - [ ] 4. 选风格：按信号自动推荐（见下表）；拿不准就用同 1 页内容出 3 种样张让用户挑
 - [ ] 5. 规划：engine/plan.py 生成 plan.json，容量超限在大纲阶段就换版式
-- [ ] 6. 构建：engine/build_pptx.py 生成 .pptx（可 --gallery 一次出全部 16 种）；
+- [ ] 6. 构建：engine/build_pptx.py 生成 .pptx（可 --gallery 一次出全部 20 种）；
       静态还是动画在这一步定（见「静态还是动画」一节，默认静态）
 - [ ] 7. 门禁：engine/lint.py 全风格跑，P0 清零
 - [ ] 8. 看图自检：转 PDF/PNG 逐页看，溢出、压字、配色翻车就只重排那一页
@@ -90,8 +90,12 @@ data 类别 ≤8、系列 ≤3；table ≤7 行 × 6 列；kpi ≤4 个；quote 
 | 咨询交付、战略、董事会 | `consulting-navy` | McKinsey 式 |
 | 国企/大企业正式汇报、红色品牌 | `huawei-red` | 华为 VI |
 | 产品文档、知识分享、SaaS 演示 | `notion-doc` | baoyu notion |
+| 美妆、个护、生活方式品牌 | `morandi-rose` | 莫兰迪粉灰（高档化妆品主线） |
+| 健康、家居、医美、冷静科技 | `morandi-blue` | 莫兰迪蓝灰 |
+| 文创、艺术展、文旅、婚礼 | `monet-lily` | 莫奈《睡莲》 |
+| 品牌故事、暖场、晨光感发布 | `monet-sunrise` | 莫奈《日出·印象》 |
 
-16 种风格的 token 与硬规则在 `styles/<name>/STYLE.md` + `style.json`。
+20 种风格的 token 与硬规则在 `styles/<name>/STYLE.md` + `style.json`。
 风格 = 一套 token（bg/ink/muted/accent/surface/line/字体），不是换个配色名字：
 每种风格的 STYLE.md 写明了它区别于其它风格的构图纪律。
 
@@ -147,7 +151,7 @@ python3 engine/plan.py  <project>                      # 版式规划 + 容量�
 python3 engine/lint.py  <project> --style <name>       # 门禁（P0 必须清零）
 python3 engine/build_pptx.py <project> --style <name>  # 出稿到 <project>/out/<name>.pptx
 python3 engine/build_pptx.py <project> --style <name> --motion on   # 动画版（转场+入场动画）
-python3 engine/build_pptx.py <project> --gallery       # 16 种风格各出一份，供挑风格
+python3 engine/build_pptx.py <project> --gallery       # 20 种风格各出一份，供挑风格
 ```
 
 ## 反 AI 味清单（交付前自问）
