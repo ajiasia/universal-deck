@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.2.0
+version: 1.3.0
 license: MIT
 ---
 
@@ -64,7 +64,9 @@ license: MIT
 - [ ] 8b. 评审：plan.json 的 `review` 定档（fast/standard/thorough）：fast
       只复核约 5 条关键论断；standard 起加盲读（只看渲染图、不看源文件，
       页面自己讲不讲得通）+ 约 10 条论断抽查回 facts 核对；thorough 全量
-      复核。评审不过不交付
+      复核。评审意见用 METHOD「评审词汇」（critique/audit/polish/bolder/
+      quieter/clarify/colorize/distill）+ 页码 + 元素落点，不许说空话。
+      评审不过不交付
 - [ ] 9. 交付：.pptx + 一句话说明（风格、页数、数字出处、还差什么素材）
 ```
 
@@ -106,9 +108,12 @@ statement 巨字 ≤8 字、正文 ≤110 字。完整表在 `engine/lint.py` �
 （`{{ACCENT}}` `{{INK}}` `{{MUTED}}` `{{SURFACE}}` `{{BG}}` `{{LINE}}`
 `{{ACCENT2}}`、字体 `{{FONT}}`/`{{TITLE_FONT}}`），引擎按当前风格替换后
 原生嵌入——同一张图在 23 种风格里自动换色；图内文字 lint 看不见，
-图里的数字要自己对 facts 核一遍。图内构图同样守去 AI 味：**开放式
-排版**——基线 + 大编号 + 留白，禁止把步骤画成一排描边方框（lint 会数
-SVG 里的描边方框，≥3 个报警）。
+图里的数字要自己对 facts 核一遍。选哪种图型、怎么画，先查 METHOD
+「图型目录」（14 种图型的画法与复杂度预算：节点 ≤9、连接 ≤12、
+accent 只给 1–2 个焦点、正交连接）；颜色占位符必须带 `#`
+（写 `fill="#{{ACCENT}}"`，漏了 # 颜色会失效，lint 会报）。图内构图
+同样守去 AI 味：**开放式排版**——基线 + 大编号 + 留白，禁止把步骤
+画成一排描边方框（lint 会数 SVG 里的描边方框，≥3 个报警）。
 自由构图（见 METHOD「自由构图：受控破格与互锁」）：`statement` 是巨字
 承重的宣言页（`big` 巨字/巨数字/巨符号 + 断言 + 短正文，可选 `mask`
 把照片剪成圆/泪滴/楔形与巨字互锁）；`image` 版式可加 `"mask":

@@ -73,3 +73,12 @@ PPTEval 三维量表思想；漏斗图元借 slide-recipes 的商务图元词汇
 图标库为 Tabler Icons（MIT License，tabler.io），按名打包 50 个
 outline 图标，未改动其图形数据，仅在渲染时替换 currentColor 为风格
 token 色。均为公开方法论与开源素材的合规引用。
+
+v1.3.0 借鉴：图型目录与连接器规范（正交连接、焦点规则、复杂度
+预算）借 cathrynlavery/diagram-design（MIT）的 54 型分类与 Mandatory
+connector rules，按演示场景裁剪为 14 型并转译到本引擎的 token SVG；
+评审词汇（critique/audit/polish/bolder/quieter/clarify/colorize/
+distill）与按场景分模式（说服/阅读/操作）的评审侧重借
+pbakaus/impeccable（Apache-2.0）的指挥词体系；眉题频率门禁借
+Nutlope/hallmark（MIT）具名 tell 清单中的 "eyebrow above every
+heading"。均为方法论引用，未复制其代码与素材。

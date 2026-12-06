@@ -240,13 +240,35 @@ def lint(project, style_name):
         if lay == 'figure' and s.get('svg'):
             svg_p = proj / s['svg']
             if svg_p.exists():
-                boxed = len(re.findall(r'<rect[^>]*\bstroke\s*=',
-                                       svg_p.read_text(encoding='utf-8')))
+                svg_text = svg_p.read_text(encoding='utf-8')
+                boxed = len(re.findall(r'<rect[^>]*\bstroke\s*=', svg_text))
                 if boxed >= 3:
                     p1.append(f"{tag}: figure SVG has {boxed} stroked boxes — "
                               f"a row of bordered boxes is the loudest diagram "
                               f"tell; recompose openly (baseline + numerals + "
                               f"whitespace, no box array)")
+                # diagram complexity budget (diagram-design, loose lines):
+                # accent is a focal system, not a paint bucket; a diagram
+                # needing 30 labels is two diagrams
+                n_acc = svg_text.count('{{ACCENT}}')
+                if n_acc > 10:
+                    p1.append(f"{tag}: figure SVG uses accent {n_acc} times — "
+                              f"accent marks 1-2 focal elements per diagram, "
+                              f"not a signaling system")
+                n_text = svg_text.count('<text')
+                if n_text > 30:
+                    p1.append(f"{tag}: figure SVG has {n_text} text elements — "
+                              f"past the complexity budget; split into "
+                              f"overview + detail diagrams")
+                n_path = svg_text.count('<path')
+                if n_path > 14:
+                    p1.append(f"{tag}: figure SVG has {n_path} paths — "
+                              f"connector overload (budget ~12); simplify "
+                              f"the routing or split the diagram")
+                if re.search(r'(?:fill|stroke)="(?!#)\{\{', svg_text):
+                    p1.append(f"{tag}: figure SVG has a token without its '#' "
+                              f"(write fill=\"#{{{{ACCENT}}}}\") — the color "
+                              f"will not survive substitution")
         # image provenance (the facts.json gate, for pictures): the file must
         # exist, and unless the slide is the user's own material it must be
         # registered in assets.json with a usable license. Never scrape an
@@ -343,6 +365,15 @@ def lint(project, style_name):
         p1.append(f"deck: {len(tilted)}/{n_slides} slides carry a tilt — a break "
                   f"on every page is not a break, it is noise; keep one tilted "
                   f"element on at most a third of the pages")
+    # eyebrow discipline (hallmark's tell): a kicker above every heading
+    # is a template reflex — kickers mark real chapters, not every page
+    content = [s for s in deck.get('slides', [])
+               if s.get('layout') not in ('cover', 'closing', 'image-full')]
+    kicked = [s for s in content if s.get('kicker')]
+    if len(content) >= 5 and len(kicked) / len(content) > 0.7:
+        p1.append(f"deck: kickers on {len(kicked)}/{len(content)} content slides — "
+                  f"an eyebrow above every heading reads as template; keep "
+                  f"kickers for real section starts")
     return p0, p1
 
 
