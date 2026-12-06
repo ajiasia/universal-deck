@@ -2,14 +2,14 @@
 name: universal-deck
 description: |
   综合型 PPT skill：任意内容（商业汇报、产品发布、融资路演、论文报告、培训、周报）
-  都能做成原生可编辑的 PowerPoint。内容 / 风格 / 版式三层分离，21 种风格
+  都能做成原生可编辑的 PowerPoint。内容 / 风格 / 版式三层分离，23 种风格
   （学术媒介风 + 大厂设计系统 + 商业咨询风），引擎渲染真文本框、真表格、原生图表，
   lint 硬门禁拦截 AI 味（假数字、占位符、溢出、主题式标题、套话）。
   静态 / 动画双模式：动画模式带页间转场 + 按 MG（motion graphics）规则编排的
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 0.13.0
+version: 0.14.0
 license: MIT
 ---
 
@@ -49,7 +49,7 @@ license: MIT
 - [ ] 3b. 登记 assets.json：每张配图写清 source / license（见铁律 6）；没有图先按优先级取图，不许用来源不明的网图
 - [ ] 4. 选风格：按信号自动推荐（见下表）；拿不准就用同 1 页内容出 3 种样张让用户挑
 - [ ] 5. 规划：engine/plan.py 生成 plan.json，容量超限在大纲阶段就换版式
-- [ ] 6. 构建：engine/build_pptx.py 生成 .pptx（可 --gallery 一次出全部 21 种）；
+- [ ] 6. 构建：engine/build_pptx.py 生成 .pptx（可 --gallery 一次出全部 23 种）；
       静态还是动画在这一步定（见「静态还是动画」一节，默认静态）
 - [ ] 7. 门禁：engine/lint.py 全风格跑，P0 清零
 - [ ] 8. 看图自检：转 PDF/PNG 逐页看，溢出、压字、配色翻车就只重排那一页；
@@ -96,7 +96,7 @@ data 类别 ≤8、系列 ≤3；table ≤7 行 × 6 列；kpi ≤4 个；quote 
 复杂图（流程、时间轴、架构）用 `figure` 版式：SVG 里颜色写 token 占位符
 （`{{ACCENT}}` `{{INK}}` `{{MUTED}}` `{{SURFACE}}` `{{BG}}` `{{LINE}}`
 `{{ACCENT2}}`、字体 `{{FONT}}`/`{{TITLE_FONT}}`），引擎按当前风格替换后
-原生嵌入——同一张图在 21 种风格里自动换色；图内文字 lint 看不见，
+原生嵌入——同一张图在 23 种风格里自动换色；图内文字 lint 看不见，
 图里的数字要自己对 facts 核一遍。
 
 ## 版式决策表（内容 → 版式，每页当作品）
@@ -137,10 +137,12 @@ data 类别 ≤8、系列 ≤3；table ≤7 行 × 6 列；kpi ≤4 个；quote 
 | 奢侈品、品牌发布、庆典 | `noir-gold` | 公认奢华配色·黑金 |
 | 健康养生、高端餐饮、酒店文旅 | `emerald-velvet` | 公认奢华配色·祖母绿金 |
 | 健康、可持续、环保、新消费品牌 | `deep-teal` | WGSN 2026 年度色·深青大地 |
+| 时尚、美妆、家居、消费品牌发布 | `cherry-aqua` | Pantone 搭配转译·樱桃水蓝 |
+| 科技、户外海洋、数据产品（暗场） | `deep-surf` | Pantone 搭配反转·深海蓝绿 |
 | 酒类、文创 heritage、金融信托 | `burgundy` | 深酒红暗场·勃艮第 |
 | 艺术展、设计、时尚发布 | `klein-blue` | 克莱因蓝 + 奶油白 |
 
-21 种风格的 token 与硬规则在 `styles/<name>/STYLE.md` + `style.json`。
+23 种风格的 token 与硬规则在 `styles/<name>/STYLE.md` + `style.json`。
 风格 = 一套 token（bg/ink/muted/accent/surface/line/字体），不是换个配色名字：
 每种风格的 STYLE.md 写明了它区别于其它风格的构图纪律。
 
@@ -196,7 +198,7 @@ python3 engine/plan.py  <project>                      # 版式规划 + 容量�
 python3 engine/lint.py  <project> --style <name>       # 门禁（P0 必须清零）
 python3 engine/build_pptx.py <project> --style <name>  # 出稿到 <project>/out/<name>.pptx
 python3 engine/build_pptx.py <project> --style <name> --motion on   # 动画版（转场+入场动画）
-python3 engine/build_pptx.py <project> --gallery       # 21 种风格各出一份，供挑风格
+python3 engine/build_pptx.py <project> --gallery       # 23 种风格各出一份，供挑风格
 python3 engine/audit_color.py <name> <slide-png-dir> --deck <project>/deck.json
                                                        # 60-30-10 像素实测（自检，非门禁）
 ```
