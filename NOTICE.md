@@ -52,3 +52,14 @@ WGSN × Coloro 2026 年度色 Transformative Teal（Coloro 092-37-14）、
 Pantone 2026 年度色 Cloud Dancer、European Accessibility Act（2025-06
 起执法）、Google Material 3 Expressive（2025-05 发布）。只借鉴其公开
 的设计结论，不含其模板与素材文件。
+
+自由构图调研（METHOD.md「自由构图：受控破格与互锁」，v0.16.0）来源：
+构成主义（Rodchenko / Klutsis 的斜轴构图与照片硬剪裁，The Futur 讲解
+视频）、Wolfgang Weingart 的 New Wave 排版（阶梯字、极端字距、受控
+破格；vocab.design 与 Nanditha C P 的技法梳理）、Neville Brody 在
+《The Face》的结构性巨字与符号家具（Plastic Letters / Stylogeny 的
+刊物史梳理）、David Carson 的图字重叠（只取重叠，拒其不可读部分）、
+Satori Graphics《The ONLY Layout Design Video You Need (Advanced)》
+（有目的地破格 + 元素重叠，YouTube 9,480 赞）、日本编辑排版的多尺度
+同页叙事（Monocle 对 Brutus/POPEYE 的观察）。均为公开发表的方法论
+引用，不含其版面与素材文件。

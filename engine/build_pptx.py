@@ -194,6 +194,48 @@ def set_alt(pic, text):
         pic._element.nvPicPr.cNvPr.set('descr', text)
 
 
+_PIC_MASKS = {'circle': MSO_SHAPE.OVAL, 'teardrop': MSO_SHAPE.TEAR,
+              'wedge': MSO_SHAPE.ISOSCELES_TRIANGLE, 'arc': MSO_SHAPE.BLOCK_ARC,
+              'wave': MSO_SHAPE.WAVE, 'moon': MSO_SHAPE.MOON}
+
+
+def pic_fill_shape(slide, img_path, mask, x, y, w, h, rot=0, alt=''):
+    """A photo living inside a free shape instead of a rectangle — the
+    constructivist hard-cut collage move. The image becomes the shape's
+    blipFill (cover-cropped via srcRect), so in PowerPoint it stays a
+    native shape whose picture fill the user can swap. No blending, no
+    shadow: a hard edge, on purpose."""
+    from PIL import Image as _Im
+    shp = slide.shapes.add_shape(_PIC_MASKS.get(mask, MSO_SHAPE.OVAL), x, y, w, h)
+    shp.shadow.inherit = False
+    shp.line.fill.background()
+    iw, ih = _Im.open(img_path).size
+    sa, ia = (w / h), (iw / ih)
+    l = r = t = b = 0
+    if ia > sa:
+        c = int((1 - sa / ia) / 2 * 100000)
+        l = r = c
+    elif ia < sa:
+        c = int((1 - ia / sa) / 2 * 100000)
+        t = b = c
+    src = f'<a:srcRect l="{l}" t="{t}" r="{r}" b="{b}"/>' if (l or t) else ''
+    _part, rId = slide.part.get_or_add_image_part(str(img_path))
+    blip = parse_xml(
+        f'<a:blipFill {nsdecls("a", "r")}><a:blip r:embed="{rId}"/>{src}'
+        f'<a:stretch><a:fillRect/></a:stretch></a:blipFill>')
+    spPr = shp._element.spPr
+    ln = spPr.find(qn('a:ln'))
+    if ln is not None:
+        ln.addprevious(blip)
+    else:
+        spPr.append(blip)
+    if rot:
+        shp.rotation = rot
+    if alt:
+        shp._element.nvSpPr.cNvPr.set('descr', alt)
+    return shp
+
+
 def duotone_path(src, ink_hex, bg_hex):
     """Map a photo's luminance onto the style's ink->bg ramp (Sander's
     recolor-to-palette trick), cached in /tmp by content key."""
@@ -289,6 +331,7 @@ class Deck:
         slide = self.prs.slides.add_slide(self.blank)
         add_rect(slide, 0, 0, EMU_W, EMU_H, bg or self.s['bg'])
         self.page += 1
+        self.cur_slide = slide
         self.cur_steps = []
         self.all_steps.append(self.cur_steps)
         return slide
@@ -629,9 +672,18 @@ class Deck:
         if not img_path.is_absolute():
             img_path = Path(self.d.get('_base', '.')) / img_path
         if img_path.exists():
-            pic = slide.shapes.add_picture(str(img_path), Inches(6.1), y + Inches(0.15),
-                                           width=Inches(6.3), height=Inches(4.3))
-            set_alt(pic, item.get('caption') or item.get('title', ''))
+            tilt = item.get('tilt', 0)
+            if item.get('mask'):
+                pic = pic_fill_shape(slide, img_path, item['mask'],
+                                     Inches(6.1), y + Inches(0.15),
+                                     Inches(6.3), Inches(4.3), rot=tilt,
+                                     alt=item.get('caption') or item.get('title', ''))
+            else:
+                pic = slide.shapes.add_picture(str(img_path), Inches(6.1), y + Inches(0.15),
+                                               width=Inches(6.3), height=Inches(4.3))
+                if tilt:
+                    pic.rotation = tilt
+                set_alt(pic, item.get('caption') or item.get('title', ''))
             self.anim_step(pic, effect='wipe', dur=0.7, delay=0.15)
         else:
             ph = add_rect(slide, Inches(6.1), y + Inches(0.15), Inches(6.3), Inches(4.3),
@@ -767,6 +819,73 @@ class Deck:
             self.anim_step((box, (i + 1, i + 1)))
         self.notes(slide, item)
 
+    def _edge_label(self, text):
+        """A letterspaced label running vertically down the left edge —
+        the magazine furniture move (The Face / Japanese editorial): the
+        margin stops being blank and becomes a compositional part. Uses
+        true vertical text (bodyPr vert=eaVert), not a rotated box:
+        rotation renders inconsistently across renderers, vertical flow
+        does not. Display-level only; body text never turns."""
+        box = add_text(self.cur_slide, Inches(0.16), Inches(1.0), Inches(0.44),
+                       Inches(5.5),
+                       [{'text': text, 'size': 10, 'color': self.s['muted'],
+                         'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
+                         'align': PP_ALIGN.CENTER, 'spc': 3.5}],
+                       align=PP_ALIGN.CENTER)
+        box.text_frame._txBody.bodyPr.set('vert', 'eaVert')
+
+    def lay_statement(self, item):
+        """One giant structural word/number/symbol carries the page
+        (Brody's load-bearing type); the assertion and a short body sit
+        under it, and an optional shape-masked photo interlocks with the
+        giant's right edge. The page's one sanctioned break may tilt the
+        giant — nothing else on the page moves."""
+        slide = self.new_slide(self.page_bg(item))
+        if item.get('kicker'):
+            add_text(slide, MARGIN, Inches(0.72), Inches(10), Inches(0.35),
+                     [{'text': item['kicker'], 'size': 11.5, 'bold': True,
+                       'color': self.s['accent'], 'font': self.s['body_font'],
+                       'ea': self.s.get('ea_font'), 'spc': 3}])
+        big = item.get('big', '')
+        n = len(big)
+        size = 190 if n <= 2 else 150 if n <= 4 else 118 if n <= 6 else 92
+        gbox = add_text(slide, MARGIN - Inches(0.05), Inches(1.12), Inches(9.8),
+                        Inches(2.95),
+                        [{'text': big, 'size': size, 'bold': True,
+                          'color': self.s['accent'] if item.get('big_color') == 'accent'
+                          else self.s['ink'],
+                          'font': self.s['title_font'], 'ea': self.s.get('ea_font')}])
+        if item.get('tilt'):
+            gbox.rotation = item['tilt']
+        self.anim_step(gbox, effect='rise', dur=0.6, delay=0.1)
+        if item.get('image'):
+            img_path = Path(item['image'])
+            if not img_path.is_absolute():
+                img_path = Path(self.d.get('_base', '.')) / img_path
+            if img_path.exists():
+                shp = pic_fill_shape(slide, img_path, item.get('mask', 'circle'),
+                                     Inches(8.55), Inches(1.02), Inches(4.35),
+                                     Inches(4.35),
+                                     alt=item.get('caption') or item.get('title', ''))
+                self.anim_step(shp, effect='fade', dur=0.6, delay=0.25)
+        add_text(slide, MARGIN, Inches(4.48), Inches(11.5), Inches(0.8),
+                 [{'text': item['title'], 'size': 24, 'bold': True,
+                   'color': self.s['ink'], 'font': self.s['title_font'],
+                   'ea': self.s.get('ea_font'), 'line_spacing': 1.1}])
+        if item.get('body'):
+            add_text(slide, MARGIN, Inches(5.34), Inches(10.6), Inches(0.95),
+                     [{'text': item['body'], 'size': 13.5, 'color': self.s['muted'],
+                       'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
+                       'line_spacing': 1.35}])
+        if item.get('takeaway'):
+            self._takeaway(slide, item['takeaway'])
+        elif item.get('source'):
+            add_text(slide, MARGIN, Inches(6.62), Inches(11.5), Inches(0.3),
+                     [{'text': item['source'], 'size': 9.5, 'color': self.s['muted'],
+                       'font': self.s['body_font'], 'ea': self.s.get('ea_font')}])
+        self.footer(slide)
+        self.notes(slide, item)
+
     def build(self, out):
         dispatch = {'cover': self.lay_cover, 'section': self.lay_section,
                     'agenda': self.lay_agenda, 'bullets': self.lay_bullets,
@@ -774,12 +893,15 @@ class Deck:
                     'table': self.lay_table, 'kpi': self.lay_kpi,
                     'quote': self.lay_quote, 'image': self.lay_image,
                     'image-full': self.lay_image_full, 'figure': self.lay_figure,
+                    'statement': self.lay_statement,
                     'closing': self.lay_closing}
         for item in self.d['slides']:
             fn = dispatch.get(item.get('layout', 'bullets'))
             if fn is None:
                 raise SystemExit(f"unknown layout: {item.get('layout')}")
             fn(item)
+            if item.get('edge'):
+                self._edge_label(item['edge'])
         if self.motion_on:
             self._inject_motion()
         self.prs.save(out)

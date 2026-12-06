@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 0.15.0
+version: 0.16.0
 license: MIT
 ---
 
@@ -83,8 +83,8 @@ license: MIT
 ```
 
 版式容量（超限 lint 报 P0）：bullets ≤6 条/条 ≤68 字；two-col 每栏 ≤5 条；
-data 类别 ≤8、系列 ≤3；table ≤7 行 × 6 列；kpi ≤4 个；quote ≤90 字。
-完整表在 `engine/lint.py` 的 `CAPACITY`。
+data 类别 ≤8、系列 ≤3；table ≤7 行 × 6 列；kpi ≤4 个；quote ≤90 字；
+statement 巨字 ≤8 字、正文 ≤110 字。完整表在 `engine/lint.py` 的 `CAPACITY`。
 
 写作提示：bullets 正文里用 `**关键词**` 给重点词加粗（第二层级，见 METHOD
 「高级感配方」）；内容页可加 `"tone": "surface"` 让整页落在风格的 surface
@@ -100,6 +100,13 @@ data 类别 ≤8、系列 ≤3；table ≤7 行 × 6 列；kpi ≤4 个；quote 
 图里的数字要自己对 facts 核一遍。图内构图同样守去 AI 味：**开放式
 排版**——基线 + 大编号 + 留白，禁止把步骤画成一排描边方框（lint 会数
 SVG 里的描边方框，≥3 个报警）。
+自由构图（见 METHOD「自由构图：受控破格与互锁」）：`statement` 是巨字
+承重的宣言页（`big` 巨字/巨数字/巨符号 + 断言 + 短正文，可选 `mask`
+把照片剪成圆/泪滴/楔形与巨字互锁）；`image` 版式可加 `"mask":
+"circle|teardrop|wedge|arc|wave|moon"` 把照片装进自由形状（blipFill
+原生形状填充），或 `"tilt": 度数` 让图片成为本页唯一的破格；任意内容页
+可加 `"edge": "栏目名"` 在左页边竖排一条拉开字距的标签（刊物家具）。
+破格有门禁：单页倾斜 ≤20°，全册带倾斜的页 ≤40%。
 
 ## 版式决策表（内容 → 版式，每页当作品）
 
@@ -117,7 +124,8 @@ SVG 里的描边方框，≥3 个报警）。
 | 并列要点（≤6 条，无内部关系） | `bullets` | 最后才选它；能升格成上面任何一种就升格 |
 | 一句观点 / 原话引用 | `quote` | 必须带 attribution，无出处不引 |
 | 精确数值查阅（预算、清单） | `table` | 查阅型内容才进表格，叙事型别进 |
-| 一张图 + 解读 | `image` | 图是证据，文字只做解读 |
+| 一张图 + 解读 | `image` | 图是证据，文字只做解读；可 mask 成自由形状 |
+| 一个词 / 数字 / 年份就是全部主张 | `statement` | 巨字承重页：转折、宣言、目标页专用 |
 | 章节转场 / 情绪页 | `image-full` / `section` | 全幅图或色场，给观众换气 |
 | 路线图 / 收束 | `closing` | 只留结论与行动项 |
 

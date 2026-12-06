@@ -31,6 +31,7 @@ CAPACITY = {  # layout -> hard limits (borrowed mechanism: capacity declared per
     'image':   {'title': 56, 'bullets': 5, 'bullet': 60},
     'image-full': {'title': 44, 'subtitle': 90},
     'figure':  {'title': 56, 'caption': 90},
+    'statement': {'title': 40, 'big': 8, 'body': 110},
     'closing': {'title': 50, 'points': 4, 'point': 50},
 }
 GENERIC_TITLES = {'概述', '介绍', '总结', '背景', '现状', '问题', '方案', '结论', '目录',
@@ -122,6 +123,7 @@ def lint(project, style_name):
 
     prev_lay = None
     content_lays = []
+    tilted = []
     for idx, s in enumerate(deck.get('slides', []), 1):
         lay = s.get('layout', 'bullets')
         if lay not in ('cover', 'section', 'agenda', 'closing', 'image-full'):
@@ -176,6 +178,17 @@ def lint(project, style_name):
             if not s.get('attribution'):
                 p1.append(f"{tag}: quote without attribution — a quotation with "
                           f"no source is a claim with no provenance")
+        if lay == 'statement':
+            if len(s.get('big', '')) > cap['big']:
+                p0.append(f"{tag}: big {len(s.get('big',''))} chars > capacity {cap['big']}")
+            if len(s.get('body', '')) > cap['body']:
+                p0.append(f"{tag}: body {len(s.get('body',''))} chars > capacity {cap['body']}")
+        tilt = s.get('tilt')
+        if tilt:
+            tilted.append(idx)
+            if abs(float(tilt)) > 20:
+                p1.append(f"{tag}: tilt {tilt}° is past the controlled-break "
+                          f"range — a break is a nudge (≤20°), not a tumble")
         if lay == 'figure' and s.get('svg'):
             svg_p = proj / s['svg']
             if svg_p.exists():
@@ -190,7 +203,7 @@ def lint(project, style_name):
         # exist, and unless the slide is the user's own material it must be
         # registered in assets.json with a usable license. Never scrape an
         # image of unknown provenance into a deck.
-        if lay in ('image', 'image-full') and s.get('image'):
+        if lay in ('image', 'image-full', 'statement') and s.get('image'):
             img = s['image']
             if not (proj / img).exists():
                 p0.append(f"{tag}: image file missing: {img}")
@@ -275,6 +288,13 @@ def lint(project, style_name):
             p1.append(f"deck: layout '{top}' on {cnt}/{len(content_lays)} content slides — "
                       f"one layout swallowing the deck reads as template fill-in; "
                       f"recompose pages around their content (see SKILL 版式决策表)")
+    # controlled break, deck level: a break only reads as a break when the
+    # rest of the deck holds the grid — tilted pages past ~40% are noise
+    n_slides = len(deck.get('slides', []))
+    if n_slides and len(tilted) > max(1, round(0.4 * n_slides)):
+        p1.append(f"deck: {len(tilted)}/{n_slides} slides carry a tilt — a break "
+                  f"on every page is not a break, it is noise; keep one tilted "
+                  f"element on at most a third of the pages")
     return p0, p1
 
 
