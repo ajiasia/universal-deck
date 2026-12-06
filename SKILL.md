@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.0.0
+version: 1.1.0
 license: MIT
 ---
 
@@ -43,8 +43,13 @@ license: MIT
 ## 工作流
 
 ```
-- [ ] 1. 澄清：主题、受众、场合、时长、已有素材（文档/数据/公司模板/logo）
-- [ ] 2. 内容层：把素材整理成 deck.json（先标题后内容，标题先给用户确认 = 幽灵稿）
+- [ ] 1. 澄清：主题、受众、场合、时长、已有素材（文档/数据/公司模板/logo）；
+      把沟通契约写进 plan.json 的 `contract`（受众/意图/预期结果/核心信息/
+      使用场景——场景决定密度与备注策略）
+- [ ] 2. 内容层：把素材整理成 deck.json（先标题后内容，标题先给用户确认 = 幽灵稿，
+      用 engine/ghost.py 输出标题序列，只读标题要能读出完整故事）；每页 note
+      尽量写结构化对象 {purpose, points≤5, transition, seconds}，seconds
+      汇总就是全场时长预算，超预算先砍页再砍字
 - [ ] 3. 登记 facts.json：引用的外部数字写清 value / display / source；用户提供的数据标 user_data 豁免，不登记不标注
 - [ ] 3b. 登记 assets.json：每张配图写清 source / license（见铁律 6）；没有图先按优先级取图，不许用来源不明的网图
 - [ ] 4. 选风格：按信号自动推荐（见下表）；拿不准就用同 1 页内容出 3 种样张让用户挑
@@ -56,6 +61,10 @@ license: MIT
       另拼一张整册缩略图做眯眼测试——每页主角是否一眼跳出、整册节奏是否
       有起伏，看不出主角的页回第 5 步换版式
       （deck.json 里给该页加 "locked": true 可锁住手改页不被重排覆盖）
+- [ ] 8b. 评审：plan.json 的 `review` 定档（fast/standard/thorough）：fast
+      只复核约 5 条关键论断；standard 起加盲读（只看渲染图、不看源文件，
+      页面自己讲不讲得通）+ 约 10 条论断抽查回 facts 核对；thorough 全量
+      复核。评审不过不交付
 - [ ] 9. 交付：.pptx + 一句话说明（风格、页数、数字出处、还差什么素材）
 ```
 
@@ -107,6 +116,11 @@ SVG 里的描边方框，≥3 个报警）。
 原生形状填充），或 `"tilt": 度数` 让图片成为本页唯一的破格；任意内容页
 可加 `"edge": "栏目名"` 在左页边竖排一条拉开字距的标签（刊物家具）。
 破格有门禁：单页倾斜 ≤20°，全册带倾斜的页 ≤40%。
+图标：KPI 与 agenda 条目可加 `"icon": "名字"`，用内置单线图标库
+（`icons/` 共 50 个，Tabler MIT，清单见 icons/README.md）——KPI 图标
+accent 色置于数字上方，agenda 图标替代序号、ink 色；每条至多一个，
+未知图标名 lint 报 P0；只许单线单色，禁止彩色填充图标，禁止与 emoji
+混用（emoji 本身就是 P0）。
 
 ## 版式决策表（内容 → 版式，每页当作品）
 
@@ -119,6 +133,7 @@ SVG 里的描边方框，≥3 个报警）。
 | 一组关键数字（≤4 个） | `kpi` | 数字当主角，字号即层级 |
 | 趋势 / 时间序列 | `data`（line） | 设 highlight + 直接标值，只讲一个故事 |
 | 类别比较 / 占比变化 | `data`（bar） | 同上；类别先按值排序 |
+| 转化漏斗（分阶段递减） | `funnel` | 原生形状绘制；highlight 指故事阶段，其余灰化；数值只许递减 |
 | 流程、步骤、架构、时间轴 | `figure` | 复杂关系画出来，不许用文字罗列冒充 |
 | 两组对照（前后 / 我们 vs 对手 / 优劣） | `two-col` | 对照本身就是构图 |
 | 并列要点（≤6 条，无内部关系） | `bullets` | 最后才选它；能升格成上面任何一种就升格 |

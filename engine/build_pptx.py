@@ -137,6 +137,30 @@ def set_gradient_overlay(shape, top_opacity, bottom_opacity, color='000000'):
         spPr.append(grad)
 
 
+ICON_DIR = Path(__file__).resolve().parent.parent / 'icons'
+
+
+def icon_png(name, hex_color):
+    """Render a bundled stroke icon (Tabler, MIT) in one flat style color.
+    Icons are pictograms, not text: they ship as high-res PNGs tinted in a
+    single token color — never multicolor, never emoji-style fills."""
+    import hashlib, tempfile
+    src = ICON_DIR / f'{name}.svg'
+    if not src.exists():
+        return None
+    text = src.read_text(encoding='utf-8').replace('currentColor', f'#{hex_color}')
+    key = hashlib.md5((name + hex_color).encode()).hexdigest()[:12]
+    png = Path(tempfile.gettempdir()) / f'ud-icon-{key}.png'
+    if not png.exists():
+        try:
+            import cairosvg
+            cairosvg.svg2png(bytestring=text.encode('utf-8'), write_to=str(png),
+                             output_width=480)
+        except Exception:
+            return None
+    return png
+
+
 def render_svg_figure(svg_path, style):
     """Substitute style tokens ({{ACCENT}} etc.) into an SVG, render a PNG
     fallback via cairosvg, and return (png_path, substituted_svg_bytes).
@@ -374,6 +398,19 @@ class Deck:
 
     def notes(self, slide, item):
         note = item.get('note')
+        if isinstance(note, dict):
+            # Structured speaker contract (borrowed from guizang's presenter
+            # mode): purpose / points / transition / planned seconds. The
+            # duration budget feeds back into page count and density.
+            parts = []
+            if note.get('purpose'):
+                parts.append(f"【目的】{note['purpose']}")
+            parts += [f"· {p}" for p in note.get('points', [])]
+            if note.get('transition'):
+                parts.append(f"【转场】{note['transition']}")
+            if note.get('seconds'):
+                parts.append(f"【时长】约 {note['seconds']} 秒")
+            note = '\n'.join(parts)
         if note:
             slide.notes_slide.notes_text_frame.text = note
 
@@ -442,6 +479,31 @@ class Deck:
     def lay_agenda(self, item):
         slide = self.new_slide(self.page_bg(item))
         y = self.header(slide, item['title'])
+        items = item.get('items', [])
+        if any(isinstance(t, dict) and t.get('icon') for t in items):
+            # Icon rows: the icon replaces the row number (one pictogram
+            # per row, ink-colored; numbers AND icons would be two systems
+            # fighting). Rows are positioned, not flowed, so icons align.
+            for i, t in enumerate(items):
+                if isinstance(t, str):
+                    t = {'text': t}
+                ry = y + Inches(0.25) + Inches(0.58 * i)
+                if t.get('icon'):
+                    p = icon_png(t['icon'], self.s['ink'])
+                    if p:
+                        pic = slide.shapes.add_picture(str(p), MARGIN, ry + Inches(0.01),
+                                                       Inches(0.30), Inches(0.30))
+                        self.anim_step(pic, effect='fade', dur=0.4, delay=0.1)
+                    label = t['text']
+                else:
+                    label = f"{i + 1:02d}   {t['text']}"
+                box = add_text(slide, MARGIN + Inches(0.5), ry, Inches(11.0), Inches(0.42),
+                               [{'text': label, 'size': 17, 'color': self.s['ink'],
+                                 'font': self.s['body_font'], 'ea': self.s.get('ea_font')}])
+                self.anim_step(box, dur=0.4)
+            self.footer(slide)
+            self.notes(slide, item)
+            return
         lines = []
         for i, t in enumerate(item.get('items', []), 1):
             lines.append({'text': f"{i:02d}   {t}", 'size': 17,
@@ -523,10 +585,62 @@ class Deck:
         self.footer(slide)
         self.notes(slide, item)
 
+    def _funnel(self, slide, item, y):
+        """Conversion funnel drawn from native rectangles (still fully
+        editable objects): stage widths scale with value, the story stage
+        (highlight, default the first) takes the accent and every other
+        stage goes context gray — the chart-highlight rule, applied to a
+        shape chart. Stage labels sit left, step conversions right."""
+        ch = item['chart']
+        cats = ch['categories'][:5]
+        vals = ch['series'][0]['values'][:len(cats)]
+        vmax = max(vals) if vals else 1
+        hl = ch.get('highlight', 0)
+        unit = ch.get('unit', '')
+        gray_ctx = ('D9D9D9' if _lum(self.s['bg']) >= 0.25
+                    else _mix(self.s['bg'], self.s['ink'], 0.38))
+        zone_x, zone_w = 3.35, 5.3
+        rh = min(0.80, 4.0 / max(len(vals), 1))
+        for i, (c, v) in enumerate(zip(cats, vals)):
+            w = zone_w * (0.45 + 0.55 * (v / vmax if vmax else 0))
+            x = zone_x + (zone_w - w) / 2
+            sy = y + Inches(0.25) + Inches((rh + 0.07) * i)
+            col = self.s['accent'] if i == hl else gray_ctx
+            rect = add_rect(slide, Inches(x), sy, Inches(w), Inches(rh), col)
+            self.anim_step(rect, effect='wipe', dur=0.5, delay=0.1)
+            add_text(slide, Inches(0.92), sy + Inches(rh / 2 - 0.17), Inches(2.25),
+                     Inches(0.34),
+                     [{'text': f"{c}  {v:g}{unit}", 'size': 12.5, 'bold': True,
+                       'color': self.s['ink'], 'font': self.s['body_font'],
+                       'ea': self.s.get('ea_font'), 'align': PP_ALIGN.RIGHT}],
+                     align=PP_ALIGN.RIGHT)
+            if i < len(vals) - 1 and vals[i]:
+                pct = round(vals[i + 1] / vals[i] * 100)
+                add_text(slide, Inches(zone_x + zone_w + 0.18),
+                         sy + Inches(rh - 0.02), Inches(1.1), Inches(0.3),
+                         [{'text': f"↓ {pct}%", 'size': 11, 'color': self.s['muted'],
+                           'font': self.s['body_font'], 'ea': self.s.get('ea_font')}])
+
     def lay_data(self, item):
         slide = self.new_slide(self.page_bg(item))
         y = self.header(slide, item['title'], item.get('kicker'))
         ch = item['chart']
+        if ch.get('type') == 'funnel':
+            self._funnel(slide, item, y)
+            side = item.get('side') or item.get('takeaway')
+            if side:
+                sbox = add_text(slide, Inches(9.35), y + Inches(0.3), Inches(3.05), Inches(3.6),
+                                [{'text': side, 'size': 14.5, 'color': self.s['ink'],
+                                  'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
+                                  'line_spacing': 1.25}])
+                self.anim_step(sbox, effect='fade', dur=0.5, delay=0.2)
+            if item.get('source'):
+                add_text(slide, MARGIN, Inches(6.62), Inches(11.5), Inches(0.3),
+                         [{'text': item['source'], 'size': 9.5, 'color': self.s['muted'],
+                           'font': self.s['body_font'], 'ea': self.s.get('ea_font')}])
+            self.footer(slide)
+            self.notes(slide, item)
+            return
         cd = CategoryChartData()
         cd.categories = ch['categories']
         for ser in ch['series']:
@@ -640,7 +754,15 @@ class Deck:
         w = 11.49 / max(len(kpis), 1)
         for i, k in enumerate(kpis):
             x = MARGIN + Inches(w * i)
-            bar = add_rect(slide, x, y + Inches(0.45), Inches(0.5), Inches(0.05), self.s['accent'])
+            top = y + Inches(0.45)
+            if k.get('icon'):
+                p = icon_png(k['icon'], self.s['accent'])
+                if p:
+                    pic = slide.shapes.add_picture(str(p), x, y + Inches(0.30),
+                                                   Inches(0.36), Inches(0.36))
+                    self.anim_step(pic, effect='fade', dur=0.4, delay=0.1)
+                top = y + Inches(0.84)
+            bar = add_rect(slide, x, top, Inches(0.5), Inches(0.05), self.s['accent'])
             lines = [
                 {'text': k['value'], 'size': 40, 'bold': True, 'color': self.s['ink'],
                  'font': self.dfont(), 'ea': self.s.get('ea_font'), 'space_after': 4,
@@ -652,7 +774,7 @@ class Deck:
                 lines.append({'text': k['source'], 'size': 9.5, 'color': self.s['muted'],
                               'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
                               'space_before': 6})
-            box = add_text(slide, x, y + Inches(0.55), Inches(w - 0.35), Inches(2.2), lines)
+            box = add_text(slide, x, top + Inches(0.10), Inches(w - 0.35), Inches(2.2), lines)
             self.anim_step(bar, box, dur=0.55)
         if item.get('takeaway'):
             self._takeaway(slide, item['takeaway'])
@@ -898,6 +1020,7 @@ class Deck:
         dispatch = {'cover': self.lay_cover, 'section': self.lay_section,
                     'agenda': self.lay_agenda, 'bullets': self.lay_bullets,
                     'two-col': self.lay_two_col, 'data': self.lay_data,
+                    'funnel': self.lay_data,
                     'table': self.lay_table, 'kpi': self.lay_kpi,
                     'quote': self.lay_quote, 'image': self.lay_image,
                     'image-full': self.lay_image_full, 'figure': self.lay_figure,

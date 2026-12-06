@@ -1,1 +1,97 @@
-{"budget_shift":{"display":"13","source":"预算评审会决议稿，百分点","value":13},"ecom_gain":{"display":"9","source":"渠道占比同比变化，百分点","value":9},"ecom_q4":{"display":"33%","source":"渠道销售月报","value":33},"ecom_target":{"display":"38%","source":"2027 渠道目标","value":38},"new_stores":{"display":"30","source":"2027 扩张计划，家","value":30},"next_year":{"display":"2027","source":"计划年度","value":2027},"nps":{"display":"62","source":"年度用户调研","value":62},"payback_new":{"display":"17","source":"门店财务模型，月","value":17},"payback_old":{"display":"26","source":"门店财务模型，月","value":26},"repurchase":{"display":"41%","source":"会员系统全年数据","value":41},"repurchase_target":{"display":"45%","source":"2027 会员目标","value":45},"revenue_growth":{"display":"32%","source":"财务年报口径","value":32},"stores":{"display":"128","source":"门店系统 2026-11-30","value":128},"survey_n":{"display":"2,400","source":"年度用户调研样本量","value":2400},"year":{"display":"2026","source":"报告年度","value":2026}}
+{
+ "budget_shift": {
+  "display": "13",
+  "source": "预算评审会决议稿，百分点",
+  "value": 13
+ },
+ "ecom_gain": {
+  "display": "9",
+  "source": "渠道占比同比变化，百分点",
+  "value": 9
+ },
+ "ecom_q4": {
+  "display": "33%",
+  "source": "渠道销售月报",
+  "value": 33
+ },
+ "ecom_target": {
+  "display": "38%",
+  "source": "2027 渠道目标",
+  "value": 38
+ },
+ "funnel_base": {
+  "display": "100",
+  "source": "电商埋点口径，进店访客基数",
+  "value": 100
+ },
+ "funnel_cart": {
+  "display": "46",
+  "source": "电商埋点，加购访客占比",
+  "value": 46
+ },
+ "funnel_order": {
+  "display": "29",
+  "source": "电商埋点，下单访客占比",
+  "value": 29
+ },
+ "funnel_pay": {
+  "display": "24",
+  "source": "电商埋点，支付访客占比",
+  "value": 24
+ },
+ "new_stores": {
+  "display": "30",
+  "source": "2027 扩张计划，家",
+  "value": 30
+ },
+ "next_year": {
+  "display": "2027",
+  "source": "计划年度",
+  "value": 2027
+ },
+ "nps": {
+  "display": "62",
+  "source": "年度用户调研",
+  "value": 62
+ },
+ "payback_new": {
+  "display": "17",
+  "source": "门店财务模型，月",
+  "value": 17
+ },
+ "payback_old": {
+  "display": "26",
+  "source": "门店财务模型，月",
+  "value": 26
+ },
+ "repurchase": {
+  "display": "41%",
+  "source": "会员系统全年数据",
+  "value": 41
+ },
+ "repurchase_target": {
+  "display": "45%",
+  "source": "2027 会员目标",
+  "value": 45
+ },
+ "revenue_growth": {
+  "display": "32%",
+  "source": "财务年报口径",
+  "value": 32
+ },
+ "stores": {
+  "display": "128",
+  "source": "门店系统 2026-11-30",
+  "value": 128
+ },
+ "survey_n": {
+  "display": "2,400",
+  "source": "年度用户调研样本量",
+  "value": 2400
+ },
+ "year": {
+  "display": "2026",
+  "source": "报告年度",
+  "value": 2026
+ }
+}

@@ -121,5 +121,13 @@
       "locked": false,
       "suggest_if_overflow": null
     }
-  ]
+  ],
+  "contract": {
+    "audience": "公司管理层与区域负责人",
+    "intent": "复盘 2026 渠道结果并对齐 2027 扩张节奏",
+    "outcome": "确认 30 家新店只进跑通城市的原则",
+    "core_message": "增长来自复购与小店模型，不靠降价和冒进扩张",
+    "setting": "现场讲，会后留档阅读"
+  },
+  "review": "standard"
 }

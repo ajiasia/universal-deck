@@ -25,6 +25,7 @@ CAPACITY = {  # layout -> hard limits (borrowed mechanism: capacity declared per
     'bullets': {'title': 56, 'bullets': 6, 'bullet': 68, 'detail': 90},
     'two-col': {'title': 56, 'bullets_per_col': 5, 'bullet': 60},
     'data':    {'title': 56, 'categories': 8, 'series': 3},
+    'funnel':  {'title': 56, 'categories': 5, 'series': 1},
     'table':   {'title': 56, 'rows': 7, 'cols': 6, 'cell': 24},
     'kpi':     {'title': 56, 'kpis': 4, 'label': 30},
     'quote':   {'quote': 90},
@@ -158,7 +159,7 @@ def lint(project, style_name):
                     p0.append(f"{tag}: column bullets > {cap['bullets_per_col']}")
         if lay == 'agenda' and len(s.get('items', [])) > cap['items']:
             p0.append(f"{tag}: agenda items > {cap['items']}")
-        if lay == 'data':
+        if lay in ('data', 'funnel'):
             ch = s.get('chart', {})
             if len(ch.get('categories', [])) > cap['categories']:
                 p0.append(f"{tag}: chart categories > {cap['categories']}")
@@ -166,7 +167,35 @@ def lint(project, style_name):
                 p0.append(f"{tag}: chart series > {cap['series']}")
             if len(ch.get('series', [])) >= 3 and ch.get('highlight') is None:
                 p1.append(f"{tag}: 3 series and no highlight — one chart, one message; "
-                          f"set \"highlight\" to the story series")
+                          f"gray the context or cut a series")
+            if ch.get('type') == 'funnel':
+                sers = ch.get('series', [])
+                if len(sers) != 1:
+                    p1.append(f"{tag}: funnel takes exactly 1 series, got {len(sers)}")
+                elif any(b > a for a, b in zip(sers[0].get('values', []),
+                                               sers[0].get('values', [])[1:])):
+                    p1.append(f"{tag}: funnel values must not grow stage over stage — "
+                              f"a widening funnel is a data error or the wrong chart")
+        # icons: one stroke family, referenced by name, must exist (P0) —
+        # a missing icon renders as a hole in the page's rhythm
+        icon_dir = Path(__file__).resolve().parent.parent / 'icons'
+        icon_names = []
+        if lay == 'kpi':
+            icon_names = [k.get('icon') for k in s.get('kpis', []) if k.get('icon')]
+        if lay == 'agenda':
+            icon_names = [t.get('icon') for t in s.get('items', [])
+                          if isinstance(t, dict) and t.get('icon')]
+        for ic in icon_names:
+            if not (icon_dir / f'{ic}.svg').exists():
+                p0.append(f"{tag}: unknown icon '{ic}' (not in the bundled library)")
+        note = s.get('note')
+        if isinstance(note, dict):
+            if len(note.get('points', [])) > 5:
+                p1.append(f"{tag}: structured note has {len(note.get('points', []))} "
+                          f"points > 5 — a page you cannot brief in 5 points is two pages")
+            sec = note.get('seconds')
+            if sec is not None and not (isinstance(sec, (int, float)) and sec > 0):
+                p1.append(f"{tag}: note seconds must be a positive number")
         if lay == 'table':
             t = s.get('table', {})
             if len(t.get('rows', [])) > cap['rows'] or len(t.get('headers', [])) > cap['cols']:
@@ -247,7 +276,7 @@ def lint(project, style_name):
         if lay not in ('cover', 'section', 'closing', 'agenda', 'quote', 'image-full'):
             if title.strip().lower() in GENERIC_TITLES or len(title.strip()) < 6:
                 p1.append(f"{tag}: title is generic, use a full assertion sentence: '{title}'")
-            if lay in ('data', 'table', 'kpi') and not s.get('source') and lay != 'kpi' \
+            if lay in ('data', 'funnel', 'table', 'kpi') and not s.get('source') and lay != 'kpi' \
                     and not s.get('user_data'):
                 p1.append(f"{tag}: data slide without source line")
             if lay == 'kpi':
@@ -271,7 +300,7 @@ def lint(project, style_name):
                 probe = dict(probe, table={'headers': probe['table'].get('headers', [])})
             nums = set(re.findall(r'\d+(?:\.\d+)?\s?%|\d+(?:\.\d+)?', all_text(probe)))
             chart_nums = set()
-            if lay == 'data':
+            if lay in ('data', 'funnel'):
                 for ser in s.get('chart', {}).get('series', []):
                     chart_nums |= {str(v) for v in ser.get('values', [])}
             for n in nums:

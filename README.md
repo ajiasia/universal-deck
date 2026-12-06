@@ -35,14 +35,14 @@ Pantone 热议搭配转译：樱桃水蓝、深海蓝绿。
 ```bash
 pip install -r requirements.txt   # python-pptx + Pillow + cairosvg（SVG 图页回退渲染）
 
-# 用样例（虚构的咖啡品牌渠道报告，11 页，含图表/表格/KPI/SVG 图页/引用页/巨字宣言页）：
+# 用样例（虚构的咖啡品牌渠道报告，12 页，含图表/漏斗/表格/KPI/SVG 图页/引用页/巨字宣言页）：
 python3 engine/plan.py examples/business
 python3 engine/lint.py examples/business --style swiss-grid
 python3 engine/build_pptx.py examples/business --style swiss-grid
 # -> examples/business/out/swiss-grid.pptx
 
 python3 engine/build_pptx.py examples/business --gallery
-# -> out/ 下 20 份，一种风格一份，同一内容零改动
+# -> out/ 下 23 份，一种风格一份，同一内容零改动
 
 python3 engine/build_pptx.py examples/business --style swiss-grid --motion on
 # -> 动画版：页间转场 + MG 规则编排的元素入场动画（默认静态，两种模式可选）
@@ -50,7 +50,8 @@ python3 engine/build_pptx.py examples/business --style swiss-grid --motion on
 
 ## 做自己的 deck
 
-1. 建项目目录，写 `deck.json`（格式见 SKILL.md 的速查表）
+1. 建项目目录，写 `deck.json`（格式见 SKILL.md 的速查表）；先跑
+   `engine/ghost.py` 出幽灵稿（标题序列 + 沟通契约）确认故事线再排版
 2. 把要上台面的数字登记进 `facts.json`（value / display / source）
 3. `plan.py` 预检容量 → `lint.py` 过门禁 → `build_pptx.py --style <风格>` 出稿
 4. 公司品牌色：放一个 `brand.json` 覆盖 token，不用改风格文件

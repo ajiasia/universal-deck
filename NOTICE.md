@@ -63,3 +63,13 @@ Satori Graphics《The ONLY Layout Design Video You Need (Advanced)》
 （有目的地破格 + 元素重叠，YouTube 9,480 赞）、日本编辑排版的多尺度
 同页叙事（Monocle 对 Brutus/POPEYE 的观察）。均为公开发表的方法论
 引用，不含其版面与素材文件。
+
+v1.1.0 借鉴（GitHub 同类项目调研）：结构化演讲备注契约（目的/要点/
+转场/时长）借 guizang-ppt-skill 的演讲者模式与 ppt-master 的备注
+生产规范；幽灵稿（标题先行确认）借 luobo-ppt 与 academic-pptx-skill
+的 ghost deck test（源自 Minto 金字塔原理）；分级独立评审（fast/
+standard/thorough + 盲读）借 slide-maker 的多角色评审与 PPTAgent 的
+PPTEval 三维量表思想；漏斗图元借 slide-recipes 的商务图元词汇表。
+图标库为 Tabler Icons（MIT License，tabler.io），按名打包 50 个
+outline 图标，未改动其图形数据，仅在渲染时替换 currentColor 为风格
+token 色。均为公开方法论与开源素材的合规引用。
