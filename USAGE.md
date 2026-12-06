@@ -1,0 +1,122 @@
+# universal-deck 使用说明
+
+一套把「内容」做成原生可编辑 PowerPoint 的 skill：你给内容和数字，
+它负责排版、配色、图表和（可选）动画，产出的 .pptx 里每个字、每张表、
+每个图表都能在 PowerPoint 里直接改。
+
+## 最简单的用法：直接开口
+
+你不需要懂任何文件格式。直接对 Muse 说，例如：
+
+- 「用 universal-deck 把这份季度总结做成 PPT，咨询风，要动画」
+- 「这篇论文做个答辩 PPT，学术风，静态就行」
+- 「换成黑金风格重出一版，其他不动」
+
+Muse 会自动走完：问清场景 → 登记数字 → 选风格 → 排版 → 构建 → 自检 → 交付。
+你只需要在两个地方拍板：**风格**（它会先给候选）和**静态还是动画**。
+
+## 工作流程（五步）
+
+1. **问清**：主题、听众、场合、页数、要不要动画
+2. **登记数字**：所有要上台面的数字先写进 `facts.json`，没登记的数字构建时会被 lint 拦下——这是防「AI 编数字」的硬门禁
+3. **选风格**：20 种风格按内容信号选（见下表），也可以指定品牌色覆盖
+4. **排版**：先出大纲和每页版式（`plan.json`），容量超限在大纲阶段就换版式，不等做完才发现溢出
+5. **构建 + 自检**：生成 pptx 后自动跑 lint（对比度、容量、占位符、标题质量）和逐页渲染检查，不过关先返工再交付
+
+## 三层文件（想自己动手时才需要看）
+
+一个项目目录里三个文件，改哪个都不影响另外两个：
+
+| 文件 | 装什么 | 谁改 |
+|---|---|---|
+| `deck.json` | 内容：每页的版式、标题、正文、图表数据 | 你 / Muse |
+| `styles/<风格>/style.json` | 配色和字体 token | 换风格时整目录换 |
+| `plan.json` | 每页用什么版式（自动生成） | 一般不用管 |
+
+另有可选的 `brand.json`：放你自己的品牌色和字体，会覆盖所选风格的对应 token，
+版式和图表配色逻辑不变。
+
+## 版式速查（deck.json 每页的 layout）
+
+| layout | 用途 | 关键字段 |
+|---|---|---|
+| `cover` | 封面 | title, subtitle, kicker |
+| `section` | 章节页 | title, kicker |
+| `agenda` | 目录 | items（≤6） |
+| `bullets` | 通用要点页 | bullets（≤6 条，正文可用 `**关键词**` 加粗） |
+| `two-col` | 对比/双栏 | columns（每栏 heading + bullets）, takeaway |
+| `data` | 图表页 | chart{type, categories, series, highlight, labels}, side, source |
+| `table` | 表格页 | table{headers, rows}（≤7 行 × 6 列）, source |
+| `kpi` | 关键数字页 | kpis（≤4 个，每个带 source）, takeaway |
+| `quote` | 引用页 | quote（≤90 字）, attribution |
+| `image` | 图文页 | image, bullets, caption |
+| `image-full` | 全幅图章节页（电影感） | image, title, subtitle, overlay, duotone |
+| `closing` | 收尾页 | title, points（正好 3 条） |
+
+标题纪律：除封面/章节/目录/引用页外，每页标题必须是一句完整的结论
+（「电商占比一年提升 9 个百分点」），不能是话题词（「渠道分析」），lint 会警告。
+
+## 20 种风格怎么选
+
+| 场景 | 风格 |
+|---|---|
+| 学术答辩、论文报告 | swiss-grid 瑞士网格 / journal-plate 期刊图版 |
+| 课堂教学、培训 | chalkboard 黑板 / blueprint 蓝图 |
+| 咨询汇报、董事会 | consulting-navy 咨询藏青 |
+| 科技产品、技术方案 | carbon-tech（IBM）/ linear-dark / blueprint |
+| 日常办公汇报 | fluent-office（微软）/ material-color（谷歌） |
+| 产品发布、keynote | keynote-black（苹果）/ bold-editorial / stripe-clean |
+| 内部文档型演示 | notion-doc |
+| 国企、正式场合 | huawei-red 华为红 |
+| 奢侈品、品牌发布、庆典 | noir-gold 黑金 |
+| 健康养生、高端餐饮、酒店 | emerald-velvet 祖母绿金 |
+| 酒类、文创、金融信托 | burgundy 勃艮第 |
+| 艺术展、设计、时尚 | klein-blue 克莱因蓝 |
+| 复古、出版、文化 | vintage-editorial / riso-duotone 双色孔版 |
+
+## 动画怎么开
+
+三种方式，后者覆盖前者：
+
+1. **口头指定**：「要动画版」即可
+2. **deck.json 里写**（存档推荐）：
+
+```json
+"motion": {"transition": "fade", "entrance": "rise", "trigger": "auto", "stagger": 0.12}
+```
+
+3. 什么都不写 = 静态版
+
+- `transition`：页间转场 fade / push / wipe / cover / split / none
+- `entrance`：元素入场 rise（淡入+上浮，默认）/ fade / fly / wipe / appear
+- `trigger`：auto = 进页自动级联播放（MG 风）；click = 点一下出一步（演讲控场用）
+- 注意：动画节奏请在 PowerPoint 里放映确认；Morph 平滑转场引擎做不了，
+  需要时在 PowerPoint 里复制页、挪元素、给后一页加 Morph（高赞电影感教程的核心手法）
+
+## 高级选项
+
+- **图表讲故事**：`chart.highlight` 填系列序号，其余系列自动灰化，只彩色故事线；
+  `chart.labels: true` 把数值直接标在柱子上
+- **全幅图**：`image-full` 的图会自动裁切铺满不拉伸；`overlay` 调暗部浓度；
+  `duotone: true` 把照片按当前风格的墨色→底色双色调重着色，让图和配色长成一体
+- **锁定页面**：某页不想被重排，在 deck.json 该页加 `"locked": true`
+- **关键词加粗**：bullets 正文写 `**词**`，渲染成加粗（标题之下的第二层级）
+
+## 命令行（自己跑引擎时）
+
+环境：Python 3 + `python-pptx`、`Pillow`（见 requirements.txt）。
+
+```bash
+python3 engine/plan.py  <项目目录>                          # 生成 plan.json + 容量预检
+python3 engine/build_pptx.py <项目目录> --style klein-blue  # 构建单个风格
+python3 engine/build_pptx.py <项目目录> --style klein-blue --motion on   # 动画版
+python3 engine/build_pptx.py <项目目录> --gallery           # 20 种风格各出一份
+python3 engine/lint.py  <项目目录> --style klein-blue       # 只跑自检
+```
+
+## 常见问题
+
+- **构建被 lint 拦下？** 多半是数字没登记：把数字补进 `facts.json`（写清值、单位、来源、口径），不要绕过门禁。
+- **标题被警告？** 把话题词改成结论句，一页一个断言。
+- **打开后字体变了？** 风格用的字体（Georgia、Songti SC 等）取决于打开文件的电脑装没装；没有时 PowerPoint 会自动替换，不影响内容。
+- **想要完全不同的配色？** 用 `brand.json` 覆盖，或让 Muse 新增一个风格目录（style.json + STYLE.md），引擎不用改。
