@@ -69,6 +69,7 @@ license: MIT
     {"layout": "quote",   "quote": "…", "attribution": "…"},
     {"layout": "image",   "title": "结论句", "image": "assets/x.png", "bullets": [], "caption": "图注"},
     {"layout": "image-full", "title": "大字短句", "image": "assets/x.jpg", "kicker": "章节", "subtitle": "", "overlay": 55, "duotone": false},
+    {"layout": "figure",  "title": "结论句", "svg": "assets/x.svg", "caption": "图注", "source": ""},
     {"layout": "closing", "title": "…", "points": ["…", "…", "…"]}
   ]
 }
