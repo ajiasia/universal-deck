@@ -51,6 +51,7 @@ Muse 会自动走完：问清场景 → 登记数字 → 选风格 → 排版 �
 | `quote` | 引用页 | quote（≤90 字）, attribution |
 | `image` | 图文页 | image, bullets, caption |
 | `image-full` | 全幅图章节页（电影感） | image, title, subtitle, overlay, duotone |
+| `figure` | SVG 图页（流程/时间轴/架构） | svg, title, caption, source |
 | `closing` | 收尾页 | title, points（正好 3 条） |
 
 标题纪律：除封面/章节/目录/引用页外，每页标题必须是一句完整的结论
@@ -100,6 +101,7 @@ Muse 会自动走完：问清场景 → 登记数字 → 选风格 → 排版 �
 - **全幅图**：`image-full` 的图会自动裁切铺满不拉伸；`overlay` 调暗部浓度；
   `duotone: true` 把照片按当前风格的墨色→底色双色调重着色，让图和配色长成一体
 - **锁定页面**：某页不想被重排，在 deck.json 该页加 `"locked": true`
+- **复杂图走 SVG**：流程、时间轴、架构图用 `figure` 版式——把图描述给 Muse，它写成带风格 token 的 SVG 嵌进 deck，换风格时图自动跟着换色；在 PowerPoint 里图是矢量的，可右键转形状继续改
 - **关键词加粗**：bullets 正文写 `**词**`，渲染成加粗（标题之下的第二层级）
 
 ## 命令行（自己跑引擎时）

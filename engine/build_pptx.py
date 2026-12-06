@@ -136,6 +136,57 @@ def set_gradient_overlay(shape, top_opacity, bottom_opacity, color='000000'):
         spPr.append(grad)
 
 
+def render_svg_figure(svg_path, style):
+    """Substitute style tokens ({{ACCENT}} etc.) into an SVG, render a PNG
+    fallback via cairosvg, and return (png_path, substituted_svg_bytes).
+    Returns (None, None) when rendering is unavailable."""
+    import hashlib, tempfile
+    src = Path(svg_path)
+    text = src.read_text(encoding='utf-8')
+    tokens = {'BG': style['bg'], 'INK': style['ink'], 'MUTED': style['muted'],
+              'ACCENT': style['accent'], 'ACCENT2': style.get('accent2', style['accent']),
+              'SURFACE': style['surface'], 'LINE': style['line'],
+              'FONT': style['body_font'], 'TITLE_FONT': style['title_font']}
+    for k, v in tokens.items():
+        text = text.replace('{{' + k + '}}', v)
+    blob = text.encode('utf-8')
+    key = hashlib.md5(blob).hexdigest()[:12]
+    png = Path(tempfile.gettempdir()) / f'ud-figure-{key}.png'
+    if not png.exists():
+        try:
+            import cairosvg
+            cairosvg.svg2png(bytestring=blob, write_to=str(png), output_width=2200)
+        except Exception:
+            return None, None
+    return png, blob
+
+
+def embed_svg(pic, slide, svg_blob):
+    """Attach the SVG as the picture's vector source (a:extLst/asvg:svgBlip,
+    the way PowerPoint itself stores SVG pictures). Renderers that ignore
+    the extension show the PNG fallback; PowerPoint shows the vector and
+    can convert it to editable shapes."""
+    from lxml import etree
+    from pptx.parts.image import ImagePart
+    from pptx.opc.packuri import PackURI
+    from pptx.opc.constants import RELATIONSHIP_TYPE as RT
+    pkg = slide.part.package
+    existing = {str(p.partname) for p in pkg.iter_parts()}
+    i = 1
+    while f'/ppt/media/image{i}.svg' in existing:
+        i += 1
+    part = ImagePart(PackURI(f'/ppt/media/image{i}.svg'),
+                     'image/svg+xml', pkg, svg_blob)
+    rId = slide.part.relate_to(part, RT.IMAGE)
+    blip = pic._element.find('.//' + qn('a:blip'))
+    extLst = etree.SubElement(blip, qn('a:extLst'))
+    ext = etree.SubElement(extLst, qn('a:ext'))
+    ext.set('uri', '{96DAC541-7B7A-43D3-8B79-37D537BDFACC}')
+    svgBlip = etree.SubElement(
+        ext, '{http://schemas.microsoft.com/office/drawing/2016/SVG/main}svgBlip')
+    svgBlip.set(qn('r:embed'), rId)
+
+
 def duotone_path(src, ink_hex, bg_hex):
     """Map a photo's luminance onto the style's ink->bg ramp (Sander's
     recolor-to-palette trick), cached in /tmp by content key."""
@@ -631,6 +682,51 @@ class Deck:
         self.anim_step(box, effect='rise', dur=0.65, delay=0.35)
         self.notes(slide, item)
 
+    def lay_figure(self, item):
+        """SVG figure page — the HTML/SVG fusion path: complex diagrams
+        (flows, timelines, architecture) authored as SVG with style tokens,
+        embedded natively (vector in PowerPoint, PNG fallback elsewhere).
+        item: {svg, title, kicker, caption, source}"""
+        from PIL import Image as PILImage
+        slide = self.new_slide()
+        y = self.header(slide, item['title'], item.get('kicker'))
+        svg_path = Path(item['svg'])
+        if not svg_path.is_absolute():
+            svg_path = Path(self.d.get('_base', '.')) / svg_path
+        box_y, box_h = y + Inches(0.2), Inches(4.35)
+        pic = None
+        if svg_path.exists():
+            png, blob = render_svg_figure(svg_path, self.s)
+            if png is not None:
+                iw, ih = PILImage.open(png).size
+                bw, bh = Inches(11.49), box_h
+                scale = min(bw / iw, bh / ih)
+                w, h = int(iw * scale), int(ih * scale)
+                pic = slide.shapes.add_picture(
+                    str(png), MARGIN + (bw - w) // 2, box_y + (bh - h) // 2, w, h)
+                try:
+                    embed_svg(pic, slide, blob)
+                except Exception:
+                    pic = pic  # PNG fallback alone is still a valid figure
+                self.anim_step(pic, effect='fade', dur=0.7, delay=0.15)
+        if pic is None:
+            ph = add_rect(slide, MARGIN, box_y, Inches(11.49), box_h, self.s['surface'])
+            add_text(slide, MARGIN + Inches(0.4), box_y + Inches(1.9),
+                     Inches(10.7), Inches(0.5),
+                     [{'text': f"[ figure: {item['svg']} ]", 'size': 13,
+                       'color': self.s['muted'], 'font': self.s['body_font'],
+                       'ea': self.s.get('ea_font')}])
+        if item.get('caption'):
+            add_text(slide, MARGIN, Inches(6.18), Inches(11.49), Inches(0.35),
+                     [{'text': item['caption'], 'size': 11.5, 'color': self.s['muted'],
+                       'font': self.s['body_font'], 'ea': self.s.get('ea_font')}])
+        if item.get('source'):
+            add_text(slide, MARGIN, Inches(6.62), Inches(11.5), Inches(0.3),
+                     [{'text': item['source'], 'size': 9.5, 'color': self.s['muted'],
+                       'font': self.s['body_font'], 'ea': self.s.get('ea_font')}])
+        self.footer(slide)
+        self.notes(slide, item)
+
     def lay_closing(self, item):
         slide = self.new_slide(self.s.get('section_bg', self.s['ink']))
         ink = self.s.get('section_ink', self.s['bg'])
@@ -653,7 +749,8 @@ class Deck:
                     'two-col': self.lay_two_col, 'data': self.lay_data,
                     'table': self.lay_table, 'kpi': self.lay_kpi,
                     'quote': self.lay_quote, 'image': self.lay_image,
-                    'image-full': self.lay_image_full, 'closing': self.lay_closing}
+                    'image-full': self.lay_image_full, 'figure': self.lay_figure,
+                    'closing': self.lay_closing}
         for item in self.d['slides']:
             fn = dispatch.get(item.get('layout', 'bullets'))
             if fn is None:

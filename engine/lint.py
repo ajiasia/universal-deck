@@ -28,6 +28,7 @@ CAPACITY = {  # layout -> hard limits (borrowed mechanism: capacity declared per
     'quote':   {'quote': 90},
     'image':   {'title': 56, 'bullets': 5, 'bullet': 60},
     'image-full': {'title': 44, 'subtitle': 90},
+    'figure':  {'title': 56, 'caption': 90},
     'closing': {'title': 50, 'points': 4, 'point': 50},
 }
 GENERIC_TITLES = {'概述', '介绍', '总结', '背景', '现状', '问题', '方案', '结论', '目录',

@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 0.7.0
+version: 0.8.0
 license: MIT
 ---
 
@@ -83,6 +83,11 @@ data 类别 ≤8、系列 ≤3；table ≤7 行 × 6 列；kpi ≤4 个；quote 
 图会被 cover-fit 裁切铺满不拉伸，`overlay` 是叠层底部浓度（默认 55），
 `duotone: true` 可把照片按风格色双色调重着色；data 图表用
 `"highlight": 序号` 把非故事系列灰化（见 METHOD「图表叙事」）。
+复杂图（流程、时间轴、架构）用 `figure` 版式：SVG 里颜色写 token 占位符
+（`{{ACCENT}}` `{{INK}}` `{{MUTED}}` `{{SURFACE}}` `{{BG}}` `{{LINE}}`
+`{{ACCENT2}}`、字体 `{{FONT}}`/`{{TITLE_FONT}}`），引擎按当前风格替换后
+原生嵌入——同一张图在 20 种风格里自动换色；图内文字 lint 看不见，
+图里的数字要自己对 facts 核一遍。
 
 ## 选风格（信号 → 风格）
 
