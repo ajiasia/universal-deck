@@ -117,8 +117,11 @@ def lint(project, style_name):
                   f"(muted is small text: footer, caption, source)")
 
     prev_lay = None
+    content_lays = []
     for idx, s in enumerate(deck.get('slides', []), 1):
         lay = s.get('layout', 'bullets')
+        if lay not in ('cover', 'section', 'agenda', 'closing', 'image-full'):
+            content_lays.append(lay)
         if prev_lay is not None and lay == prev_lay and lay != 'section':
             p1.append(f"slide {idx} ({lay}): same layout as previous slide — "
                       f"monotone rhythm reads as AI-templated; vary the layout")
@@ -163,8 +166,12 @@ def lint(project, style_name):
                 p0.append(f"{tag}: table exceeds {cap['rows']} rows / {cap['cols']} cols")
         if lay == 'kpi' and len(s.get('kpis', [])) > cap['kpis']:
             p0.append(f"{tag}: kpis > {cap['kpis']}")
-        if lay == 'quote' and len(s.get('quote', '')) > cap['quote']:
-            p0.append(f"{tag}: quote {len(s.get('quote',''))} chars > capacity {cap['quote']}")
+        if lay == 'quote':
+            if len(s.get('quote', '')) > cap['quote']:
+                p0.append(f"{tag}: quote {len(s.get('quote',''))} chars > capacity {cap['quote']}")
+            if not s.get('attribution'):
+                p1.append(f"{tag}: quote without attribution — a quotation with "
+                          f"no source is a claim with no provenance")
         # image provenance (the facts.json gate, for pictures): the file must
         # exist, and unless the slide is the user's own material it must be
         # registered in assets.json with a usable license. Never scrape an
@@ -244,6 +251,16 @@ def lint(project, style_name):
                 if nn in chart_nums or any(nn in d.replace(' ', '') for d in fact_displays if d):
                     continue
                 p0.append(f"{tag}: unregistered number '{n}' (not in facts.json / chart data)")
+    # deck-level rhythm: every page is composed for its content — if one
+    # layout (usually bullets) swallows the deck, the pages were templated,
+    # not designed
+    if len(content_lays) >= 6:
+        from collections import Counter
+        top, cnt = Counter(content_lays).most_common(1)[0]
+        if cnt / len(content_lays) > 0.6:
+            p1.append(f"deck: layout '{top}' on {cnt}/{len(content_lays)} content slides — "
+                      f"one layout swallowing the deck reads as template fill-in; "
+                      f"recompose pages around their content (see SKILL 版式决策表)")
     return p0, p1
 
 
