@@ -2,9 +2,11 @@
 """universal-deck lint: hard gates (P0) + warnings (P1) for deck.json against a style.
 
 P0 (fail): placeholder leak, contrast below WCAG floor, layout capacity overflow,
-           unregistered numbers when facts.json is present, >2 font families in style.
+           unregistered numbers when facts.json is present, >2 font families in style,
+           emoji in slide text (loudest AI tell).
 P1 (warn): generic (non-assertion) titles, anti-slop phrases, missing speaker notes,
-           missing source on data/table/kpi slides.
+           missing source on data/table/kpi slides, near-identical bullet lengths,
+           same layout on consecutive slides (AI-flavor monotony).
 
 Usage: python3 engine/lint.py <project_dir> [--style <name>]
 Exit code 1 when any P0 fails.
@@ -32,7 +34,10 @@ GENERIC_TITLES = {'概述', '介绍', '总结', '背景', '现状', '问题', '�
                   'introduction', 'overview', 'summary', 'background', 'conclusion', 'agenda'}
 SLOP = ['赋能', '颠覆', '革命性', '里程碑', '新篇章', '综上所述', '值得一提的是',
         '不难看出', '毋庸置疑', '全方位', '多维度', '生态闭环', '降维打击',
-        'game-changer', 'revolutionary', 'cutting-edge', 'world-class', 'seamless']
+        '不仅仅是', '抓手', '闭环', '降本增效', '数智化', '一站式',
+        'game-changer', 'revolutionary', 'cutting-edge', 'world-class', 'seamless',
+        'delve', 'ever-evolving', 'unlock', 'harness']
+EMOJI = re.compile(r'[\U0001F000-\U0001FAFF\u2728\u2764\uFE0F]')
 PLACEHOLDERS = ['TODO', 'TBD', 'lorem', 'Lorem', '{{', '}}', 'xxx', 'XXX', '待补充', '占位']
 
 
@@ -88,8 +93,13 @@ def lint(project, style_name):
     if cra < 3.0:
         p1.append(f"style {style_name}: accent/bg contrast {cra:.2f} < 3.0 (large text only)")
 
+    prev_lay = None
     for idx, s in enumerate(deck.get('slides', []), 1):
         lay = s.get('layout', 'bullets')
+        if prev_lay is not None and lay == prev_lay and lay != 'section':
+            p1.append(f"slide {idx} ({lay}): same layout as previous slide — "
+                      f"monotone rhythm reads as AI-templated; vary the layout")
+        prev_lay = lay
         cap = CAPACITY.get(lay)
         tag = f"slide {idx} ({lay})"
         if cap is None:
@@ -134,9 +144,24 @@ def lint(project, style_name):
         for ph in PLACEHOLDERS:
             if ph in text:
                 p0.append(f"{tag}: placeholder leak '{ph}'")
+        if EMOJI.search(text):
+            p0.append(f"{tag}: emoji in slide text — the loudest AI tell; "
+                      f"use a shape, icon file or nothing")
         for w in SLOP:
             if w in text:
                 p1.append(f"{tag}: anti-slop phrase '{w}'")
+        # AI writes suspiciously even-length bullets; real writing varies
+        blists = []
+        if lay in ('bullets', 'image'):
+            blists.append(s.get('bullets', []))
+        if lay == 'two-col':
+            blists += [c.get('bullets', []) for c in s.get('columns', [])]
+        for bl in blists:
+            lens = [len((b['text'] if isinstance(b, dict) else b).replace('**', ''))
+                    for b in bl]
+            if len(lens) >= 4 and max(lens) - min(lens) <= 4:
+                p1.append(f"{tag}: bullet lengths nearly identical "
+                          f"({min(lens)}-{max(lens)} chars) — AI-even; vary them")
         if lay not in ('cover', 'section', 'closing', 'agenda', 'quote', 'image-full'):
             if title.strip().lower() in GENERIC_TITLES or len(title.strip()) < 6:
                 p1.append(f"{tag}: title is generic, use a full assertion sentence: '{title}'")

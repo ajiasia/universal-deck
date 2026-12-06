@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 0.6.1
+version: 0.7.0
 license: MIT
 ---
 
@@ -166,6 +166,7 @@ python3 engine/build_pptx.py <project> --gallery       # 20 种风格各出一�
 ## 反 AI 味清单（交付前自问）
 
 - 有没有一页是「大标题 + 6 张一模一样的圆角卡片 + 图标」？拆掉，换版式。
+- 缩到最小看像不像 AI 模板预览图？逐条对照 METHOD「去 AI 味清单」：渐变、默认蓝、emoji、等长排比、连续同版式、AI 文案词，命中哪条改哪条（lint 已自动查后五类）。
 - 有没有标题上方的全大写小标签、超大装饰数字？lint 的精神就是拦这些，绕过去 = 翻车。
 - 有没有「赋能 / 颠覆 / 综上所述 / 值得一提的是」？lint P1 有词表，逐条改掉。
 - 图表选型对不对：类别比较用柱状、时序用折线、占比（2–5 份）才用饼图、KPI 用 kpi 版式不用仪表盘。
