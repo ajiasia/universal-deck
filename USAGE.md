@@ -45,7 +45,7 @@ Muse 会自动走完：问清场景 → 登记数字 → 选风格 → 排版 �
 | `agenda` | 目录 | items（≤6） |
 | `bullets` | 通用要点页 | bullets（≤6 条，正文可用 `**关键词**` 加粗） |
 | `two-col` | 对比/双栏 | columns（每栏 heading + bullets）, takeaway |
-| `data` | 图表页 | chart{type（bar/line/hbar/waffle）, categories, series, highlight, labels, icon（waffle 点阵图标）}, side, source |
+| `data` | 图表页 | chart{type（bar/line/hbar/waffle/slope）, categories, series, highlight, labels, icon（waffle 点阵图标）}, side, source |
 | `table` | 表格页 | table{headers, rows}（≤7 行 × 6 列）, source |
 | `kpi` | 关键数字页 | kpis（≤4 个，每个带 source）, takeaway |
 | `quote` | 引用页 | quote（≤90 字）, attribution |
@@ -101,7 +101,9 @@ Muse 会自动走完：问清场景 → 登记数字 → 选风格 → 排版 �
 
 - **图表讲故事**：`chart.highlight` 填系列序号，其余系列自动灰化，只彩色故事线；
   `chart.labels: true` 把数值直接标在柱子上；占比构成用 `type: "waffle"`（10×10 点阵，
-  一格=1%，类别 ≤5 份、整数值合计 100，单类别是单个百分比；`icon` 可把方格换成图标点阵）
+  一格=1%，类别 ≤5 份、整数值合计 100，单类别是单个百分比；`icon` 可把方格换成图标点阵）；
+  前后对比用 `type: "slope"`（categories 是 2–4 个时点，series 是 ≤8 个主体，
+  两端直标名与值，`highlight` 指故事主体、其余线退灰）
 - **全幅图**：`image-full` 的图会自动裁切铺满不拉伸；`overlay` 调暗部浓度；
   `duotone: true` 把照片按当前风格的墨色→底色双色调重着色，让图和配色长成一体
 - **锁定页面**：某页不想被重排，在 deck.json 该页加 `"locked": true`

@@ -215,6 +215,34 @@ def lint(project, style_name):
                 if hl is not None and not (isinstance(hl, int) and not isinstance(hl, bool)
                                            and 0 <= hl < len(cats)):
                     p0.append(f"{tag}: waffle highlight {hl} outside the categories")
+            elif ch.get('type') == 'slope':
+                # slope: entities as lines between time points — its own
+                # discipline: categories are the time points (2-4; more is
+                # a line chart's job), series are the entities (<=8 lines
+                # before it turns to string), every series must span every
+                # time point, and highlight is a series index (the same
+                # meaning as on the native charts)
+                cats = ch.get('categories', [])
+                sers = ch.get('series', [])
+                if not 2 <= len(cats) <= 4:
+                    p0.append(f"{tag}: slope takes 2-4 time points, got {len(cats)} — "
+                              f"one point is a snapshot, a longer run is a line chart")
+                if not 1 <= len(sers) <= 8:
+                    p0.append(f"{tag}: slope takes 1-8 entities, got {len(sers)} — "
+                              f"past 8 lines it reads as string; keep the movers "
+                              f"or switch charts")
+                for si, ser in enumerate(sers):
+                    vals = ser.get('values', [])
+                    if len(vals) != len(cats):
+                        p0.append(f"{tag}: slope series {si} ('{ser.get('name', '')}') "
+                                  f"has {len(vals)} values for {len(cats)} time points")
+                    for v in vals:
+                        if isinstance(v, bool) or not isinstance(v, (int, float)):
+                            p0.append(f"{tag}: slope value {v!r} is not a number")
+                hl = ch.get('highlight')
+                if hl is not None and not (isinstance(hl, int) and not isinstance(hl, bool)
+                                           and 0 <= hl < len(sers)):
+                    p0.append(f"{tag}: slope highlight {hl} outside the series")
             else:
                 if len(ch.get('categories', [])) > cap['categories']:
                     p0.append(f"{tag}: chart categories > {cap['categories']}")

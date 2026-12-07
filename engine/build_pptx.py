@@ -18,7 +18,7 @@ from pptx import Presentation
 from pptx.util import Inches, Pt, Emu
 from pptx.dml.color import RGBColor
 from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
-from pptx.enum.shapes import MSO_SHAPE
+from pptx.enum.shapes import MSO_SHAPE, MSO_CONNECTOR
 from pptx.chart.data import CategoryChartData
 from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION
 from pptx.oxml.ns import qn, nsdecls
@@ -636,8 +636,8 @@ class Deck:
                            'font': self.s['body_font'], 'ea': self.s.get('ea_font')}])
 
     def _data_tail(self, slide, item):
-        """Shared tail for shape-drawn data pages (funnel, waffle): side
-        reading, source line, footer, notes."""
+        """Shared tail for shape-drawn data pages (funnel, waffle, slope):
+        side reading, source line, footer, notes."""
         side = item.get('side') or item.get('takeaway')
         if side:
             sbox = add_text(slide, Inches(9.35), self._data_y + Inches(0.3),
@@ -728,6 +728,130 @@ class Deck:
                  [{'text': '1 格 = 1%', 'size': 9.5, 'color': self.s['muted'],
                    'font': self.s['body_font'], 'ea': self.s.get('ea_font')}])
 
+    def _slope(self, slide, item, y):
+        """Slope chart: entities drawn as native straight connectors between
+        2-4 time-point columns — the before/after chart: change and rank
+        swaps read straight off the line angles, no axis to decode.
+        Categories are the time points, series are the entities (values
+        aligned to categories). Both end columns carry direct
+        "name  value" labels and middle columns value-only labels, so no
+        legend is needed; labels are stacked in value order with a minimum
+        gap so close finishers never collide (the line still lands on the
+        true point — only the label floats). With "highlight": i the story
+        entity keeps the accent at full width and every other line goes
+        context gray — the chart-highlight rule, same as bar/funnel."""
+        ch = item['chart']
+        cats = [str(c) for c in ch['categories']]
+        sers = ch['series']
+        ncols = len(cats)
+        unit = ch.get('unit', '')
+        hl = ch.get('highlight')
+        gray_ctx = ('D9D9D9' if _lum(self.s['bg']) >= 0.25
+                    else _mix(self.s['bg'], self.s['ink'], 0.38))
+        palette = [self.s['accent'], self.s['ink'], self.s['muted'],
+                   self.s.get('accent2', self.s['accent'])]
+
+        def scol(i):
+            if hl is not None:
+                return self.s['accent'] if i == hl else gray_ctx
+            return palette[i % len(palette)]
+
+        rows = []
+        for i, s in enumerate(sers):
+            vals = [float(v) for v in s['values'][:ncols]]
+            if len(vals) == ncols:
+                rows.append((i, s['name'], vals))
+        flat = [v for _, _, vals in rows for v in vals]
+        vmin, vmax = min(flat), max(flat)
+        pad = (vmax - vmin) * 0.10 or max(abs(vmax) * 0.1, 1.0)
+        lo, hi = vmin - pad, vmax + pad
+        x_first, x_last = 3.42, 7.18
+        xs = [x_first + (x_last - x_first) * j / (ncols - 1)
+              for j in range(ncols)]
+        top, bot = y + Inches(0.68), y + Inches(4.42)
+
+        def Y(v):
+            return bot - (v - lo) / (hi - lo) * (bot - top)
+
+        def stack(ideal, gap):
+            """Label centers in value order, pushed apart to >= gap and
+            kept inside the plot span: one pass down anchored at the top,
+            one pass up anchored at the bottom (the stack always fits —
+            at most 8 labels x gap < plot height)."""
+            order = sorted(range(len(ideal)), key=lambda i: ideal[i])
+            pos = list(ideal)
+            prev = top - gap
+            for i in order:
+                pos[i] = max(pos[i], prev + gap)
+                prev = pos[i]
+            prev = bot + gap
+            for i in reversed(order):
+                pos[i] = min(pos[i], prev - gap)
+                prev = pos[i]
+            return pos
+
+        # column headers + hairline guides
+        for j, c in enumerate(cats):
+            add_text(slide, Inches(xs[j] - 0.6), y + Inches(0.26),
+                     Inches(1.2), Inches(0.3),
+                     [{'text': c, 'size': 12.5, 'bold': True,
+                       'color': self.s['ink'], 'font': self.s['body_font'],
+                       'ea': self.s.get('ea_font'), 'align': PP_ALIGN.CENTER}],
+                     align=PP_ALIGN.CENTER)
+            add_rect(slide, Inches(xs[j]), top, Pt(0.75), bot - top,
+                     self.s.get('line', 'D9D9D9'))
+        # lines + endpoint dots (native connectors and ovals: fully editable)
+        drawn = []
+        for i, name, vals in rows:
+            col = scol(i)
+            story = hl is not None and i == hl
+            for j in range(ncols - 1):
+                conn = slide.shapes.add_connector(
+                    MSO_CONNECTOR.STRAIGHT, Inches(xs[j]), Y(vals[j]),
+                    Inches(xs[j + 1]), Y(vals[j + 1]))
+                conn.line.color.rgb = C(col)
+                conn.line.width = Pt(2.75 if story else 1.5)
+                conn.shadow.inherit = False
+                drawn.append(conn)
+            for j, v in enumerate(vals):
+                dot = slide.shapes.add_shape(
+                    MSO_SHAPE.OVAL, Inches(xs[j]) - Inches(0.05),
+                    Y(v) - Inches(0.05), Inches(0.10), Inches(0.10))
+                dot.fill.solid()
+                dot.fill.fore_color.rgb = C(col)
+                dot.line.fill.background()
+                dot.shadow.inherit = False
+                drawn.append(dot)
+        self.anim_step(*drawn, effect='fade', dur=0.6, delay=0.1)
+        # direct labels: ends carry name + value, middle columns value only
+        labels = []
+        for j in range(ncols):
+            ideal = [Y(vals[j]) for _, _, vals in rows]
+            pos = stack(ideal, Inches(0.34 if j in (0, ncols - 1) else 0.27))
+            for k, (i, name, vals) in enumerate(rows):
+                story = hl is not None and i == hl
+                vtxt = f"{vals[j]:g}{unit}"
+                if j == 0:
+                    bx, bw, al = MARGIN, Inches(x_first - 0.22) - MARGIN, PP_ALIGN.RIGHT
+                    txt, bold = f"{name}  {vtxt}", story
+                elif j == ncols - 1:
+                    bx, bw, al = Inches(x_last + 0.22), Inches(1.76), PP_ALIGN.LEFT
+                    txt, bold = f"{name}  {vtxt}", story
+                else:
+                    bx, bw, al = Inches(xs[j] - 0.5), Inches(1.0), PP_ALIGN.CENTER
+                    txt, bold = vtxt, story
+                color = (self.s['ink'] if story or hl is None
+                         else self.s['muted'])
+                box = add_text(slide, bx, pos[k] - Inches(0.15), bw,
+                               Inches(0.3),
+                               [{'text': txt, 'size': 12.5 if j in (0, ncols - 1)
+                                 else 11, 'bold': bold, 'color': color,
+                                 'font': self.s['body_font'],
+                                 'ea': self.s.get('ea_font'), 'align': al}],
+                               align=al, anchor=MSO_ANCHOR.MIDDLE)
+                labels.append(box)
+        self.anim_step(*labels, effect='fade', dur=0.4, delay=0.2)
+
     def lay_data(self, item):
         slide = self.new_slide(self.page_bg(item))
         y = self.header(slide, item['title'], item.get('kicker'))
@@ -742,6 +866,10 @@ class Deck:
             return
         if ch.get('type') == 'waffle':
             self._waffle(slide, item, y)
+            self._data_tail(slide, item)
+            return
+        if ch.get('type') == 'slope':
+            self._slope(slide, item, y)
             self._data_tail(slide, item)
             return
         cd = CategoryChartData()

@@ -112,6 +112,18 @@
     },
     {
       "page": 10,
+      "layout": "data",
+      "title": "西南门店一年涨到 21 家，反超华北升到第三",
+      "capacity": {
+        "title": 56,
+        "categories": 8,
+        "series": 3
+      },
+      "locked": false,
+      "suggest_if_overflow": null
+    },
+    {
+      "page": 11,
       "layout": "table",
       "title": "明年预算向电商和会员倾斜，门店扩张降速",
       "capacity": {
@@ -124,7 +136,7 @@
       "suggest_if_overflow": "data"
     },
     {
-      "page": 11,
+      "page": 12,
       "layout": "quote",
       "title": "",
       "capacity": {
@@ -134,7 +146,7 @@
       "suggest_if_overflow": "bullets"
     },
     {
-      "page": 12,
+      "page": 13,
       "layout": "statement",
       "title": "2027 年再开 30 家店，只进跑通的城市",
       "capacity": {
@@ -146,7 +158,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 13,
+      "page": 14,
       "layout": "closing",
       "title": "明年只做对三件事",
       "capacity": {

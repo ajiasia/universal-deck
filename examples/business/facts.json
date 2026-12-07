@@ -89,10 +89,25 @@
   "source": "财务年报口径",
   "value": 32
  },
+ "slope_southwest": {
+  "display": "21",
+  "source": "门店系统年度台账，西南门店数，家",
+  "value": 21
+ },
+ "slope_southwest_2025": {
+  "display": "12",
+  "source": "门店系统年度台账，西南门店数，家",
+  "value": 12
+ },
  "stores": {
   "display": "128",
   "source": "门店系统 2026-11-30",
   "value": 128
+ },
+ "stores_2025": {
+  "display": "96",
+  "source": "门店系统年度台账，家",
+  "value": 96
  },
  "survey_n": {
   "display": "2,400",
