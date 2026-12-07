@@ -215,6 +215,37 @@ def lint(project, style_name):
                 if hl is not None and not (isinstance(hl, int) and not isinstance(hl, bool)
                                            and 0 <= hl < len(cats)):
                     p0.append(f"{tag}: waffle highlight {hl} outside the categories")
+            elif ch.get('type') == 'dumbbell':
+                # dumbbell: one before/after pair per entity — its own
+                # discipline: categories are exactly the two time points
+                # (more is a slope's job, one is a snapshot), series are
+                # the entities (<=8 lanes before the pairs stop reading),
+                # every series must be exactly one pair of numbers, and
+                # highlight is a series index (the same meaning as on the
+                # native charts)
+                cats = ch.get('categories', [])
+                sers = ch.get('series', [])
+                if len(cats) != 2:
+                    p0.append(f"{tag}: dumbbell takes exactly 2 time points "
+                              f"(before/after), got {len(cats)} — one pair is "
+                              f"the whole chart; a longer run is a slope or "
+                              f"line chart")
+                if not 1 <= len(sers) <= 8:
+                    p0.append(f"{tag}: dumbbell takes 1-8 entities, got {len(sers)} — "
+                              f"past 8 lanes the pairs stop reading; keep the "
+                              f"movers or switch charts")
+                for si, ser in enumerate(sers):
+                    vals = ser.get('values', [])
+                    if len(vals) != 2:
+                        p0.append(f"{tag}: dumbbell series {si} ('{ser.get('name', '')}') "
+                                  f"has {len(vals)} values for 2 time points")
+                    for v in vals:
+                        if isinstance(v, bool) or not isinstance(v, (int, float)):
+                            p0.append(f"{tag}: dumbbell value {v!r} is not a number")
+                hl = ch.get('highlight')
+                if hl is not None and not (isinstance(hl, int) and not isinstance(hl, bool)
+                                           and 0 <= hl < len(sers)):
+                    p0.append(f"{tag}: dumbbell highlight {hl} outside the series")
             elif ch.get('type') == 'slope':
                 # slope: entities as lines between time points — its own
                 # discipline: categories are the time points (2-4; more is

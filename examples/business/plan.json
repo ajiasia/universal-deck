@@ -137,6 +137,18 @@
     },
     {
       "page": 12,
+      "layout": "data",
+      "title": "西南单店月均营收一年涨 8 万元，增幅全网第一",
+      "capacity": {
+        "title": 56,
+        "categories": 8,
+        "series": 3
+      },
+      "locked": false,
+      "suggest_if_overflow": null
+    },
+    {
+      "page": 13,
       "layout": "quote",
       "title": "",
       "capacity": {
@@ -146,7 +158,7 @@
       "suggest_if_overflow": "bullets"
     },
     {
-      "page": 13,
+      "page": 14,
       "layout": "statement",
       "title": "2027 年再开 30 家店，只进跑通的城市",
       "capacity": {
@@ -158,7 +170,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 14,
+      "page": 15,
       "layout": "closing",
       "title": "明年只做对三件事",
       "capacity": {

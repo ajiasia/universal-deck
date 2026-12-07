@@ -636,7 +636,7 @@ class Deck:
                            'font': self.s['body_font'], 'ea': self.s.get('ea_font')}])
 
     def _data_tail(self, slide, item):
-        """Shared tail for shape-drawn data pages (funnel, waffle, slope):
+        """Shared tail for shape-drawn data pages (funnel, waffle, slope, dumbbell):
         side reading, source line, footer, notes."""
         side = item.get('side') or item.get('takeaway')
         if side:
@@ -852,6 +852,170 @@ class Deck:
                 labels.append(box)
         self.anim_step(*labels, effect='fade', dur=0.4, delay=0.2)
 
+    @staticmethod
+    def _nice_ceil(v):
+        """Smallest 1/2/5/10 x power-of-ten >= v — axis ends land on round
+        numbers instead of padded data maxima."""
+        import math
+        if v <= 0:
+            return 1.0
+        step = 10 ** math.floor(math.log10(v))
+        for m in (1, 2, 5, 10):
+            if m * step >= v:
+                return float(m * step)
+        return float(10 * step)
+
+    @staticmethod
+    def _nice_floor(v):
+        """Largest 1/2/5/10 x power-of-ten <= v (v negative) — the mirror
+        of _nice_ceil for the low end of a negative domain."""
+        import math
+        if v >= 0:
+            return 0.0
+        step = 10 ** math.floor(math.log10(-v))
+        for m in (1, 2, 5, 10):
+            if -m * step <= v:
+                return float(-m * step)
+        return float(-10 * step)
+
+    def _dumbbell(self, slide, item, y):
+        """Dumbbell chart: one before/after pair per entity, both dots
+        placed on a shared value scale so the line length IS the change —
+        the displacement chart (METHOD's slope-vs-dumbbell split: slope
+        reads trajectories and rank swaps across 2-4 time points; dumbbell
+        reads how far each entity moved between exactly two). The scale
+        starts at 0 for all-positive data (a truncated axis would lie
+        about the line lengths) and rounds to nice ends; negative data
+        gets a padded nice domain instead. Rows are lanes sorted by
+        change, biggest mover first; the before dot is muted, the after
+        dot accent; values sit outside the pair (left value left of its
+        dot, right value + delta right of its dot — position-based, so
+        close pairs never collide), with a two-dot key at the top and a
+        min/mid/max axis line at the bottom, so no legend is needed.
+        With "highlight": i the story entity keeps the accent at full
+        width and every other row goes context gray — the chart-highlight
+        rule, same as bar/funnel/slope."""
+        ch = item['chart']
+        cats = [str(c) for c in ch['categories']]
+        sers = ch['series']
+        unit = ch.get('unit', '')
+        hl = ch.get('highlight')
+        gray_ctx = ('D9D9D9' if _lum(self.s['bg']) >= 0.25
+                    else _mix(self.s['bg'], self.s['ink'], 0.38))
+        rows = []
+        for i, s in enumerate(sers):
+            vals = [float(v) for v in s['values'][:2]]
+            if len(vals) == 2:
+                rows.append((i, s['name'], vals[0], vals[1]))
+        flat = [v for _, _, a, b in rows for v in (a, b)]
+        vmax, vmin = max(flat), min(flat)
+        if vmin >= 0:
+            lo, hi = 0.0, self._nice_ceil(vmax)
+        else:
+            pad = (vmax - vmin) * 0.10 or 1.0
+            lo, hi = self._nice_floor(vmin - pad), self._nice_ceil(vmax + pad)
+        if hi <= lo:
+            hi = lo + 1.0
+        # lanes sorted by change (after - before), biggest mover first;
+        # ties break on the after value so the order is deterministic
+        rows.sort(key=lambda r: (r[3] - r[2], r[3]), reverse=True)
+        x0, x1 = 3.55, 8.15
+        top, bot = y + Inches(0.82), y + Inches(4.10)
+
+        def X(v):
+            return Inches(x0 + (v - lo) / (hi - lo) * (x1 - x0))
+
+        # two-dot key: muted dot = before, accent dot = after
+        for k, (c, col) in enumerate(((cats[0], self.s['muted']),
+                                      (cats[1], self.s['accent']))):
+            kx = 3.55 + 1.85 * k
+            dot = slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(kx),
+                                         y + Inches(0.30), Inches(0.13), Inches(0.13))
+            dot.fill.solid()
+            dot.fill.fore_color.rgb = C(col)
+            dot.line.fill.background()
+            dot.shadow.inherit = False
+            add_text(slide, Inches(kx + 0.20), y + Inches(0.26), Inches(1.5), Inches(0.3),
+                     [{'text': c, 'size': 11.5, 'color': self.s['muted'],
+                       'font': self.s['body_font'], 'ea': self.s.get('ea_font')}])
+        n = len(rows)
+        span = bot - top
+        pitch = min(Inches(0.62), span / max(n - 1, 1)) if n > 1 else span
+        y_first = top + (span - pitch * (n - 1)) / 2 if n > 1 else top + span / 2
+        drawn, labels = [], []
+        for r, (i, name, a, b) in enumerate(rows):
+            cy = y_first + pitch * r
+            story = hl is not None and i == hl
+            if hl is not None and not story:
+                conn_col, dot_b_col, dot_a_col = gray_ctx, gray_ctx, gray_ctx
+                lab_col = self.s['muted']
+            elif story:
+                conn_col, dot_b_col, dot_a_col = (self.s['accent'], self.s['ink'],
+                                                  self.s['accent'])
+                lab_col = self.s['ink']
+            else:
+                conn_col, dot_b_col, dot_a_col = (self.s['muted'], self.s['muted'],
+                                                  self.s['accent'])
+                lab_col = self.s['ink']
+            if abs(X(a) - X(b)) > Pt(1):
+                conn = slide.shapes.add_connector(
+                    MSO_CONNECTOR.STRAIGHT, X(a), cy, X(b), cy)
+                conn.line.color.rgb = C(conn_col)
+                conn.line.width = Pt(2.75 if story else 1.75)
+                conn.shadow.inherit = False
+                drawn.append(conn)
+            for v, col in ((a, dot_b_col), (b, dot_a_col)):
+                dot = slide.shapes.add_shape(
+                    MSO_SHAPE.OVAL, X(v) - Inches(0.065), cy - Inches(0.065),
+                    Inches(0.13), Inches(0.13))
+                dot.fill.solid()
+                dot.fill.fore_color.rgb = C(col)
+                dot.line.fill.background()
+                dot.shadow.inherit = False
+                drawn.append(dot)
+            # entity name, left of the plot, right-aligned on its lane
+            nbox = add_text(slide, MARGIN, cy - Inches(0.15), Inches(1.78),
+                            Inches(0.3),
+                            [{'text': name, 'size': 12.5, 'bold': story,
+                              'color': lab_col, 'font': self.s['body_font'],
+                              'ea': self.s.get('ea_font'), 'align': PP_ALIGN.RIGHT}],
+                            align=PP_ALIGN.RIGHT, anchor=MSO_ANCHOR.MIDDLE)
+            labels.append(nbox)
+            # values outside the pair, position-based: left value left of
+            # the left dot, right value + delta right of the right dot
+            lv, rv = min(a, b), max(a, b)
+            d = b - a
+            dstr = f"+{d:g}" if d > 0 else (f"−{abs(d):g}" if d < 0 else "0")
+            lbox = add_text(slide, X(lv) - Inches(0.69), cy - Inches(0.15),
+                            Inches(0.62), Inches(0.3),
+                            [{'text': f"{lv:g}{unit}", 'size': 11.5,
+                              'bold': story, 'color': lab_col,
+                              'font': self.s['body_font'],
+                              'ea': self.s.get('ea_font'), 'align': PP_ALIGN.RIGHT}],
+                            align=PP_ALIGN.RIGHT, anchor=MSO_ANCHOR.MIDDLE)
+            labels.append(lbox)
+            rbox = add_text(slide, X(rv) + Inches(0.07), cy - Inches(0.15),
+                            Inches(1.05), Inches(0.3),
+                            [{'text': f"{rv:g}{unit} ({dstr})", 'size': 11.5,
+                              'bold': story, 'color': lab_col,
+                              'font': self.s['body_font'],
+                              'ea': self.s.get('ea_font'), 'align': PP_ALIGN.LEFT}],
+                            align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE)
+            labels.append(rbox)
+        self.anim_step(*drawn, effect='fade', dur=0.6, delay=0.1)
+        self.anim_step(*labels, effect='fade', dur=0.4, delay=0.2)
+        # axis: hairline + min / mid / max labels (the unit lives here)
+        add_rect(slide, Inches(x0), bot + Inches(0.14), Inches(x1 - x0),
+                 Pt(0.75), self.s.get('line', 'D9D9D9'))
+        for v, al in ((lo, PP_ALIGN.LEFT), ((lo + hi) / 2, PP_ALIGN.CENTER),
+                      (hi, PP_ALIGN.RIGHT)):
+            ax = x0 if al == PP_ALIGN.LEFT else (x1 - 1.0 if al == PP_ALIGN.RIGHT
+                                                 else (x0 + x1) / 2 - 0.5)
+            add_text(slide, Inches(ax), bot + Inches(0.20), Inches(1.0), Inches(0.3),
+                     [{'text': f"{v:g}{unit}", 'size': 10, 'color': self.s['muted'],
+                       'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
+                       'align': al}], align=al)
+
     def lay_data(self, item):
         slide = self.new_slide(self.page_bg(item))
         y = self.header(slide, item['title'], item.get('kicker'))
@@ -870,6 +1034,10 @@ class Deck:
             return
         if ch.get('type') == 'slope':
             self._slope(slide, item, y)
+            self._data_tail(slide, item)
+            return
+        if ch.get('type') == 'dumbbell':
+            self._dumbbell(slide, item, y)
             self._data_tail(slide, item)
             return
         cd = CategoryChartData()

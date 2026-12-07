@@ -14,6 +14,31 @@
   "source": "渠道销售月报",
   "value": 58
  },
+ "dumbbell_east_2025": {
+  "display": "42",
+  "source": "门店系统年度台账，华东单店月均营收，万元",
+  "value": 42
+ },
+ "dumbbell_east_2026": {
+  "display": "48",
+  "source": "门店系统年度台账，华东单店月均营收，万元",
+  "value": 48
+ },
+ "dumbbell_southwest_2025": {
+  "display": "24",
+  "source": "门店系统年度台账，西南单店月均营收，万元",
+  "value": 24
+ },
+ "dumbbell_southwest_2026": {
+  "display": "32",
+  "source": "门店系统年度台账，西南单店月均营收，万元",
+  "value": 32
+ },
+ "dumbbell_southwest_delta": {
+  "display": "8",
+  "source": "门店系统年度台账，西南单店月均营收增量，万元",
+  "value": 8
+ },
  "ecom_gain": {
   "display": "9",
   "source": "渠道占比同比变化，百分点",
