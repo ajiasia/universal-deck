@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.6.0
+version: 1.7.0
 license: MIT
 ---
 
@@ -80,7 +80,7 @@ license: MIT
     {"layout": "section", "kicker": "01", "title": "…"},
     {"layout": "bullets", "title": "结论句", "bullets": [{"text": "…", "detail": "…"}], "takeaway": "…"},
     {"layout": "two-col", "title": "结论句", "columns": [{"heading": "…", "bullets": []}, {"heading": "…", "bullets": []}], "takeaway": "…"},
-    {"layout": "data",    "title": "结论句", "chart": {"type": "bar|line|hbar", "categories": [], "series": [{"name": "…", "values": []}], "highlight": 0, "labels": false}, "side": "侧栏解读", "source": "数据来源：…"},
+    {"layout": "data",    "title": "结论句", "chart": {"type": "bar|line|hbar|waffle", "categories": [], "series": [{"name": "…", "values": []}], "highlight": 0, "labels": false}, "side": "侧栏解读", "source": "数据来源：…"},
     {"layout": "table",   "title": "结论句", "table": {"headers": [], "rows": [[]]}, "source": "…"},
     {"layout": "kpi",     "title": "结论句", "kpis": [{"value": "32%", "label": "…", "source": "…"}], "takeaway": "…"},
     {"layout": "quote",   "quote": "…", "attribution": "…"},
@@ -93,7 +93,9 @@ license: MIT
 ```
 
 版式容量（超限 lint 报 P0）：bullets ≤6 条/条 ≤68 字；two-col 每栏 ≤5 条；
-data 类别 ≤8、系列 ≤3；table ≤7 行 × 6 列；kpi ≤4 个；quote ≤90 字；
+data 类别 ≤8、系列 ≤3；waffle 类别 ≤5、只许 1 个系列、值须是整数百分比、
+多类别时合计必须正好是 100（单类别时值是单个百分比，其余格留灰）；
+table ≤7 行 × 6 列；kpi ≤4 个；quote ≤90 字；
 statement 巨字 ≤8 字、正文 ≤110 字。完整表在 `engine/lint.py` 的 `CAPACITY`。
 
 写作提示：bullets 正文里用 `**关键词**` 给重点词加粗（第二层级，见 METHOD
@@ -103,6 +105,9 @@ statement 巨字 ≤8 字、正文 ≤110 字。完整表在 `engine/lint.py` �
 图会被 cover-fit 裁切铺满不拉伸，`overlay` 是叠层底部浓度（默认 55），
 `duotone: true` 可把照片按风格色双色调重着色；data 图表用
 `"highlight": 序号` 把非故事系列灰化（见 METHOD「图表叙事」）。
+占比构成用 `"type": "waffle"`：10×10 点阵，一格=1%，类别 2–5 份、值须为
+整数且合计 100（单类别时值是单个百分比，其余格留灰）；可加 `"icon":
+"名字"` 把方格换成图标点阵（仍一格=1%）。
 复杂图（流程、时间轴、架构）用 `figure` 版式：SVG 里颜色写 token 占位符
 （`{{ACCENT}}` `{{INK}}` `{{MUTED}}` `{{SURFACE}}` `{{BG}}` `{{LINE}}`
 `{{ACCENT2}}`、字体 `{{FONT}}`/`{{TITLE_FONT}}`），引擎按当前风格替换后
@@ -138,6 +143,7 @@ accent 色置于数字上方，agenda 图标替代序号、ink 色；每条至�
 | 一组关键数字（≤4 个） | `kpi` | 数字当主角，字号即层级 |
 | 趋势 / 时间序列 | `data`（line） | 设 highlight + 直接标值，只讲一个故事 |
 | 类别比较 / 占比变化 | `data`（bar） | 同上；类别先按值排序 |
+| 占比构成（2–5 份）/ 单个百分比 | `data`（waffle） | 一格=1%，数格子读构成；highlight 只讲一份，其余留灰；不画饼图 |
 | 转化漏斗（分阶段递减） | `funnel` | 原生形状绘制；highlight 指故事阶段，其余灰化；数值只许递减 |
 | 流程、步骤、架构、时间轴 | `figure` | 复杂关系画出来，不许用文字罗列冒充 |
 | 两组对照（前后 / 我们 vs 对手 / 优劣） | `two-col` | 对照本身就是构图 |
@@ -265,7 +271,7 @@ python3 engine/audit_color.py <name> <slide-png-dir> --deck <project>/deck.json
 - 缩到最小看像不像 AI 模板预览图？逐条对照 METHOD「去 AI 味清单」：渐变、默认蓝、emoji、等长排比、连续同版式、AI 文案词，命中哪条改哪条（lint 已自动查后五类）。
 - 有没有标题上方的全大写小标签、超大装饰数字？lint 的精神就是拦这些，绕过去 = 翻车。
 - 有没有「赋能 / 颠覆 / 综上所述 / 值得一提的是」？lint P1 有词表，逐条改掉。
-- 图表选型对不对：类别比较用柱状、时序用折线、占比（2–5 份）才用饼图、KPI 用 kpi 版式不用仪表盘。
+- 图表选型对不对：类别比较用柱状、时序用折线、占比构成用 waffle（一格=1%，2–5 份）、KPI 用 kpi 版式不用仪表盘；不画饼图。
 - 每页有没有讲稿备注？没有的页，讲的人会卡住 — 补上（目的/要点/转场各一句）。
 
 方法论细节（网格、字号下限、图表选型表、逐页自检表）在 METHOD.md。

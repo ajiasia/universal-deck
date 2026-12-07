@@ -179,21 +179,58 @@ def lint(project, style_name):
             p0.append(f"{tag}: agenda items > {cap['items']}")
         if lay in ('data', 'funnel'):
             ch = s.get('chart', {})
-            if len(ch.get('categories', [])) > cap['categories']:
-                p0.append(f"{tag}: chart categories > {cap['categories']}")
-            if len(ch.get('series', [])) > cap['series']:
-                p0.append(f"{tag}: chart series > {cap['series']}")
-            if len(ch.get('series', [])) >= 3 and ch.get('highlight') is None:
-                p1.append(f"{tag}: 3 series and no highlight — one chart, one message; "
-                          f"gray the context or cut a series")
-            if ch.get('type') == 'funnel':
+            if ch.get('type') == 'waffle':
+                # waffle: one whole drawn as 100 cells — its own discipline:
+                # exactly 1 series, 1-5 categories, whole-number percents,
+                # parts summing to exactly 100 (a single category is a rate
+                # against the gray remainder, not a share)
                 sers = ch.get('series', [])
+                cats = ch.get('categories', [])
                 if len(sers) != 1:
-                    p1.append(f"{tag}: funnel takes exactly 1 series, got {len(sers)}")
-                elif any(b > a for a, b in zip(sers[0].get('values', []),
-                                               sers[0].get('values', [])[1:])):
-                    p1.append(f"{tag}: funnel values must not grow stage over stage — "
-                              f"a widening funnel is a data error or the wrong chart")
+                    p0.append(f"{tag}: waffle takes exactly 1 series, got {len(sers)}")
+                else:
+                    vals = sers[0].get('values', [])
+                    if len(cats) > 5:
+                        p0.append(f"{tag}: waffle categories > 5 — 6 份以上的构成用柱状图")
+                    if len(cats) != len(vals):
+                        p0.append(f"{tag}: waffle categories ({len(cats)}) and values "
+                                  f"({len(vals)}) do not match")
+                    nums_ok = True
+                    for v in vals:
+                        if isinstance(v, bool) or not isinstance(v, (int, float)):
+                            p0.append(f"{tag}: waffle value {v!r} is not a number")
+                            nums_ok = False
+                        elif v != int(v):
+                            p0.append(f"{tag}: waffle value {v} is not a whole percent "
+                                      f"(one cell = 1%)")
+                            nums_ok = False
+                        elif v < 1 or v > 100:
+                            p0.append(f"{tag}: waffle value {v} outside 1-100")
+                            nums_ok = False
+                    if len(cats) >= 2 and len(cats) == len(vals) and nums_ok \
+                            and abs(sum(vals) - 100) > 0.001:
+                        p0.append(f"{tag}: waffle shares sum to {sum(vals):g}, not 100 — "
+                                  f"a waffle is one whole of 100%")
+                hl = ch.get('highlight')
+                if hl is not None and not (isinstance(hl, int) and not isinstance(hl, bool)
+                                           and 0 <= hl < len(cats)):
+                    p0.append(f"{tag}: waffle highlight {hl} outside the categories")
+            else:
+                if len(ch.get('categories', [])) > cap['categories']:
+                    p0.append(f"{tag}: chart categories > {cap['categories']}")
+                if len(ch.get('series', [])) > cap['series']:
+                    p0.append(f"{tag}: chart series > {cap['series']}")
+                if len(ch.get('series', [])) >= 3 and ch.get('highlight') is None:
+                    p1.append(f"{tag}: 3 series and no highlight — one chart, one message; "
+                              f"gray the context or cut a series")
+                if ch.get('type') == 'funnel':
+                    sers = ch.get('series', [])
+                    if len(sers) != 1:
+                        p1.append(f"{tag}: funnel takes exactly 1 series, got {len(sers)}")
+                    elif any(b > a for a, b in zip(sers[0].get('values', []),
+                                                   sers[0].get('values', [])[1:])):
+                        p1.append(f"{tag}: funnel values must not grow stage over stage — "
+                                  f"a widening funnel is a data error or the wrong chart")
         # icons: one stroke family, referenced by name, must exist (P0) —
         # a missing icon renders as a hole in the page's rhythm
         icon_dir = Path(__file__).resolve().parent.parent / 'icons'
@@ -203,6 +240,9 @@ def lint(project, style_name):
         if lay == 'agenda':
             icon_names = [t.get('icon') for t in s.get('items', [])
                           if isinstance(t, dict) and t.get('icon')]
+        if lay in ('data', 'funnel') and s.get('chart', {}).get('type') == 'waffle' \
+                and s.get('chart', {}).get('icon'):
+            icon_names.append(s['chart']['icon'])
         for ic in icon_names:
             if not (icon_dir / f'{ic}.svg').exists():
                 p0.append(f"{tag}: unknown icon '{ic}' (not in the bundled library)")

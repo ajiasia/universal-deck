@@ -4,6 +4,16 @@
   "source": "预算评审会决议稿，百分点",
   "value": 13
  },
+ "channel_other": {
+  "display": "9",
+  "source": "渠道销售月报",
+  "value": 9
+ },
+ "channel_store": {
+  "display": "58",
+  "source": "渠道销售月报",
+  "value": 58
+ },
  "ecom_gain": {
   "display": "9",
   "source": "渠道占比同比变化，百分点",

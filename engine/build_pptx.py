@@ -635,28 +635,114 @@ class Deck:
                          [{'text': f"↓ {pct}%", 'size': 11, 'color': self.s['muted'],
                            'font': self.s['body_font'], 'ea': self.s.get('ea_font')}])
 
+    def _data_tail(self, slide, item):
+        """Shared tail for shape-drawn data pages (funnel, waffle): side
+        reading, source line, footer, notes."""
+        side = item.get('side') or item.get('takeaway')
+        if side:
+            sbox = add_text(slide, Inches(9.35), self._data_y + Inches(0.3),
+                            Inches(3.05), Inches(3.6),
+                            [{'text': side, 'size': 14.5, 'color': self.s['ink'],
+                              'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
+                              'line_spacing': 1.25}])
+            self.anim_step(sbox, effect='fade', dur=0.5, delay=0.2)
+        if item.get('source'):
+            add_text(slide, MARGIN, Inches(6.62), Inches(11.5), Inches(0.3),
+                     [{'text': item['source'], 'size': 9.5, 'color': self.s['muted'],
+                       'font': self.s['body_font'], 'ea': self.s.get('ea_font')}])
+        self.footer(slide)
+        self.notes(slide, item)
+
+    def _waffle(self, slide, item, y):
+        """Waffle / icon-array chart: a 10x10 grid of native shapes, one cell
+        = 1% of the whole — the square alternative to a pie chart (counting
+        squares beats judging angles). Categories fill top-left row by row in
+        deck order; non-integer shares are apportioned by largest remainder
+        so the cells always sum to exactly 100. Colors reuse the chart
+        palette (accent/ink/muted/accent2); with "highlight": i the story
+        category keeps the accent and the rest go context gray — the same
+        highlight rule as bar/funnel. One category = a single rate against
+        the whole, the remainder stays gray. Optional "icon": name renders
+        each cell as that Tabler pictogram instead of a square (the
+        icon-array form)."""
+        ch = item['chart']
+        cats = ch['categories']
+        vals = [float(v) for v in ch['series'][0]['values']]
+        n = len(cats)
+        gray_ctx = ('D9D9D9' if _lum(self.s['bg']) >= 0.25
+                    else _mix(self.s['bg'], self.s['ink'], 0.38))
+        palette = [self.s['accent'], self.s['ink'], self.s['muted'],
+                   self.s.get('accent2', self.s['accent'])]
+        hl = ch.get('highlight')
+        if hl is not None and 0 <= hl < n:
+            colors = [gray_ctx] * n
+            colors[hl] = self.s['accent']
+        else:
+            colors = [palette[i % len(palette)] for i in range(n)]
+        if n == 1:  # a single rate: filled cells vs. gray remainder
+            filled = max(0, min(100, int(round(vals[0]))))
+            counts = [filled, 100 - filled]
+            colors = [colors[0], gray_ctx]
+            legend = [(cats[0], vals[0], colors[0]),
+                      ('其余', 100 - vals[0], gray_ctx)]
+        else:  # shares of one whole: largest remainder, cells sum to 100
+            base = [int(v) for v in vals]
+            leftover = 100 - sum(base)
+            order = sorted(range(n), key=lambda i: vals[i] - base[i], reverse=True)
+            for i in order[:max(0, leftover)]:
+                base[i] += 1
+            counts = base
+            legend = [(c, v, colors[i]) for i, (c, v) in enumerate(zip(cats, vals))]
+        cell, gap = Inches(0.34), Inches(0.07)
+        x0, y0 = MARGIN, y + Inches(0.22)
+        icon = ch.get('icon')
+        cells = []
+        k = 0
+        for ci, cnt in enumerate(counts):
+            for _ in range(cnt):
+                if k >= 100:
+                    break
+                r, c = divmod(k, 10)
+                k += 1
+                cx = x0 + c * (cell + gap)
+                cy = y0 + r * (cell + gap)
+                if icon:
+                    p = icon_png(icon, colors[ci])
+                    shp = (slide.shapes.add_picture(str(p), cx, cy, cell, cell)
+                           if p else add_rect(slide, cx, cy, cell, cell, colors[ci]))
+                else:
+                    shp = add_rect(slide, cx, cy, cell, cell, colors[ci])
+                cells.append(shp)
+        self.anim_step(*cells, effect='fade', dur=0.6, delay=0.1)
+        # legend: swatch + "name value%" per category, in fill order
+        for i, (name, v, col) in enumerate(legend):
+            ly = y + Inches(0.32) + Inches(0.44 * i)
+            add_rect(slide, Inches(5.35), ly + Inches(0.03),
+                     Inches(0.24), Inches(0.24), col)
+            lbox = add_text(slide, Inches(5.75), ly, Inches(3.4), Inches(0.34),
+                            [{'text': f"{name}  {v:g}%", 'size': 13.5,
+                              'color': self.s['ink'], 'font': self.s['body_font'],
+                              'ea': self.s.get('ea_font')}])
+            self.anim_step(lbox, effect='fade', dur=0.4, delay=0.15)
+        add_text(slide, MARGIN, y0 + Inches(4.10), Inches(4.1), Inches(0.3),
+                 [{'text': '1 格 = 1%', 'size': 9.5, 'color': self.s['muted'],
+                   'font': self.s['body_font'], 'ea': self.s.get('ea_font')}])
+
     def lay_data(self, item):
         slide = self.new_slide(self.page_bg(item))
         y = self.header(slide, item['title'], item.get('kicker'))
+        self._data_y = y
         ch = item['chart']
         if ch.get('data_file'):
             cats, sers = load_chart_csv(Path(self.d.get('_base', '.')) / ch['data_file'])
             ch['categories'], ch['series'] = cats, sers
         if ch.get('type') == 'funnel':
             self._funnel(slide, item, y)
-            side = item.get('side') or item.get('takeaway')
-            if side:
-                sbox = add_text(slide, Inches(9.35), y + Inches(0.3), Inches(3.05), Inches(3.6),
-                                [{'text': side, 'size': 14.5, 'color': self.s['ink'],
-                                  'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
-                                  'line_spacing': 1.25}])
-                self.anim_step(sbox, effect='fade', dur=0.5, delay=0.2)
-            if item.get('source'):
-                add_text(slide, MARGIN, Inches(6.62), Inches(11.5), Inches(0.3),
-                         [{'text': item['source'], 'size': 9.5, 'color': self.s['muted'],
-                           'font': self.s['body_font'], 'ea': self.s.get('ea_font')}])
-            self.footer(slide)
-            self.notes(slide, item)
+            self._data_tail(slide, item)
+            return
+        if ch.get('type') == 'waffle':
+            self._waffle(slide, item, y)
+            self._data_tail(slide, item)
             return
         cd = CategoryChartData()
         cd.categories = ch['categories']

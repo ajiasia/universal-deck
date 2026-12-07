@@ -65,6 +65,18 @@
     },
     {
       "page": 6,
+      "layout": "funnel",
+      "title": "每 100 个进店访客，只有 24 人最终付款",
+      "capacity": {
+        "title": 56,
+        "categories": 5,
+        "series": 1
+      },
+      "locked": false,
+      "suggest_if_overflow": null
+    },
+    {
+      "page": 7,
       "layout": "two-col",
       "title": "新城市打法已经验证：小店模型回本更快",
       "capacity": {
@@ -76,7 +88,19 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 7,
+      "page": 8,
+      "layout": "data",
+      "title": "每 100 元销售额里，门店占 58 元",
+      "capacity": {
+        "title": 56,
+        "categories": 8,
+        "series": 3
+      },
+      "locked": false,
+      "suggest_if_overflow": null
+    },
+    {
+      "page": 9,
       "layout": "figure",
       "title": "小店模型靠四步跑通，跑通之前不开第二家",
       "capacity": {
@@ -87,7 +111,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 8,
+      "page": 10,
       "layout": "table",
       "title": "明年预算向电商和会员倾斜，门店扩张降速",
       "capacity": {
@@ -100,7 +124,7 @@
       "suggest_if_overflow": "data"
     },
     {
-      "page": 9,
+      "page": 11,
       "layout": "quote",
       "title": "",
       "capacity": {
@@ -110,7 +134,19 @@
       "suggest_if_overflow": "bullets"
     },
     {
-      "page": 10,
+      "page": 12,
+      "layout": "statement",
+      "title": "2027 年再开 30 家店，只进跑通的城市",
+      "capacity": {
+        "title": 40,
+        "big": 8,
+        "body": 110
+      },
+      "locked": false,
+      "suggest_if_overflow": null
+    },
+    {
+      "page": 13,
       "layout": "closing",
       "title": "明年只做对三件事",
       "capacity": {
@@ -121,13 +157,5 @@
       "locked": false,
       "suggest_if_overflow": null
     }
-  ],
-  "contract": {
-    "audience": "公司管理层与区域负责人",
-    "intent": "复盘 2026 渠道结果并对齐 2027 扩张节奏",
-    "outcome": "确认 30 家新店只进跑通城市的原则",
-    "core_message": "增长来自复购与小店模型，不靠降价和冒进扩张",
-    "setting": "现场讲，会后留档阅读"
-  },
-  "review": "standard"
+  ]
 }
