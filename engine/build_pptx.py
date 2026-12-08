@@ -1016,6 +1016,114 @@ class Deck:
                        'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
                        'align': al}], align=al)
 
+    def _waterfall(self, slide, item, y):
+        """Waterfall / bridge chart: a start total bridged to an end total
+        by signed steps — the bridge chart (diagram-design's waterfall:
+        "a start total bridged to an end total by signed contributions").
+        Categories are the steps in order: first = start total, last =
+        end total, middle = signed changes; values[0] and values[-1] are
+        absolute levels, the rest are deltas, and the books must balance
+        (lint enforces end == start + sum(changes)). Totals stand on the
+        zero baseline in ink, increases float up in accent, decreases hang
+        down in muted, hairline connectors carry the running
+        total from bar to bar, and every bar is directly labelled (signed
+        delta on a step, absolute value on a total) so no axis numbers are
+        needed beyond the zero baseline. With "highlight": i the story
+        step keeps its own color and every other bar goes context gray —
+        the chart-highlight rule, same as bar/funnel/slope/dumbbell."""
+        ch = item['chart']
+        cats = [str(c) for c in ch['categories']]
+        vals = [float(v) for v in ch['series'][0]['values']]
+        unit = ch.get('unit', '')
+        hl = ch.get('highlight')
+        gray_ctx = ('D9D9D9' if _lum(self.s['bg']) >= 0.25
+                    else _mix(self.s['bg'], self.s['ink'], 0.38))
+        n = len(cats)
+        # running totals: R[0] is the start level, each step lands on the
+        # next level, R[-1] is the end level (== values[-1] by the lint)
+        run = [vals[0]]
+        for v in vals[1:-1]:
+            run.append(run[-1] + v)
+        run.append(vals[-1])
+        lo = min(0.0, min(run))
+        hi = max(run)
+        if lo >= 0:
+            lo, hi = 0.0, self._nice_ceil(hi)
+        else:
+            pad = (hi - lo) * 0.10 or 1.0
+            lo, hi = self._nice_floor(lo - pad), self._nice_ceil(hi + pad)
+        if hi <= lo:
+            hi = lo + 1.0
+        x0, x1 = 0.75, 9.05
+        top, bot = y + Inches(0.80), y + Inches(4.10)
+
+        def Y(v):
+            return bot - (v - lo) / (hi - lo) * (bot - top)
+
+        pitch = (x1 - x0) / n
+        bar_w = pitch * 0.62
+        drawn, labels = [], []
+        for i, (c, v) in enumerate(zip(cats, vals)):
+            cx = x0 + pitch * (i + 0.5)
+            left = cx - bar_w / 2
+            total = i in (0, n - 1)
+            if total:
+                y_top, y_bot = Y(v), Y(0.0)
+                col = self.s['ink']
+                vtxt = f"{v:g}{unit}"
+            elif v > 0:
+                y_top, y_bot = Y(run[i]), Y(run[i - 1])
+                col = self.s['accent']
+                vtxt = f"+{v:g}{unit}"
+            else:
+                y_top, y_bot = Y(run[i - 1]), Y(run[i])
+                col = self.s['muted']
+                vtxt = f"−{abs(v):g}{unit}"
+            if y_bot < y_top:
+                y_top, y_bot = y_bot, y_top
+            story = hl is not None and i == hl
+            fill = col if hl is None or story else gray_ctx
+            rect = add_rect(slide, Inches(left), y_top, Inches(bar_w),
+                            max(y_bot - y_top, Pt(1)), fill)
+            drawn.append(rect)
+            # connector: the running total carried to the next bar, at the
+            # level the next bar starts from
+            if i < n - 1:
+                conn = slide.shapes.add_connector(
+                    MSO_CONNECTOR.STRAIGHT,
+                    Inches(left + bar_w), Y(run[i]),
+                    Inches(left + pitch), Y(run[i]))
+                conn.line.color.rgb = C(self.s.get('line', 'D9D9D9'))
+                conn.line.width = Pt(1)
+                conn.shadow.inherit = False
+                drawn.append(conn)
+            # value label above the bar's top edge (position-based, so a
+            # hanging decrease never collides with the category labels)
+            lbox = add_text(slide, Inches(cx - pitch / 2), y_top - Inches(0.30),
+                            Inches(pitch), Inches(0.3),
+                            [{'text': vtxt, 'size': 12, 'bold': story,
+                              'color': self.s['ink'] if story or hl is None
+                              else self.s['muted'],
+                              'font': self.s['body_font'],
+                              'ea': self.s.get('ea_font'), 'align': PP_ALIGN.CENTER}],
+                            align=PP_ALIGN.CENTER)
+            labels.append(lbox)
+            # step name under the bar, on the baseline
+            cbox = add_text(slide, Inches(cx - pitch / 2), bot + Inches(0.08),
+                            Inches(pitch), Inches(0.3),
+                            [{'text': c, 'size': 11.5,
+                              'color': self.s['ink'],
+                              'font': self.s['body_font'],
+                              'ea': self.s.get('ea_font'), 'align': PP_ALIGN.CENTER}],
+                            align=PP_ALIGN.CENTER)
+            labels.append(cbox)
+        self.anim_step(*drawn, effect='fade', dur=0.6, delay=0.1)
+        self.anim_step(*labels, effect='fade', dur=0.4, delay=0.2)
+        # zero baseline: the level every total stands on and every step
+        # leaves from / returns to
+        add_rect(slide, Inches(x0), Y(0.0), Inches(x1 - x0), Pt(0.75),
+                 self.s.get('line', 'D9D9D9'))
+
     def lay_data(self, item):
         slide = self.new_slide(self.page_bg(item))
         y = self.header(slide, item['title'], item.get('kicker'))
@@ -1038,6 +1146,10 @@ class Deck:
             return
         if ch.get('type') == 'dumbbell':
             self._dumbbell(slide, item, y)
+            self._data_tail(slide, item)
+            return
+        if ch.get('type') == 'waterfall':
+            self._waterfall(slide, item, y)
             self._data_tail(slide, item)
             return
         cd = CategoryChartData()

@@ -77,6 +77,18 @@
     },
     {
       "page": 7,
+      "layout": "data",
+      "title": "一年新开 41 家、关闭 9 家，门店净增 32 家到 128 家",
+      "capacity": {
+        "title": 56,
+        "categories": 8,
+        "series": 3
+      },
+      "locked": false,
+      "suggest_if_overflow": null
+    },
+    {
+      "page": 8,
       "layout": "two-col",
       "title": "新城市打法已经验证：小店模型回本更快",
       "capacity": {
@@ -88,7 +100,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 8,
+      "page": 9,
       "layout": "data",
       "title": "每 100 元销售额里，门店占 58 元",
       "capacity": {
@@ -100,7 +112,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 9,
+      "page": 10,
       "layout": "figure",
       "title": "小店模型靠四步跑通，跑通之前不开第二家",
       "capacity": {
@@ -111,7 +123,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 10,
+      "page": 11,
       "layout": "data",
       "title": "西南门店一年涨到 21 家，反超华北升到第三",
       "capacity": {
@@ -123,7 +135,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 11,
+      "page": 12,
       "layout": "table",
       "title": "明年预算向电商和会员倾斜，门店扩张降速",
       "capacity": {
@@ -136,7 +148,7 @@
       "suggest_if_overflow": "data"
     },
     {
-      "page": 12,
+      "page": 13,
       "layout": "data",
       "title": "西南单店月均营收一年涨 8 万元，增幅全网第一",
       "capacity": {
@@ -148,7 +160,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 13,
+      "page": 14,
       "layout": "quote",
       "title": "",
       "capacity": {
@@ -158,7 +170,7 @@
       "suggest_if_overflow": "bullets"
     },
     {
-      "page": 14,
+      "page": 15,
       "layout": "statement",
       "title": "2027 年再开 30 家店，只进跑通的城市",
       "capacity": {
@@ -170,7 +182,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 15,
+      "page": 16,
       "layout": "closing",
       "title": "明年只做对三件事",
       "capacity": {

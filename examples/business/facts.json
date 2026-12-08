@@ -143,5 +143,20 @@
   "display": "2026",
   "source": "报告年度",
   "value": 2026
+ },
+ "waterfall_open_2026": {
+  "display": "41",
+  "source": "门店系统年度台账，2026 年新开门店，家",
+  "value": 41
+ },
+ "waterfall_close_2026": {
+  "display": "9",
+  "source": "门店系统年度台账，2026 年关闭门店，家",
+  "value": 9
+ },
+ "waterfall_net_2026": {
+  "display": "32",
+  "source": "门店系统年度台账，2026 年门店净增，家",
+  "value": 32
  }
 }

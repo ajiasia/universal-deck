@@ -246,6 +246,45 @@ def lint(project, style_name):
                 if hl is not None and not (isinstance(hl, int) and not isinstance(hl, bool)
                                            and 0 <= hl < len(sers)):
                     p0.append(f"{tag}: dumbbell highlight {hl} outside the series")
+            elif ch.get('type') == 'waterfall':
+                # waterfall: a start total bridged to an end total by signed
+                # steps — its own discipline: exactly 1 series, 3-8 steps
+                # (start + changes + end; fewer is a bar chart, more is a
+                # table), every value a number, every middle step non-zero
+                # (a zero step draws nothing), and the books must balance:
+                # end == start + sum(changes), or the bridge lies.
+                # highlight is a step index (the same meaning as on the
+                # native charts)
+                cats = ch.get('categories', [])
+                sers = ch.get('series', [])
+                if len(sers) != 1:
+                    p0.append(f"{tag}: waterfall takes exactly 1 series, got {len(sers)}")
+                else:
+                    vals = sers[0].get('values', [])
+                    if not 3 <= len(cats) <= 8:
+                        p0.append(f"{tag}: waterfall takes 3-8 steps, got {len(cats)} — "
+                                  f"fewer is a bar chart, more is a table")
+                    if len(cats) != len(vals):
+                        p0.append(f"{tag}: waterfall steps ({len(cats)}) and values "
+                                  f"({len(vals)}) do not match")
+                    nums_ok = True
+                    for v in vals:
+                        if isinstance(v, bool) or not isinstance(v, (int, float)):
+                            p0.append(f"{tag}: waterfall value {v!r} is not a number")
+                            nums_ok = False
+                    if len(cats) >= 3 and len(cats) == len(vals) and nums_ok:
+                        for v in vals[1:-1]:
+                            if v == 0:
+                                p0.append(f"{tag}: waterfall step of 0 draws nothing — "
+                                          f"drop it or use a bar chart")
+                        if abs(vals[-1] - (vals[0] + sum(vals[1:-1]))) > 0.001:
+                            p0.append(f"{tag}: waterfall does not reconcile: end "
+                                      f"{vals[-1]:g} != start {vals[0]:g} + changes "
+                                      f"{sum(vals[1:-1]):g} — the bridge must balance")
+                hl = ch.get('highlight')
+                if hl is not None and not (isinstance(hl, int) and not isinstance(hl, bool)
+                                           and 0 <= hl < len(cats)):
+                    p0.append(f"{tag}: waterfall highlight {hl} outside the steps")
             elif ch.get('type') == 'slope':
                 # slope: entities as lines between time points — its own
                 # discipline: categories are the time points (2-4; more is

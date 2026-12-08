@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.10.0
+version: 1.11.0
 license: MIT
 ---
 
@@ -80,7 +80,7 @@ license: MIT
     {"layout": "section", "kicker": "01", "title": "…"},
     {"layout": "bullets", "title": "结论句", "bullets": [{"text": "…", "detail": "…"}], "takeaway": "…"},
     {"layout": "two-col", "title": "结论句", "columns": [{"heading": "…", "bullets": []}, {"heading": "…", "bullets": []}], "takeaway": "…"},
-    {"layout": "data",    "title": "结论句", "chart": {"type": "bar|line|hbar|waffle|slope|dumbbell", "categories": [], "series": [{"name": "…", "values": []}], "highlight": 0, "labels": false}, "side": "侧栏解读", "source": "数据来源：…"},
+    {"layout": "data",    "title": "结论句", "chart": {"type": "bar|line|hbar|waffle|slope|dumbbell|waterfall", "categories": [], "series": [{"name": "…", "values": []}], "highlight": 0, "labels": false}, "side": "侧栏解读", "source": "数据来源：…"},
     {"layout": "table",   "title": "结论句", "table": {"headers": [], "rows": [[]]}, "source": "…"},
     {"layout": "kpi",     "title": "结论句", "kpis": [{"value": "32%", "label": "…", "source": "…"}], "takeaway": "…"},
     {"layout": "quote",   "quote": "…", "attribution": "…"},
@@ -98,6 +98,8 @@ data 类别 ≤8、系列 ≤3；waffle 类别 ≤5、只许 1 个系列、值�
 slope 时点（categories）2–4 个、主体（series）≤8 条、每条的值须跨全部时点；
 dumbbell 时点（categories）正好 2 个、主体（series）≤8 条、每条的值正好 2 个、
 行按变化量从大到小排；
+waterfall 只许 1 个系列、步数（categories）3–8 步、首尾是期初/期末总量、
+中间是带符号的增减、末值必须等于首值加全部增减（账必须平）；
 table ≤7 行 × 6 列；kpi ≤4 个；quote ≤90 字；
 statement 巨字 ≤8 字、正文 ≤110 字。完整表在 `engine/lint.py` 的 `CAPACITY`。
 
@@ -121,6 +123,13 @@ series 一条一个主体（≤8 条），每条的值正好 2 个；两点落�
 accent，点外侧直标值与变化量（`32 万元 (+8)`），不设图例；
 `"highlight": 主体序号` 把故事主体留 accent，其余行退灰——位移最大的一行
 就是主角。三期以上、关心轨迹与易位时用 slope，不用 dumbbell。
+起止总量之间的增减桥用 `"type": "waterfall"`：categories 是步骤（3–8 步，
+首尾是期初/期末总量、中间是带符号的增减），series 只许 1 条，值按
+「首值 + 全部增减 = 末值」对账（lint 直接验算，不平就拦）；总量柱落
+在零基线上用 ink、增加的步 accent 上浮、减少的步 muted 下挂，柱间
+细线承接累计值，每柱直标值（增减带 +/− 号）；`"highlight": 步骤序号`
+把故事步骤留本色、其余柱退灰——账怎么从期初走到期末，一眼读完。
+少于 3 步是柱状图的活，多于 8 步进表格。
 复杂图（流程、时间轴、架构）用 `figure` 版式：SVG 里颜色写 token 占位符
 （`{{ACCENT}}` `{{INK}}` `{{MUTED}}` `{{SURFACE}}` `{{BG}}` `{{LINE}}`
 `{{ACCENT2}}`、字体 `{{FONT}}`/`{{TITLE_FONT}}`），引擎按当前风格替换后
@@ -159,6 +168,7 @@ accent 色置于数字上方，agenda 图标替代序号、ink 色；每条至�
 | 占比构成（2–5 份）/ 单个百分比 | `data`（waffle） | 一格=1%，数格子读构成；highlight 只讲一份，其余留灰；不画饼图 |
 | 前后变化 / 排名易位（2–4 个时点） | `data`（slope） | 两端直标名与值，线条角度即变化；highlight 只讲一个主体，其余退灰 |
 | 两期位移大小（一前一后、每个主体动了多少） | `data`（dumbbell） | 两点落同一数值轴，线长即变化量；行按变化量排，highlight 只讲位移最大的一行 |
+| 起止总量之间的增减桥（期初 → 增减 → 期末） | `data`（waterfall） | 首尾总量柱立在零基线上，中间步上浮/下挂，细线承接累计值；账必须平，highlight 只讲关键一步 |
 | 转化漏斗（分阶段递减） | `funnel` | 原生形状绘制；highlight 指故事阶段，其余灰化；数值只许递减 |
 | 流程、步骤、架构、时间轴 | `figure` | 复杂关系画出来，不许用文字罗列冒充 |
 | 两组对照（前后 / 我们 vs 对手 / 优劣） | `two-col` | 对照本身就是构图 |
@@ -286,7 +296,7 @@ python3 engine/audit_color.py <name> <slide-png-dir> --deck <project>/deck.json
 - 缩到最小看像不像 AI 模板预览图？逐条对照 METHOD「去 AI 味清单」：渐变、默认蓝、emoji、等长排比、连续同版式、AI 文案词，命中哪条改哪条（lint 已自动查后五类）。
 - 有没有标题上方的全大写小标签、超大装饰数字？lint 的精神就是拦这些，绕过去 = 翻车。
 - 有没有「赋能 / 颠覆 / 综上所述 / 值得一提的是」？lint P1 有词表，逐条改掉。
-- 图表选型对不对：类别比较用柱状、时序用折线、占比构成用 waffle（一格=1%，2–5 份）、前后对比与排名易位用 slope、两期位移大小用 dumbbell、KPI 用 kpi 版式不用仪表盘；不画饼图。
+- 图表选型对不对：类别比较用柱状、时序用折线、占比构成用 waffle（一格=1%，2–5 份）、前后对比与排名易位用 slope、两期位移大小用 dumbbell、起止总量之间的增减桥用 waterfall（账必须平）、KPI 用 kpi 版式不用仪表盘；不画饼图。
 - 每页有没有讲稿备注？没有的页，讲的人会卡住 — 补上（目的/要点/转场各一句）。
 
 方法论细节（网格、字号下限、图表选型表、逐页自检表）在 METHOD.md。

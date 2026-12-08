@@ -45,7 +45,7 @@ Muse 会自动走完：问清场景 → 登记数字 → 选风格 → 排版 �
 | `agenda` | 目录 | items（≤6） |
 | `bullets` | 通用要点页 | bullets（≤6 条，正文可用 `**关键词**` 加粗） |
 | `two-col` | 对比/双栏 | columns（每栏 heading + bullets）, takeaway |
-| `data` | 图表页 | chart{type（bar/line/hbar/waffle/slope/dumbbell）, categories, series, highlight, labels, icon（waffle 点阵图标）}, side, source |
+| `data` | 图表页 | chart{type（bar/line/hbar/waffle/slope/dumbbell/waterfall）, categories, series, highlight, labels, icon（waffle 点阵图标）}, side, source |
 | `table` | 表格页 | table{headers, rows}（≤7 行 × 6 列）, source |
 | `kpi` | 关键数字页 | kpis（≤4 个，每个带 source）, takeaway |
 | `quote` | 引用页 | quote（≤90 字）, attribution |
@@ -106,7 +106,10 @@ Muse 会自动走完：问清场景 → 登记数字 → 选风格 → 排版 �
   两端直标名与值，`highlight` 指故事主体、其余线退灰）；
   两期位移用 `type: "dumbbell"`（categories 正好 2 个时点，series 是 ≤8 个主体、
   每条的值正好 2 个，两点落同一数值轴、线长即变化量，行按变化量排，
-  `highlight` 指故事主体、其余行退灰）
+  `highlight` 指故事主体、其余行退灰）；
+  起止总量之间的增减桥用 `type: "waterfall"`（categories 是 3–8 个步骤，
+  首尾是期初/期末总量、中间是带符号的增减，series 只许 1 条、末值须等于
+  首值加全部增减，`highlight` 指故事步骤、其余柱退灰）
 - **全幅图**：`image-full` 的图会自动裁切铺满不拉伸；`overlay` 调暗部浓度；
   `duotone: true` 把照片按当前风格的墨色→底色双色调重着色，让图和配色长成一体
 - **锁定页面**：某页不想被重排，在 deck.json 该页加 `"locked": true`
