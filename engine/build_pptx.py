@@ -599,6 +599,89 @@ class Deck:
         self.footer(slide)
         self.notes(slide, item)
 
+    def lay_matrix(self, item):
+        """2x2 matrix (SWOT / impact x effort): four quadrants split by
+        hairline cross dividers — open composition, never a card array
+        (no quadrant fill, no rounded boxes; the quadrant is a position
+        in the grid, not a container). Quadrants are TL/TR/BL/BR in
+        deck order; x_axis {left, right} labels the columns under the
+        grid, y_axis {top, bottom} labels the rows on the left edge
+        (rotated, one per row). With "highlight": i the story quadrant
+        keeps the accent header + accent rule and the rest stay ink —
+        the chart-highlight rule, applied to a layout page."""
+        slide = self.new_slide(self.page_bg(item))
+        y = self.header(slide, item['title'], item.get('kicker'))
+        quads = item.get('quadrants', [])[:4]
+        hl = item.get('highlight')
+        line_col = self.s.get('line', 'D9D9D9')
+        y0, y1 = y + Inches(0.10), Inches(5.94)
+        mid = (y0 + y1) / 2
+        # hairline cross: the grid itself is the composition
+        add_rect(slide, Inches(6.667), y0, Pt(0.9), y1 - y0, line_col)
+        add_rect(slide, MARGIN, mid, Inches(11.49), Pt(0.9), line_col)
+        col_x = [MARGIN, Inches(6.82)]
+        col_w = Inches(5.59)
+        row_y = [y0, mid + Inches(0.08)]
+        row_cy = [y0 + (mid - y0) / 2, mid + Inches(0.08) + (y1 - mid - Inches(0.08)) / 2]
+        xax = item.get('x_axis') or {}
+        yax = item.get('y_axis') or {}
+        # y-axis poles, rotated on the left edge (one per row)
+        for r, key in enumerate(('top', 'bottom')):
+            lab = yax.get(key)
+            if not lab:
+                continue
+            box = add_text(slide, Inches(0.02), row_cy[r] - Inches(0.65),
+                           Inches(1.30), Inches(0.26),
+                           [{'text': lab, 'size': 11, 'color': self.s['muted'],
+                             'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
+                             'align': PP_ALIGN.CENTER}], align=PP_ALIGN.CENTER)
+            box.rotation = 270
+            self.anim_step(box, effect='fade', dur=0.4, delay=0.1)
+        for i, q in enumerate(quads):
+            r, c = divmod(i, 2)
+            qx, qy = col_x[c], row_y[r]
+            story = hl is not None and i == hl
+            hcol = self.s['accent'] if story else self.s['ink']
+            tx = qx
+            if q.get('icon'):
+                p = icon_png(q['icon'], hcol)
+                if p:
+                    pic = slide.shapes.add_picture(str(p), qx, qy + Inches(0.03),
+                                                   Inches(0.32), Inches(0.32))
+                    self.anim_step(pic, effect='fade', dur=0.4, delay=0.1)
+                    tx = qx + Inches(0.46)
+            hbox = add_text(slide, tx, qy, col_w - (tx - qx), Inches(0.4),
+                            [{'text': q.get('label', ''), 'size': 16, 'bold': True,
+                              'color': hcol, 'font': self.s['title_font'],
+                              'ea': self.s.get('ea_font')}])
+            rule = add_rect(slide, qx, qy + Inches(0.44), Inches(0.5), Inches(0.05),
+                            self.s['accent'] if story else line_col)
+            lines = []
+            for b in q.get('items', [])[:5]:
+                t = b['text'] if isinstance(b, dict) else b
+                runs = [{'text': '▪  ', 'bold': False}]
+                runs += [{'text': tt, 'bold': bb}
+                         for tt, bb in self._split_bold(t)]
+                lines.append({'runs': runs, 'size': 12.5, 'color': self.s['ink'],
+                              'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
+                              'space_after': 2, 'line_spacing': 1.05})
+            ibox = add_text(slide, qx, qy + Inches(0.56), col_w, Inches(1.3), lines,
+                            space_after=2, line_spacing=1.05)
+            self.anim_step(hbox, rule, ibox, dur=0.5, delay=0.1)
+        # x-axis poles, centered under each column
+        for c, key in enumerate(('left', 'right')):
+            lab = xax.get(key)
+            if not lab:
+                continue
+            add_text(slide, col_x[c], y1 + Inches(0.06), col_w, Inches(0.26),
+                     [{'text': lab, 'size': 11, 'color': self.s['muted'],
+                       'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
+                       'align': PP_ALIGN.CENTER}], align=PP_ALIGN.CENTER)
+        if item.get('takeaway'):
+            self._takeaway(slide, item['takeaway'])
+        self.footer(slide)
+        self.notes(slide, item)
+
     def _funnel(self, slide, item, y):
         """Conversion funnel drawn from native rectangles (still fully
         editable objects): stage widths scale with value, the story stage
@@ -1531,7 +1614,7 @@ class Deck:
         dispatch = {'cover': self.lay_cover, 'section': self.lay_section,
                     'agenda': self.lay_agenda, 'bullets': self.lay_bullets,
                     'two-col': self.lay_two_col, 'data': self.lay_data,
-                    'funnel': self.lay_data,
+                    'matrix': self.lay_matrix, 'funnel': self.lay_data,
                     'table': self.lay_table, 'kpi': self.lay_kpi,
                     'quote': self.lay_quote, 'image': self.lay_image,
                     'image-full': self.lay_image_full, 'figure': self.lay_figure,

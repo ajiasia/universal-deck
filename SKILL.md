@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.11.0
+version: 1.12.0
 license: MIT
 ---
 
@@ -80,6 +80,7 @@ license: MIT
     {"layout": "section", "kicker": "01", "title": "…"},
     {"layout": "bullets", "title": "结论句", "bullets": [{"text": "…", "detail": "…"}], "takeaway": "…"},
     {"layout": "two-col", "title": "结论句", "columns": [{"heading": "…", "bullets": []}, {"heading": "…", "bullets": []}], "takeaway": "…"},
+    {"layout": "matrix",  "title": "结论句", "kicker": "SWOT", "x_axis": {"left": "内部因素", "right": "外部因素"}, "y_axis": {"top": "有利", "bottom": "不利"}, "quadrants": [{"label": "优势", "icon": "bulb", "items": ["…"]}, {"label": "劣势", "icon": "trending-down", "items": ["…"]}, {"label": "机会", "icon": "rocket", "items": ["…"]}, {"label": "威胁", "icon": "shield", "items": ["…"]}], "highlight": 1, "takeaway": "…"},
     {"layout": "data",    "title": "结论句", "chart": {"type": "bar|line|hbar|waffle|slope|dumbbell|waterfall", "categories": [], "series": [{"name": "…", "values": []}], "highlight": 0, "labels": false}, "side": "侧栏解读", "source": "数据来源：…"},
     {"layout": "table",   "title": "结论句", "table": {"headers": [], "rows": [[]]}, "source": "…"},
     {"layout": "kpi",     "title": "结论句", "kpis": [{"value": "32%", "label": "…", "source": "…"}], "takeaway": "…"},
@@ -100,6 +101,8 @@ dumbbell 时点（categories）正好 2 个、主体（series）≤8 条、每�
 行按变化量从大到小排；
 waterfall 只许 1 个系列、步数（categories）3–8 步、首尾是期初/期末总量、
 中间是带符号的增减、末值必须等于首值加全部增减（账必须平）；
+matrix 正好 4 个象限（顺序左上/右上/左下/右下）、每象限 ≤5 条、每条 ≤28 字、
+象限名 ≤12 字、轴签 ≤10 字、highlight 只许 0–3；
 table ≤7 行 × 6 列；kpi ≤4 个；quote ≤90 字；
 statement 巨字 ≤8 字、正文 ≤110 字。完整表在 `engine/lint.py` 的 `CAPACITY`。
 
@@ -130,6 +133,15 @@ accent，点外侧直标值与变化量（`32 万元 (+8)`），不设图例；
 细线承接累计值，每柱直标值（增减带 +/− 号）；`"highlight": 步骤序号`
 把故事步骤留本色、其余柱退灰——账怎么从期初走到期末，一眼读完。
 少于 3 步是柱状图的活，多于 8 步进表格。
+两轴四象限用 `"layout": "matrix"`：quadrants 正好 4 个，按左上/右上/
+左下/右下排（SWOT 就是优势/劣势/机会/威胁）；`x_axis` 的 left/right
+标横轴两极（写在每列下方）、`y_axis` 的 top/bottom 标纵轴两极（竖排
+在左缘、每行一个）；象限之间只有十字细线分隔，**不画卡片、不填底色**——
+象限是网格里的位置，不是容器；每象限一个标题（可配一个单线图标）+
+3–5 条一句话（每条 ≤28 字，超了先砍字再拆页）；`"highlight": 象限序号`
+把故事象限的标题与短杠留 accent，其余象限 ink——highlight 指的是
+这页要讲的结论落点，不一定是"好"的那格（讲短板就高亮劣势）。四格
+不是四张卡片：不要给象限加底色、描边框或圆角，轴签不许换成色块图例。
 复杂图（流程、时间轴、架构）用 `figure` 版式：SVG 里颜色写 token 占位符
 （`{{ACCENT}}` `{{INK}}` `{{MUTED}}` `{{SURFACE}}` `{{BG}}` `{{LINE}}`
 `{{ACCENT2}}`、字体 `{{FONT}}`/`{{TITLE_FONT}}`），引擎按当前风格替换后
@@ -172,6 +184,7 @@ accent 色置于数字上方，agenda 图标替代序号、ink 色；每条至�
 | 转化漏斗（分阶段递减） | `funnel` | 原生形状绘制；highlight 指故事阶段，其余灰化；数值只许递减 |
 | 流程、步骤、架构、时间轴 | `figure` | 复杂关系画出来，不许用文字罗列冒充 |
 | 两组对照（前后 / 我们 vs 对手 / 优劣） | `two-col` | 对照本身就是构图 |
+| 两轴四象限归类（SWOT、影响×努力、优先级） | `matrix` | 十字细线分象限，开放构图、禁卡片阵列；每象限 3–5 条一句话，highlight 只讲结论落点那格 |
 | 并列要点（≤6 条，无内部关系） | `bullets` | 最后才选它；能升格成上面任何一种就升格 |
 | 一句观点 / 原话引用 | `quote` | 必须带 attribution，无出处不引 |
 | 精确数值查阅（预算、清单） | `table` | 查阅型内容才进表格，叙事型别进 |
@@ -296,7 +309,7 @@ python3 engine/audit_color.py <name> <slide-png-dir> --deck <project>/deck.json
 - 缩到最小看像不像 AI 模板预览图？逐条对照 METHOD「去 AI 味清单」：渐变、默认蓝、emoji、等长排比、连续同版式、AI 文案词，命中哪条改哪条（lint 已自动查后五类）。
 - 有没有标题上方的全大写小标签、超大装饰数字？lint 的精神就是拦这些，绕过去 = 翻车。
 - 有没有「赋能 / 颠覆 / 综上所述 / 值得一提的是」？lint P1 有词表，逐条改掉。
-- 图表选型对不对：类别比较用柱状、时序用折线、占比构成用 waffle（一格=1%，2–5 份）、前后对比与排名易位用 slope、两期位移大小用 dumbbell、起止总量之间的增减桥用 waterfall（账必须平）、KPI 用 kpi 版式不用仪表盘；不画饼图。
+- 图表选型对不对：类别比较用柱状、时序用折线、占比构成用 waffle（一格=1%，2–5 份）、前后对比与排名易位用 slope、两期位移大小用 dumbbell、起止总量之间的增减桥用 waterfall（账必须平）、两轴四象限用 matrix（禁卡片阵列）、KPI 用 kpi 版式不用仪表盘；不画饼图。
 - 每页有没有讲稿备注？没有的页，讲的人会卡住 — 补上（目的/要点/转场各一句）。
 
 方法论细节（网格、字号下限、图表选型表、逐页自检表）在 METHOD.md。

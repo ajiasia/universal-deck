@@ -149,6 +149,21 @@
     },
     {
       "page": 13,
+      "layout": "matrix",
+      "title": "小店能进新城市，但先补供应链与品牌这两块短板",
+      "capacity": {
+        "title": 56,
+        "quadrants": 4,
+        "items": 5,
+        "item": 28,
+        "label": 12,
+        "axis": 10
+      },
+      "locked": false,
+      "suggest_if_overflow": null
+    },
+    {
+      "page": 14,
       "layout": "data",
       "title": "西南单店月均营收一年涨 8 万元，增幅全网第一",
       "capacity": {
@@ -160,7 +175,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 14,
+      "page": 15,
       "layout": "quote",
       "title": "",
       "capacity": {
@@ -170,7 +185,7 @@
       "suggest_if_overflow": "bullets"
     },
     {
-      "page": 15,
+      "page": 16,
       "layout": "statement",
       "title": "2027 年再开 30 家店，只进跑通的城市",
       "capacity": {
@@ -182,7 +197,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 16,
+      "page": 17,
       "layout": "closing",
       "title": "明年只做对三件事",
       "capacity": {

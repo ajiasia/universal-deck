@@ -24,6 +24,8 @@ CAPACITY = {  # layout -> hard limits (borrowed mechanism: capacity declared per
     'agenda':  {'items': 7, 'item': 30},
     'bullets': {'title': 56, 'bullets': 6, 'bullet': 68, 'detail': 90},
     'two-col': {'title': 56, 'bullets_per_col': 5, 'bullet': 60},
+    'matrix':  {'title': 56, 'quadrants': 4, 'items': 5, 'item': 28,
+               'label': 12, 'axis': 10},
     'data':    {'title': 56, 'categories': 8, 'series': 3},
     'funnel':  {'title': 56, 'categories': 5, 'series': 1},
     'table':   {'title': 56, 'rows': 7, 'cols': 6, 'cell': 24},
@@ -175,6 +177,36 @@ def lint(project, style_name):
             for col in s.get('columns', []):
                 if len(col.get('bullets', [])) > cap['bullets_per_col']:
                     p0.append(f"{tag}: column bullets > {cap['bullets_per_col']}")
+        if lay == 'matrix':
+            # matrix: exactly 4 quadrants (TL/TR/BL/BR), each a short
+            # headed list — 3-5 items, one line each; the grid is open
+            # composition, so density is the only thing that can break it
+            quads = s.get('quadrants', [])
+            if len(quads) != 4:
+                p0.append(f"{tag}: matrix takes exactly 4 quadrants, got {len(quads)}")
+            for qi, q in enumerate(quads):
+                if len(q.get('label', '')) > cap['label']:
+                    p0.append(f"{tag}: quadrant {qi} label "
+                              f"{len(q.get('label', ''))} chars > capacity {cap['label']}")
+                items = q.get('items', [])
+                if len(items) > cap['items']:
+                    p0.append(f"{tag}: quadrant {qi} has {len(items)} items > "
+                              f"capacity {cap['items']} — a quadrant is a short list, not prose")
+                for it in items:
+                    t = it['text'] if isinstance(it, dict) else it
+                    if len(t) > cap['item']:
+                        p0.append(f"{tag}: quadrant {qi} item {len(t)} chars > "
+                                  f"capacity {cap['item']}: {t[:20]}…")
+                if not items:
+                    p1.append(f"{tag}: quadrant {qi} ({q.get('label', '')}) is empty — "
+                              f"an empty quadrant reads as unfinished")
+            hl = s.get('highlight')
+            if hl is not None and not (isinstance(hl, int) and 0 <= hl < 4):
+                p0.append(f"{tag}: matrix highlight {hl} outside the 4 quadrants")
+            for ax in ('x_axis', 'y_axis'):
+                for k, v in (s.get(ax) or {}).items():
+                    if len(v) > cap['axis']:
+                        p0.append(f"{tag}: {ax}.{k} {len(v)} chars > capacity {cap['axis']}")
         if lay == 'agenda' and len(s.get('items', [])) > cap['items']:
             p0.append(f"{tag}: agenda items > {cap['items']}")
         if lay in ('data', 'funnel'):
@@ -341,6 +373,9 @@ def lint(project, style_name):
         if lay in ('data', 'funnel') and s.get('chart', {}).get('type') == 'waffle' \
                 and s.get('chart', {}).get('icon'):
             icon_names.append(s['chart']['icon'])
+        if lay == 'matrix':
+            icon_names += [q.get('icon') for q in s.get('quadrants', [])
+                           if q.get('icon')]
         for ic in icon_names:
             if not (icon_dir / f'{ic}.svg').exists():
                 p0.append(f"{tag}: unknown icon '{ic}' (not in the bundled library)")

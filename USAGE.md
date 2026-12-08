@@ -45,6 +45,7 @@ Muse 会自动走完：问清场景 → 登记数字 → 选风格 → 排版 �
 | `agenda` | 目录 | items（≤6） |
 | `bullets` | 通用要点页 | bullets（≤6 条，正文可用 `**关键词**` 加粗） |
 | `two-col` | 对比/双栏 | columns（每栏 heading + bullets）, takeaway |
+| `matrix` | 2×2 矩阵（SWOT / 影响×努力） | quadrants（正好 4 个，左上/右上/左下/右下；每象限 label + icon + items ≤5 条）, x_axis{left, right}, y_axis{top, bottom}, highlight, takeaway |
 | `data` | 图表页 | chart{type（bar/line/hbar/waffle/slope/dumbbell/waterfall）, categories, series, highlight, labels, icon（waffle 点阵图标）}, side, source |
 | `table` | 表格页 | table{headers, rows}（≤7 行 × 6 列）, source |
 | `kpi` | 关键数字页 | kpis（≤4 个，每个带 source）, takeaway |
@@ -110,6 +111,10 @@ Muse 会自动走完：问清场景 → 登记数字 → 选风格 → 排版 �
   起止总量之间的增减桥用 `type: "waterfall"`（categories 是 3–8 个步骤，
   首尾是期初/期末总量、中间是带符号的增减，series 只许 1 条、末值须等于
   首值加全部增减，`highlight` 指故事步骤、其余柱退灰）
+- **两轴四象限**：`layout: "matrix"`（quadrants 正好 4 个，左上/右上/左下/
+  右下；`x_axis{left, right}` 标横轴两极，`y_axis{top, bottom}` 标纵轴两极；
+  每象限 label + 可选单线 icon + items ≤5 条、每条 ≤28 字；`highlight` 指
+  结论落点那格、其余象限 ink；象限之间只有十字细线，不画卡片、不填底色）
 - **全幅图**：`image-full` 的图会自动裁切铺满不拉伸；`overlay` 调暗部浓度；
   `duotone: true` 把照片按当前风格的墨色→底色双色调重着色，让图和配色长成一体
 - **锁定页面**：某页不想被重排，在 deck.json 该页加 `"locked": true`
