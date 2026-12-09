@@ -26,7 +26,7 @@ from pptx.oxml import parse_xml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from motion import resolve_config, transition_xml, timing_xml
-from lint import lum as _lum, mix as _mix  # single source for color math
+from lint import lum as _lum, mix as _mix, contrast as _contrast  # single source for color math
 
 ROOT = Path(__file__).resolve().parent.parent
 EMU_W, EMU_H = Inches(13.333), Inches(7.5)
@@ -1296,6 +1296,125 @@ class Deck:
         add_rect(slide, Inches(x0), Y(0.0), Inches(x1 - x0), Pt(0.75),
                  self.s.get('line', 'D9D9D9'))
 
+    def _composition(self, slide, item, y):
+        """100% composition bar: one bar per group, each bar one whole —
+        the compare-compositions chart (the segmented/100%-stacked bar:
+        every bar is the same length, so only the mix differs). Categories
+        are the parts (2-5, deck order — keep the story part at an end:
+        only the first and last segments share a baseline across rows,
+        so middle segments are hard to compare precisely), series are the
+        groups (1-3 rows, e.g. this year vs next year). Values are
+        percents and every row sums to exactly 100 (lint enforces it).
+        Segments are native rectangles with a hairline bg gap between
+        them; a segment wide enough carries its own "name  %" label
+        inside (narrow ones carry just the %, slivers carry nothing —
+        the legend below names every part); a 0/50/100 scale sits under
+        the last row so the eye has a reference without an axis. With
+        "highlight": i the story part keeps the accent and every other
+        segment goes context gray — the chart-highlight rule, same as
+        bar/funnel/slope/dumbbell."""
+        ch = item['chart']
+        cats = [str(c) for c in ch['categories']]
+        sers = ch['series']
+        hl = ch.get('highlight')
+        gray_ctx = ('D9D9D9' if _lum(self.s['bg']) >= 0.25
+                    else _mix(self.s['bg'], self.s['ink'], 0.38))
+        palette = [self.s['accent'], self.s['ink'], self.s['muted'],
+                   self.s.get('accent2', self.s['accent'])]
+
+        def scol(i):
+            if hl is not None:
+                return self.s['accent'] if i == hl else gray_ctx
+            return palette[i % len(palette)]
+
+        x0, x1 = 2.20, 9.05
+        bar_w = x1 - x0
+        bar_h, pitch = 0.52, 1.02
+        n = len(sers)
+        # the legend may need two rows when five long names do not fit
+        # one — reserve the space up front so the block stays centered
+        leg_w = sum(0.30 + len(c) * 0.165 + 0.35 for c in cats)
+        leg_rows = 1 if leg_w <= bar_w else 2
+        block_h = n * pitch + 0.30 + 0.42 + (0.34 if leg_rows == 2 else 0)
+        top = y + Inches(0.35) + (Inches(4.10) - Inches(block_h)) / 2
+        drawn, labels = [], []
+        for r, ser in enumerate(sers):
+            vals = [float(v) for v in ser['values'][:len(cats)]]
+            cy = top + Inches(pitch * r) + Inches(bar_h / 2)
+            # group name, right-aligned in the left column
+            nbox = add_text(slide, MARGIN, cy - Inches(0.15), Inches(1.10),
+                            Inches(0.3),
+                            [{'text': str(ser.get('name', '')), 'size': 12.5,
+                              'bold': True, 'color': self.s['ink'],
+                              'font': self.s['body_font'],
+                              'ea': self.s.get('ea_font'), 'align': PP_ALIGN.RIGHT}],
+                            align=PP_ALIGN.RIGHT, anchor=MSO_ANCHOR.MIDDLE)
+            labels.append(nbox)
+            x = x0
+            for i, (c, v) in enumerate(zip(cats, vals)):
+                w = bar_w * v / 100.0
+                col = scol(i)
+                story = hl is not None and i == hl
+                gap = 0.02 if i < len(cats) - 1 else 0.0
+                rect = add_rect(slide, Inches(x), cy - Inches(bar_h / 2),
+                                Inches(max(w - gap, 0.01)), Inches(bar_h), col)
+                drawn.append(rect)
+                # direct label inside the segment when it fits: wide
+                # segments carry "name  %", medium ones just the %
+                tcol = (self.s['bg'] if _contrast(col, self.s['bg']) >= 3.0
+                        else self.s['ink'])
+                if w >= 1.00:
+                    txt = f"{c}  {v:g}%"
+                elif w >= 0.40:
+                    txt = f"{v:g}%"
+                else:
+                    txt = ''
+                if txt:
+                    lbox = add_text(slide, Inches(x), cy - Inches(0.15),
+                                    Inches(w - gap), Inches(0.3),
+                                    [{'text': txt, 'size': 11, 'bold': story,
+                                      'color': tcol, 'font': self.s['body_font'],
+                                      'ea': self.s.get('ea_font'),
+                                      'align': PP_ALIGN.CENTER}],
+                                    align=PP_ALIGN.CENTER,
+                                    anchor=MSO_ANCHOR.MIDDLE)
+                    labels.append(lbox)
+                x += w
+        self.anim_step(*drawn, effect='fade', dur=0.6, delay=0.1)
+        self.anim_step(*labels, effect='fade', dur=0.4, delay=0.2)
+        # 0/50/100 scale under the last bar: the only axis this chart
+        # needs (the bars are already normalized to one whole)
+        sy = top + Inches(pitch * (n - 1)) + Inches(bar_h) + Inches(0.26)
+        add_rect(slide, Inches(x0), sy, Inches(bar_w), Pt(0.75),
+                 self.s.get('line', 'D9D9D9'))
+        for frac, txt, al in ((0.0, '0%', PP_ALIGN.LEFT),
+                              (0.5, '50%', PP_ALIGN.CENTER),
+                              (1.0, '100%', PP_ALIGN.RIGHT)):
+            tx = x0 + bar_w * frac
+            add_rect(slide, Inches(tx), sy - Inches(0.04), Pt(0.75),
+                     Inches(0.10), self.s.get('line', 'D9D9D9'))
+            bx = tx - 0.5 if al == PP_ALIGN.CENTER else (tx - 1.0 if al == PP_ALIGN.RIGHT else tx)
+            add_text(slide, Inches(bx), sy + Inches(0.08), Inches(1.0), Inches(0.3),
+                     [{'text': txt, 'size': 10, 'color': self.s['muted'],
+                       'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
+                       'align': al}], align=al)
+        # legend: swatch + part name, flowed across the bar width
+        # (wraps to a second line when five long names do not fit one)
+        ly = sy + Inches(0.42)
+        lx = x0
+        for i, c in enumerate(cats):
+            ew = 0.30 + len(c) * 0.165 + 0.35
+            if lx + ew > x1 + 0.01 and lx > x0:
+                lx = x0
+                ly += Inches(0.34)
+            add_rect(slide, Inches(lx), ly + Inches(0.03),
+                     Inches(0.22), Inches(0.22), scol(i))
+            add_text(slide, Inches(lx + 0.30), ly, Inches(len(c) * 0.165 + 0.2),
+                     Inches(0.3),
+                     [{'text': c, 'size': 11.5, 'color': self.s['ink'],
+                       'font': self.s['body_font'], 'ea': self.s.get('ea_font')}])
+            lx += ew
+
     def lay_data(self, item):
         slide = self.new_slide(self.page_bg(item))
         y = self.header(slide, item['title'], item.get('kicker'))
@@ -1322,6 +1441,10 @@ class Deck:
             return
         if ch.get('type') == 'waterfall':
             self._waterfall(slide, item, y)
+            self._data_tail(slide, item)
+            return
+        if ch.get('type') == 'composition':
+            self._composition(slide, item, y)
             self._data_tail(slide, item)
             return
         cd = CategoryChartData()

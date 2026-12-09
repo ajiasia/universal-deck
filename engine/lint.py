@@ -350,6 +350,56 @@ def lint(project, style_name):
                 if hl is not None and not (isinstance(hl, int) and not isinstance(hl, bool)
                                            and 0 <= hl < len(cats)):
                     p0.append(f"{tag}: waterfall highlight {hl} outside the steps")
+            elif ch.get('type') == 'composition':
+                # composition: one bar per group, each bar one whole of
+                # 100% — its own discipline: categories are the parts
+                # (2-5; more is a table), series are the groups (1-3
+                # rows; more is a table), every row's shares are
+                # percents summing to exactly 100, no zero part (it
+                # draws nothing) and no 100 part (a whole bar is not a
+                # composition), and highlight is a part index (the same
+                # meaning as on the native charts)
+                cats = ch.get('categories', [])
+                sers = ch.get('series', [])
+                if not 2 <= len(cats) <= 5:
+                    p0.append(f"{tag}: composition takes 2-5 parts, got {len(cats)} — "
+                              f"one part is not a composition, 6+ is a table")
+                if not 1 <= len(sers) <= 3:
+                    p0.append(f"{tag}: composition takes 1-3 groups (rows), got "
+                              f"{len(sers)} — more rows is a table")
+                for ci, c in enumerate(cats):
+                    if len(str(c)) > 12:
+                        p0.append(f"{tag}: composition part {ci} name "
+                                  f"{len(str(c))} chars > 12 — a part name "
+                                  f"must fit its in-bar label and the legend")
+                for si, ser in enumerate(sers):
+                    if len(str(ser.get('name', ''))) > 8:
+                        p0.append(f"{tag}: composition group {si} name "
+                                  f"'{ser.get('name', '')}' > 8 chars — the row "
+                                  f"label column only fits a short name")
+                    vals = ser.get('values', [])
+                    if len(vals) != len(cats):
+                        p0.append(f"{tag}: composition group {si} ('{ser.get('name', '')}') "
+                                  f"has {len(vals)} values for {len(cats)} parts")
+                    nums_ok = True
+                    for v in vals:
+                        if isinstance(v, bool) or not isinstance(v, (int, float)):
+                            p0.append(f"{tag}: composition value {v!r} is not a number")
+                            nums_ok = False
+                        elif v <= 0 or v >= 100:
+                            p0.append(f"{tag}: composition share {v:g} outside 0-100 "
+                                      f"(exclusive) — a 0 part draws nothing and "
+                                      f"a 100 part is the whole bar, not a mix")
+                            nums_ok = False
+                    if len(vals) == len(cats) and nums_ok \
+                            and abs(sum(vals) - 100) > 0.01:
+                        p0.append(f"{tag}: composition group {si} ('{ser.get('name', '')}') "
+                                  f"shares sum to {sum(vals):g}, not 100 — every "
+                                  f"bar is one whole of 100%")
+                hl = ch.get('highlight')
+                if hl is not None and not (isinstance(hl, int) and not isinstance(hl, bool)
+                                           and 0 <= hl < len(cats)):
+                    p0.append(f"{tag}: composition highlight {hl} outside the parts")
             elif ch.get('type') == 'slope':
                 # slope: entities as lines between time points — its own
                 # discipline: categories are the time points (2-4; more is

@@ -163,5 +163,25 @@
   "display": "32",
   "source": "门店系统年度台账，2026 年门店净增，家",
   "value": 32
+ },
+ "composition_store_2026": {
+  "display": "45%",
+  "source": "2027 年预算评审会决议稿，百分点",
+  "value": 45
+ },
+ "composition_store_2027": {
+  "display": "32%",
+  "source": "2027 年预算评审会决议稿，百分点",
+  "value": 32
+ },
+ "composition_ecom_2026": {
+  "display": "18%",
+  "source": "2027 年预算评审会决议稿，百分点",
+  "value": 18
+ },
+ "composition_ecom_2027": {
+  "display": "27%",
+  "source": "2027 年预算评审会决议稿，百分点",
+  "value": 27
  }
 }
