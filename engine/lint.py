@@ -26,6 +26,8 @@ CAPACITY = {  # layout -> hard limits (borrowed mechanism: capacity declared per
     'two-col': {'title': 56, 'bullets_per_col': 5, 'bullet': 60},
     'matrix':  {'title': 56, 'quadrants': 4, 'items': 5, 'item': 28,
                'label': 12, 'axis': 10},
+    'timeline': {'title': 56, 'milestones': 6, 'date': 10, 'label': 14,
+                 'desc': 28},
     'data':    {'title': 56, 'categories': 8, 'series': 3},
     'funnel':  {'title': 56, 'categories': 5, 'series': 1},
     'table':   {'title': 56, 'rows': 7, 'cols': 6, 'cell': 24},
@@ -207,6 +209,37 @@ def lint(project, style_name):
                 for k, v in (s.get(ax) or {}).items():
                     if len(v) > cap['axis']:
                         p0.append(f"{tag}: {ax}.{k} {len(v)} chars > capacity {cap['axis']}")
+        if lay == 'timeline':
+            # timeline: 3-6 milestones on one rail — fewer is a bullets
+            # page, more is a table or two phases; each milestone is the
+            # same three lines (date / title / one line of detail), and
+            # a milestone without a date is a step, not a point in time
+            ms = s.get('milestones', [])
+            if not 3 <= len(ms) <= cap['milestones']:
+                p0.append(f"{tag}: timeline takes 3-6 milestones, got {len(ms)} — "
+                          f"fewer is a bullets page, more is a table or "
+                          f"one timeline per phase")
+            for mi, m in enumerate(ms):
+                if len(m.get('date', '')) > cap['date']:
+                    p0.append(f"{tag}: milestone {mi} date "
+                              f"{len(m.get('date', ''))} chars > capacity {cap['date']}")
+                if len(m.get('title', '')) > cap['label']:
+                    p0.append(f"{tag}: milestone {mi} title "
+                              f"{len(m.get('title', ''))} chars > capacity {cap['label']}")
+                if len(m.get('desc', '')) > cap['desc']:
+                    p0.append(f"{tag}: milestone {mi} desc "
+                              f"{len(m.get('desc', ''))} chars > capacity {cap['desc']}: "
+                              f"{m.get('desc', '')[:20]}…")
+                if not m.get('date'):
+                    p1.append(f"{tag}: milestone {mi} has no date — a milestone "
+                              f"without a date is a step, not a point in time")
+                if not m.get('title'):
+                    p1.append(f"{tag}: milestone {mi} has no title — a date alone "
+                              f"is not a milestone")
+            hl = s.get('highlight')
+            if hl is not None and not (isinstance(hl, int) and not isinstance(hl, bool)
+                                       and 0 <= hl < len(ms)):
+                p0.append(f"{tag}: timeline highlight {hl} outside the milestones")
         if lay == 'agenda' and len(s.get('items', [])) > cap['items']:
             p0.append(f"{tag}: agenda items > {cap['items']}")
         if lay in ('data', 'funnel'):

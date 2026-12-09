@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.12.0
+version: 1.13.0
 license: MIT
 ---
 
@@ -81,6 +81,7 @@ license: MIT
     {"layout": "bullets", "title": "结论句", "bullets": [{"text": "…", "detail": "…"}], "takeaway": "…"},
     {"layout": "two-col", "title": "结论句", "columns": [{"heading": "…", "bullets": []}, {"heading": "…", "bullets": []}], "takeaway": "…"},
     {"layout": "matrix",  "title": "结论句", "kicker": "SWOT", "x_axis": {"left": "内部因素", "right": "外部因素"}, "y_axis": {"top": "有利", "bottom": "不利"}, "quadrants": [{"label": "优势", "icon": "bulb", "items": ["…"]}, {"label": "劣势", "icon": "trending-down", "items": ["…"]}, {"label": "机会", "icon": "rocket", "items": ["…"]}, {"label": "威胁", "icon": "shield", "items": ["…"]}], "highlight": 1, "takeaway": "…"},
+    {"layout": "timeline", "title": "结论句", "kicker": "路线图", "milestones": [{"date": "2026 Q4", "title": "供应链中台上线", "desc": "三城一仓"}, {"date": "2027 Q1", "title": "会员体系二期", "desc": "复购目标 45%"}], "highlight": 0, "takeaway": "…"},
     {"layout": "data",    "title": "结论句", "chart": {"type": "bar|line|hbar|waffle|slope|dumbbell|waterfall", "categories": [], "series": [{"name": "…", "values": []}], "highlight": 0, "labels": false}, "side": "侧栏解读", "source": "数据来源：…"},
     {"layout": "table",   "title": "结论句", "table": {"headers": [], "rows": [[]]}, "source": "…"},
     {"layout": "kpi",     "title": "结论句", "kpis": [{"value": "32%", "label": "…", "source": "…"}], "takeaway": "…"},
@@ -103,6 +104,8 @@ waterfall 只许 1 个系列、步数（categories）3–8 步、首尾是期初
 中间是带符号的增减、末值必须等于首值加全部增减（账必须平）；
 matrix 正好 4 个象限（顺序左上/右上/左下/右下）、每象限 ≤5 条、每条 ≤28 字、
 象限名 ≤12 字、轴签 ≤10 字、highlight 只许 0–3；
+timeline 节点（milestones）3–6 个、日期 ≤10 字、标题 ≤14 字、说明 ≤28 字、
+highlight 只许 0–（节点数−1）；
 table ≤7 行 × 6 列；kpi ≤4 个；quote ≤90 字；
 statement 巨字 ≤8 字、正文 ≤110 字。完整表在 `engine/lint.py` 的 `CAPACITY`。
 
@@ -142,7 +145,18 @@ accent，点外侧直标值与变化量（`32 万元 (+8)`），不设图例；
 把故事象限的标题与短杠留 accent，其余象限 ink——highlight 指的是
 这页要讲的结论落点，不一定是"好"的那格（讲短板就高亮劣势）。四格
 不是四张卡片：不要给象限加底色、描边框或圆角，轴签不许换成色块图例。
-复杂图（流程、时间轴、架构）用 `figure` 版式：SVG 里颜色写 token 占位符
+里程碑时间轴用 `"layout": "timeline"`：milestones 是 3–6 个按时间排
+好的节点（少于 3 个是 bullets 的活，多于 6 个拆成两段或进表格），
+一条细线横贯内容区当时间轴，每个节点是轴上的一个圆点 + 一根短竖线
+连到标签块；标签上下交错（第一个在上），每个节点固定三行、顺序也
+固定——日期、标题、一句说明（desc 可省）；圆点等距排布，日期本身承载真实间隔，不按时间比例拉间距；`"highlight": 节点序号`
+把故事节点留 accent（圆点变大、日期与标题上色），其余节点 ink——
+highlight 指的是这页要讲的关键一步，不一定是"完成"的那步（讲正在
+补的短板就高亮它）。不要给节点加卡片、底色或箭头装饰：轴线 + 圆点
++ 留白就是全部构图。写节点要写结果不要写活动（"供应链中台上线"
+不是"建供应链"）；标题 6 节点时一行约 9 字，说明写满两行时留意末
+行别只剩一个字。
+复杂图（流程、架构、多轨道时间轴）用 `figure` 版式：SVG 里颜色写 token 占位符
 （`{{ACCENT}}` `{{INK}}` `{{MUTED}}` `{{SURFACE}}` `{{BG}}` `{{LINE}}`
 `{{ACCENT2}}`、字体 `{{FONT}}`/`{{TITLE_FONT}}`），引擎按当前风格替换后
 原生嵌入——同一张图在 23 种风格里自动换色；图内文字 lint 看不见，
@@ -182,7 +196,8 @@ accent 色置于数字上方，agenda 图标替代序号、ink 色；每条至�
 | 两期位移大小（一前一后、每个主体动了多少） | `data`（dumbbell） | 两点落同一数值轴，线长即变化量；行按变化量排，highlight 只讲位移最大的一行 |
 | 起止总量之间的增减桥（期初 → 增减 → 期末） | `data`（waterfall） | 首尾总量柱立在零基线上，中间步上浮/下挂，细线承接累计值；账必须平，highlight 只讲关键一步 |
 | 转化漏斗（分阶段递减） | `funnel` | 原生形状绘制；highlight 指故事阶段，其余灰化；数值只许递减 |
-| 流程、步骤、架构、时间轴 | `figure` | 复杂关系画出来，不许用文字罗列冒充 |
+| 流程、步骤、架构、复杂时间轴 | `figure` | 复杂关系画出来，不许用文字罗列冒充 |
+| 里程碑时间轴（3–6 个节点） | `timeline` | 单轴 + 上下交错标签；highlight 只讲关键一步；不画卡片 |
 | 两组对照（前后 / 我们 vs 对手 / 优劣） | `two-col` | 对照本身就是构图 |
 | 两轴四象限归类（SWOT、影响×努力、优先级） | `matrix` | 十字细线分象限，开放构图、禁卡片阵列；每象限 3–5 条一句话，highlight 只讲结论落点那格 |
 | 并列要点（≤6 条，无内部关系） | `bullets` | 最后才选它；能升格成上面任何一种就升格 |
@@ -309,7 +324,7 @@ python3 engine/audit_color.py <name> <slide-png-dir> --deck <project>/deck.json
 - 缩到最小看像不像 AI 模板预览图？逐条对照 METHOD「去 AI 味清单」：渐变、默认蓝、emoji、等长排比、连续同版式、AI 文案词，命中哪条改哪条（lint 已自动查后五类）。
 - 有没有标题上方的全大写小标签、超大装饰数字？lint 的精神就是拦这些，绕过去 = 翻车。
 - 有没有「赋能 / 颠覆 / 综上所述 / 值得一提的是」？lint P1 有词表，逐条改掉。
-- 图表选型对不对：类别比较用柱状、时序用折线、占比构成用 waffle（一格=1%，2–5 份）、前后对比与排名易位用 slope、两期位移大小用 dumbbell、起止总量之间的增减桥用 waterfall（账必须平）、两轴四象限用 matrix（禁卡片阵列）、KPI 用 kpi 版式不用仪表盘；不画饼图。
+- 图表选型对不对：类别比较用柱状、时序用折线、占比构成用 waffle（一格=1%，2–5 份）、前后对比与排名易位用 slope、两期位移大小用 dumbbell、起止总量之间的增减桥用 waterfall（账必须平）、两轴四象限用 matrix（禁卡片阵列）、里程碑时间轴用 timeline（3–6 个节点，单轴 + 上下交错标签，不画卡片）、KPI 用 kpi 版式不用仪表盘；不画饼图。
 - 每页有没有讲稿备注？没有的页，讲的人会卡住 — 补上（目的/要点/转场各一句）。
 
 方法论细节（网格、字号下限、图表选型表、逐页自检表）在 METHOD.md。

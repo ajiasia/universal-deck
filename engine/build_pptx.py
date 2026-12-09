@@ -682,6 +682,95 @@ class Deck:
         self.footer(slide)
         self.notes(slide, item)
 
+    def lay_timeline(self, item):
+        """Milestone timeline: events positioned in time on a single
+        horizontal rail — the structured alternative to a figure SVG
+        timeline (figure stays for multi-lane / period-span timelines).
+        One hairline rail spans the content width; each milestone is a
+        dot on the rail with a short tick to its label block. Labels
+        alternate above / below the rail (first above) so neighbours
+        never collide, and every milestone carries the same three lines
+        in the same order: date, title, one line of detail. Dots are
+        evenly spaced — the dates carry the real intervals, not the
+        spacing. With "highlight": i the story milestone keeps the
+        accent dot (larger) + accent date/title, the rest stay ink —
+        the chart-highlight rule, applied to a layout page. No cards,
+        no fills, no arrowheads: the rail + dots + whitespace is the
+        whole composition."""
+        slide = self.new_slide(self.page_bg(item))
+        y = self.header(slide, item['title'], item.get('kicker'))
+        ms = item.get('milestones', [])[:6]
+        hl = item.get('highlight')
+        line_col = self.s.get('line', 'D9D9D9')
+        y0, y1 = y + Inches(0.10), Inches(5.94)
+        y_ax = (y0 + y1) / 2
+        n = max(len(ms), 1)
+        col_w = Inches(11.49) / n
+        # the rail itself: one hairline across the content width
+        rail = add_rect(slide, MARGIN, y_ax, Inches(11.49), Pt(0.9), line_col)
+        self.anim_step(rail, effect='wipe', dur=0.5, delay=0.1)
+        for i, m in enumerate(ms):
+            cx = MARGIN + col_w * (i + 0.5)
+            above = (i % 2 == 0)
+            story = hl is not None and i == hl
+            dcol = self.s['accent'] if story else self.s['ink']
+            dot_d = Inches(0.20) if story else Inches(0.13)
+            dot = slide.shapes.add_shape(MSO_SHAPE.OVAL,
+                                         cx - dot_d / 2, y_ax - dot_d / 2,
+                                         dot_d, dot_d)
+            dot.fill.solid()
+            dot.fill.fore_color.rgb = C(self.s['accent'] if story else self.s['ink'])
+            dot.line.fill.background()
+            dot.shadow.inherit = False
+            self.anim_step(dot, effect='fade', dur=0.4, delay=0.1)
+            # short tick from the dot to the label block
+            tick_len = Inches(0.14)
+            if above:
+                add_rect(slide, cx - Pt(0.45), y_ax - dot_d / 2 - tick_len,
+                         Pt(0.9), tick_len, line_col)
+            else:
+                add_rect(slide, cx - Pt(0.45), y_ax + dot_d / 2,
+                         Pt(0.9), tick_len, line_col)
+            lines = [
+                {'text': m.get('date', ''), 'size': 11, 'bold': True,
+                 'color': self.s['accent'] if story else self.s['muted'],
+                 'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
+                 'align': PP_ALIGN.CENTER, 'space_after': 2},
+                {'text': m.get('title', ''), 'size': 14.5, 'bold': True,
+                 'color': dcol, 'font': self.s['title_font'],
+                 'ea': self.s.get('ea_font'), 'align': PP_ALIGN.CENTER,
+                 'space_after': 2, 'line_spacing': 1.05},
+            ]
+            if m.get('desc'):
+                lines.append({'text': m['desc'], 'size': 12,
+                              'color': self.s['muted'],
+                              'font': self.s['body_font'],
+                              'ea': self.s.get('ea_font'),
+                              'align': PP_ALIGN.CENTER, 'line_spacing': 1.12})
+            lab_w = col_w - Inches(0.12)
+            if above:
+                # bottom-anchored in the whole above zone: the block's
+                # last line always lands just above the tick, however
+                # many lines the title/desc wrap to (LibreOffice line
+                # heights run larger than nominal — a fixed top anchor
+                # would let a 6-line block grow into the dot)
+                ly = y0 + Inches(0.02)
+                lab_h = (y_ax - dot_d / 2 - tick_len) - ly
+                box = add_text(slide, cx - lab_w / 2, ly, lab_w, lab_h, lines,
+                               align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.BOTTOM,
+                               space_after=2, line_spacing=1.05)
+            else:
+                ly = y_ax + dot_d / 2 + tick_len
+                lab_h = y1 - ly
+                box = add_text(slide, cx - lab_w / 2, ly, lab_w, lab_h, lines,
+                               align=PP_ALIGN.CENTER, space_after=2,
+                               line_spacing=1.05)
+            self.anim_step(box, dur=0.5, delay=0.1)
+        if item.get('takeaway'):
+            self._takeaway(slide, item['takeaway'])
+        self.footer(slide)
+        self.notes(slide, item)
+
     def _funnel(self, slide, item, y):
         """Conversion funnel drawn from native rectangles (still fully
         editable objects): stage widths scale with value, the story stage
@@ -1614,7 +1703,8 @@ class Deck:
         dispatch = {'cover': self.lay_cover, 'section': self.lay_section,
                     'agenda': self.lay_agenda, 'bullets': self.lay_bullets,
                     'two-col': self.lay_two_col, 'data': self.lay_data,
-                    'matrix': self.lay_matrix, 'funnel': self.lay_data,
+                    'matrix': self.lay_matrix, 'timeline': self.lay_timeline,
+                    'funnel': self.lay_data,
                     'table': self.lay_table, 'kpi': self.lay_kpi,
                     'quote': self.lay_quote, 'image': self.lay_image,
                     'image-full': self.lay_image_full, 'figure': self.lay_figure,
