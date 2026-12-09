@@ -521,6 +521,39 @@ def lint(project, style_name):
                 if hl is not None and not (isinstance(hl, int) and not isinstance(hl, bool)
                                            and 0 <= hl < len(sers)):
                     p0.append(f"{tag}: slope highlight {hl} outside the series")
+            elif ch.get('type') == 'lollipop':
+                # lollipop: the lightweight bar chart — its own discipline:
+                # exactly 1 series, categories are the ranked items (2-12;
+                # one item is a KPI, more is a table), every value a
+                # number, category names short enough for the left lane
+                # column, and highlight is a category index in deck order
+                # (the same meaning as on the native charts)
+                cats = ch.get('categories', [])
+                sers = ch.get('series', [])
+                if len(sers) != 1:
+                    p0.append(f"{tag}: lollipop takes exactly 1 series, got {len(sers)}")
+                else:
+                    vals = sers[0].get('values', [])
+                    if not 2 <= len(cats) <= 12:
+                        p0.append(f"{tag}: lollipop takes 2-12 categories, got {len(cats)} — "
+                                  f"one item is a KPI, past 12 lanes the stems "
+                                  f"stop reading; keep the leaders or switch to "
+                                  f"a table")
+                    if len(cats) != len(vals):
+                        p0.append(f"{tag}: lollipop categories ({len(cats)}) and values "
+                                  f"({len(vals)}) do not match")
+                    for v in vals:
+                        if isinstance(v, bool) or not isinstance(v, (int, float)):
+                            p0.append(f"{tag}: lollipop value {v!r} is not a number")
+                for ci, c in enumerate(cats):
+                    if len(str(c)) > 10:
+                        p0.append(f"{tag}: lollipop category {ci} name "
+                                  f"{len(str(c))} chars > 10 — the left lane "
+                                  f"column only fits a short name")
+                hl = ch.get('highlight')
+                if hl is not None and not (isinstance(hl, int) and not isinstance(hl, bool)
+                                           and 0 <= hl < len(cats)):
+                    p0.append(f"{tag}: lollipop highlight {hl} outside the categories")
             else:
                 if len(ch.get('categories', [])) > cap['categories']:
                     p0.append(f"{tag}: chart categories > {cap['categories']}")

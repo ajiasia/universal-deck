@@ -238,6 +238,18 @@
     },
     {
       "page": 20,
+      "layout": "data",
+      "title": "华东 41 家领跑，五个区域合计 128 家",
+      "capacity": {
+        "title": 56,
+        "categories": 8,
+        "series": 3
+      },
+      "locked": false,
+      "suggest_if_overflow": null
+    },
+    {
+      "page": 21,
       "layout": "statement",
       "title": "2027 年再开 30 家店，只进跑通的城市",
       "capacity": {
@@ -249,7 +261,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 21,
+      "page": 22,
       "layout": "closing",
       "title": "明年只做对三件事",
       "capacity": {

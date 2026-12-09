@@ -884,7 +884,7 @@ class Deck:
 
     def _data_tail(self, slide, item):
         """Shared tail for shape-drawn data pages (funnel, waffle, slope, dumbbell,
-        waterfall, composition, donut): side reading, source line, footer, notes."""
+        waterfall, composition, donut, lollipop): side reading, source line, footer, notes."""
         side = item.get('side') or item.get('takeaway')
         if side:
             sbox = add_text(slide, Inches(9.35), self._data_y + Inches(0.3),
@@ -1249,6 +1249,132 @@ class Deck:
                               'ea': self.s.get('ea_font'), 'align': PP_ALIGN.LEFT}],
                             align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.MIDDLE)
             labels.append(rbox)
+        self.anim_step(*drawn, effect='fade', dur=0.6, delay=0.1)
+        self.anim_step(*labels, effect='fade', dur=0.4, delay=0.2)
+        # axis: hairline + min / mid / max labels (the unit lives here)
+        add_rect(slide, Inches(x0), bot + Inches(0.14), Inches(x1 - x0),
+                 Pt(0.75), self.s.get('line', 'D9D9D9'))
+        for v, al in ((lo, PP_ALIGN.LEFT), ((lo + hi) / 2, PP_ALIGN.CENTER),
+                      (hi, PP_ALIGN.RIGHT)):
+            ax = x0 if al == PP_ALIGN.LEFT else (x1 - 1.0 if al == PP_ALIGN.RIGHT
+                                                 else (x0 + x1) / 2 - 0.5)
+            add_text(slide, Inches(ax), bot + Inches(0.20), Inches(1.0), Inches(0.3),
+                     [{'text': f"{v:g}{unit}", 'size': 10, 'color': self.s['muted'],
+                       'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
+                       'align': al}], align=al)
+
+    def _lollipop(self, slide, item, y):
+        """Lollipop chart: the lightweight bar chart — one thin stem + one
+        dot per category, for a single-series ranking where the bars
+        themselves would be visual dead weight (the bar chart's job is
+        comparing magnitudes; the lollipop's job is the order). Rows are
+        lanes sorted by value, biggest first, so the ranking reads top to
+        bottom; each lane is a hairline stem from the zero line to the
+        value with a dot at the end and the value labelled directly beside
+        the dot, no legend, no gridlines. The scale starts at 0 for
+        all-positive data (a truncated axis would lie about the stem
+        lengths) and rounds to nice ends; negative data gets a padded nice
+        domain with the zero line inside the plot, and a negative lane's
+        value label sits outside its dot away from zero when it fits, else
+        just right of the dot. With "highlight": i the story category
+        keeps the accent stem + dot at full width and every other lane
+        goes context gray — the chart-highlight rule, same as
+        bar/funnel/slope/dumbbell; without a highlight every stem is
+        muted and every dot is accent (dots alone stay well inside the
+        60-30-10 accent budget)."""
+        ch = item['chart']
+        cats = [str(c) for c in ch['categories']]
+        vals = [float(v) for v in ch['series'][0]['values']]
+        unit = ch.get('unit', '')
+        hl = ch.get('highlight')
+        gray_ctx = ('D9D9D9' if _lum(self.s['bg']) >= 0.25
+                    else _mix(self.s['bg'], self.s['ink'], 0.38))
+        vmax, vmin = max(vals), min(vals)
+        if vmin >= 0:
+            lo, hi = 0.0, self._nice_ceil(vmax)
+        else:
+            pad = (vmax - vmin) * 0.10 or 1.0
+            lo, hi = self._nice_floor(vmin - pad), self._nice_ceil(vmax + pad)
+        if hi <= lo:
+            hi = lo + 1.0
+        # lanes sorted by value, biggest first; ties keep deck order so
+        # the order is deterministic
+        rows = sorted(enumerate(zip(cats, vals)), key=lambda r: (-r[1][1], r[0]))
+        x0, x1 = 2.85, 8.15
+        top, bot = y + Inches(0.55), y + Inches(4.10)
+
+        def X(v):
+            return Inches(x0 + (v - lo) / (hi - lo) * (x1 - x0))
+
+        # zero line: a vertical hairline the stems grow out of
+        add_rect(slide, X(lo), top, Pt(0.75), bot - top,
+                 self.s.get('line', 'D9D9D9'))
+        n = len(rows)
+        span = bot - top
+        pitch = min(Inches(0.62), span / max(n - 1, 1)) if n > 1 else span
+        y_first = top + (span - pitch * (n - 1)) / 2 if n > 1 else top + span / 2
+        drawn, labels = [], []
+        for r, (i, (name, v)) in enumerate(rows):
+            cy = y_first + pitch * r
+            story = hl is not None and i == hl
+            if hl is not None and not story:
+                stem_col, dot_col = gray_ctx, gray_ctx
+                lab_col = self.s['muted']
+            elif story:
+                stem_col, dot_col = self.s['accent'], self.s['accent']
+                lab_col = self.s['ink']
+            else:
+                stem_col, dot_col = self.s['muted'], self.s['accent']
+                lab_col = self.s['ink']
+            if abs(X(v) - X(lo)) > Pt(1):
+                conn = slide.shapes.add_connector(
+                    MSO_CONNECTOR.STRAIGHT,
+                    X(min(lo, v)), cy, X(max(lo, v)), cy)
+                conn.line.color.rgb = C(stem_col)
+                conn.line.width = Pt(2.75 if story else 1.5)
+                conn.shadow.inherit = False
+                drawn.append(conn)
+            dot = slide.shapes.add_shape(
+                MSO_SHAPE.OVAL, X(v) - Inches(0.065), cy - Inches(0.065),
+                Inches(0.13), Inches(0.13))
+            dot.fill.solid()
+            dot.fill.fore_color.rgb = C(dot_col)
+            dot.line.fill.background()
+            dot.shadow.inherit = False
+            drawn.append(dot)
+            # category name, left of the plot, right-aligned on its lane
+            nbox = add_text(slide, MARGIN, cy - Inches(0.15), Inches(1.78),
+                            Inches(0.3),
+                            [{'text': name, 'size': 12.5, 'bold': story,
+                              'color': lab_col, 'font': self.s['body_font'],
+                              'ea': self.s.get('ea_font'), 'align': PP_ALIGN.RIGHT}],
+                            align=PP_ALIGN.RIGHT, anchor=MSO_ANCHOR.MIDDLE)
+            labels.append(nbox)
+            # value beside the dot, outside the stem: right of the dot for
+            # non-negative values, left of it for negatives when it fits
+            # (a very negative dot sits too close to the name column, so
+            # its label falls just right of the dot instead). A negative
+            # label always sits on its own stem, so it gets a page-bg
+            # knockout behind the text — otherwise the stem shows through
+            # the glyphs
+            vtxt = f"{v:g}{unit}"
+            if v >= 0:
+                lx, al = X(v) + Inches(0.07), PP_ALIGN.LEFT
+            elif X(v) - Inches(1.02) < Inches(2.78):
+                lx, al = X(v) + Inches(0.07), PP_ALIGN.LEFT
+            else:
+                lx, al = X(v) - Inches(1.02), PP_ALIGN.RIGHT
+            if v < 0:
+                knock = add_rect(slide, lx, cy - Inches(0.15), Inches(0.95),
+                                 Inches(0.3), self.page_bg(item))
+                drawn.append(knock)
+            lbox = add_text(slide, lx, cy - Inches(0.15),
+                            Inches(0.95), Inches(0.3),
+                            [{'text': vtxt, 'size': 11.5, 'bold': story,
+                              'color': lab_col, 'font': self.s['body_font'],
+                              'ea': self.s.get('ea_font'), 'align': al}],
+                            align=al, anchor=MSO_ANCHOR.MIDDLE)
+            labels.append(lbox)
         self.anim_step(*drawn, effect='fade', dur=0.6, delay=0.1)
         self.anim_step(*labels, effect='fade', dur=0.4, delay=0.2)
         # axis: hairline + min / mid / max labels (the unit lives here)
@@ -1676,6 +1802,10 @@ class Deck:
             return
         if ch.get('type') == 'donut':
             self._donut(slide, item, y, self.page_bg(item))
+            self._data_tail(slide, item)
+            return
+        if ch.get('type') == 'lollipop':
+            self._lollipop(slide, item, y)
             self._data_tail(slide, item)
             return
         cd = CategoryChartData()

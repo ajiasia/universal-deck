@@ -203,5 +203,25 @@
   "display": "12%",
   "source": "门店系统年度台账，城市级别门店数占比",
   "value": 12
+ },
+ "lollipop_east_2026": {
+  "display": "41",
+  "source": "门店系统年度台账，华东门店数，家",
+  "value": 41
+ },
+ "lollipop_south_2026": {
+  "display": "30",
+  "source": "门店系统年度台账，华南门店数，家",
+  "value": 30
+ },
+ "lollipop_north_2026": {
+  "display": "19",
+  "source": "门店系统年度台账，华北门店数，家",
+  "value": 19
+ },
+ "lollipop_central_2026": {
+  "display": "17",
+  "source": "门店系统年度台账，华中门店数，家",
+  "value": 17
  }
 }

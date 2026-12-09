@@ -48,7 +48,7 @@ Muse 会自动走完：问清场景 → 登记数字 → 选风格 → 排版 �
 | `matrix` | 2×2 矩阵（SWOT / 影响×努力） | quadrants（正好 4 个，左上/右上/左下/右下；每象限 label + icon + items ≤5 条）, x_axis{left, right}, y_axis{top, bottom}, highlight, takeaway |
 | `timeline` | 里程碑时间轴（路线图、扩张计划） | milestones（3–6 个，每节点 date + title + desc，日期 ≤10 字、标题 ≤14 字、说明 ≤28 字）, highlight, takeaway |
 | `before-after` | 同一事物改造前后对比（同一门店/流程/产品改版前后） | before{label, items ≤5 条}, after{label, items ≤5 条}（每条 ≤28 字）, delta（≤12 字，分隔线中部的变化标记）, highlight（0=before、1=after，缺省 1）, takeaway |
-| `data` | 图表页 | chart{type（bar/line/hbar/waffle/slope/dumbbell/waterfall/composition/donut）, categories, series, highlight, labels, icon（waffle 点阵图标）}, side, source |
+| `data` | 图表页 | chart{type（bar/line/hbar/waffle/slope/dumbbell/waterfall/composition/donut/lollipop）, categories, series, highlight, labels, icon（waffle 点阵图标）}, side, source |
 | `table` | 表格页 | table{headers, rows}（≤7 行 × 6 列）, source |
 | `kpi` | 关键数字页 | kpis（≤4 个，每个带 source）, takeaway |
 | `quote` | 引用页 | quote（≤90 字）, attribution |
@@ -110,6 +110,9 @@ Muse 会自动走完：问清场景 → 登记数字 → 选风格 → 排版 �
   两期位移用 `type: "dumbbell"`（categories 正好 2 个时点，series 是 ≤8 个主体、
   每条的值正好 2 个，两点落同一数值轴、线长即变化量，行按变化量排，
   `highlight` 指故事主体、其余行退灰）；
+  单组排名用 `type: "lollipop"`（categories 是 2–12 个类别，series 只许 1 条，
+  每类一根细梗 + 一个圆点从零线长出、点旁直标值，行按值从大到小排，
+  `highlight` 指故事类别（deck 顺序）、其余行退灰；类别名 ≤10 字）；
   起止总量之间的增减桥用 `type: "waterfall"`（categories 是 3–8 个步骤，
   首尾是期初/期末总量、中间是带符号的增减，series 只许 1 条、末值须等于
   首值加全部增减，`highlight` 指故事步骤、其余柱退灰）；
