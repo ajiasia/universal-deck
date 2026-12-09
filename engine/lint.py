@@ -28,6 +28,8 @@ CAPACITY = {  # layout -> hard limits (borrowed mechanism: capacity declared per
                'label': 12, 'axis': 10},
     'timeline': {'title': 56, 'milestones': 6, 'date': 10, 'label': 14,
                  'desc': 28},
+    'before-after': {'title': 56, 'items': 5, 'item': 28, 'label': 10,
+                     'delta': 12},
     'data':    {'title': 56, 'categories': 8, 'series': 3},
     'funnel':  {'title': 56, 'categories': 5, 'series': 1},
     'table':   {'title': 56, 'rows': 7, 'cols': 6, 'cell': 24},
@@ -240,6 +242,50 @@ def lint(project, style_name):
             if hl is not None and not (isinstance(hl, int) and not isinstance(hl, bool)
                                        and 0 <= hl < len(ms)):
                 p0.append(f"{tag}: timeline highlight {hl} outside the milestones")
+        if lay == 'before-after':
+            # before-after: one thing at two moments — both sides are
+            # required (a missing side is not a warning, the page does
+            # not exist without it); each side is a short headed list,
+            # and the delta is a short change marker on the divider,
+            # not a third column. highlight is a side index (0 = before,
+            # 1 = after, default after) — the story side keeps the accent
+            for side in ('before', 'after'):
+                sd = s.get(side)
+                if not sd:
+                    p0.append(f"{tag}: before-after needs both a before and "
+                              f"an after side, missing '{side}' — one side "
+                              f"is a bullets page, not a comparison")
+                    continue
+                if len(sd.get('label', '')) > cap['label']:
+                    p0.append(f"{tag}: {side} label "
+                              f"{len(sd.get('label', ''))} chars > capacity {cap['label']}")
+                items = sd.get('items', [])
+                if not items:
+                    p0.append(f"{tag}: {side} side is empty — a comparison "
+                              f"with nothing on one side says nothing")
+                if len(items) > cap['items']:
+                    p0.append(f"{tag}: {side} side has {len(items)} items > "
+                              f"capacity {cap['items']} — a side is a short "
+                              f"list, not prose")
+                for it in items:
+                    t = it['text'] if isinstance(it, dict) else it
+                    if len(t) > cap['item']:
+                        p0.append(f"{tag}: {side} item {len(t)} chars > "
+                                  f"capacity {cap['item']}: {t[:20]}…")
+                if not sd.get('label'):
+                    p1.append(f"{tag}: {side} side has no label — the two "
+                              f"sides need names or the reader cannot tell "
+                              f"which is which")
+            delta = s.get('delta')
+            if delta is not None and len(str(delta)) > cap['delta']:
+                p0.append(f"{tag}: delta {len(str(delta))} chars > capacity "
+                          f"{cap['delta']} — the change marker sits on a "
+                          f"hairline; keep it short (a number or an arrow)")
+            hl = s.get('highlight')
+            if hl is not None and not (isinstance(hl, int) and not isinstance(hl, bool)
+                                       and 0 <= hl <= 1):
+                p0.append(f"{tag}: before-after highlight {hl} outside 0-1 "
+                          f"(0 = before, 1 = after)")
         if lay == 'agenda' and len(s.get('items', [])) > cap['items']:
             p0.append(f"{tag}: agenda items > {cap['items']}")
         if lay in ('data', 'funnel'):

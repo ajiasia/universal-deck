@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.16.0
+version: 1.17.0
 license: MIT
 ---
 
@@ -82,6 +82,7 @@ license: MIT
     {"layout": "two-col", "title": "结论句", "columns": [{"heading": "…", "bullets": []}, {"heading": "…", "bullets": []}], "takeaway": "…"},
     {"layout": "matrix",  "title": "结论句", "kicker": "SWOT", "x_axis": {"left": "内部因素", "right": "外部因素"}, "y_axis": {"top": "有利", "bottom": "不利"}, "quadrants": [{"label": "优势", "icon": "bulb", "items": ["…"]}, {"label": "劣势", "icon": "trending-down", "items": ["…"]}, {"label": "机会", "icon": "rocket", "items": ["…"]}, {"label": "威胁", "icon": "shield", "items": ["…"]}], "highlight": 1, "takeaway": "…"},
     {"layout": "timeline", "title": "结论句", "kicker": "路线图", "milestones": [{"date": "2026 Q4", "title": "供应链中台上线", "desc": "三城一仓"}, {"date": "2027 Q1", "title": "会员体系二期", "desc": "复购目标 45%"}], "highlight": 0, "takeaway": "…"},
+    {"layout": "before-after", "title": "结论句", "kicker": "小店模型", "before": {"label": "改造前", "items": ["…"]}, "after": {"label": "改造后", "items": ["…"]}, "delta": "26 → 17 个月", "highlight": 1, "takeaway": "…"},
     {"layout": "data",    "title": "结论句", "chart": {"type": "bar|line|hbar|waffle|slope|dumbbell|waterfall|composition|donut", "categories": [], "series": [{"name": "…", "values": []}], "highlight": 0, "labels": false}, "side": "侧栏解读", "source": "数据来源：…"},
     {"layout": "table",   "title": "结论句", "table": {"headers": [], "rows": [[]]}, "source": "…"},
     {"layout": "kpi",     "title": "结论句", "kpis": [{"value": "32%", "label": "…", "source": "…"}], "takeaway": "…"},
@@ -110,6 +111,8 @@ matrix 正好 4 个象限（顺序左上/右上/左下/右下）、每象限 ≤
 象限名 ≤12 字、轴签 ≤10 字、highlight 只许 0–3；
 timeline 节点（milestones）3–6 个、日期 ≤10 字、标题 ≤14 字、说明 ≤28 字、
 highlight 只许 0–（节点数−1）；
+before-after 两侧（before/after）都必须有、每侧 1–5 条、每条 ≤28 字、
+侧标签 ≤10 字、delta ≤12 字、highlight 只许 0 或 1（缺省=1，高亮 after）；
 table ≤7 行 × 6 列；kpi ≤4 个；quote ≤90 字；
 statement 巨字 ≤8 字、正文 ≤110 字。完整表在 `engine/lint.py` 的 `CAPACITY`。
 
@@ -177,6 +180,20 @@ highlight 指的是这页要讲的关键一步，不一定是"完成"的那步�
 + 留白就是全部构图。写节点要写结果不要写活动（"供应链中台上线"
 不是"建供应链"）；标题 6 节点时一行约 9 字，说明写满两行时留意末
 行别只剩一个字。
+同一事物改造前后用 `"layout": "before-after"`：before/after 各一个
+标签 + 1–5 条一句话（每条 ≤28 字），两侧之间只有一根竖直发丝线
+分隔，**不画卡片、不填底色、不描边框**——对比本身就是构图；
+before 侧退灰（muted 标签与条目），after 侧是故事侧（缺省高亮：
+标题与短杠留 accent、条目 ink）；`"highlight": 0` 可把 accent 让给
+before（讲"旧状态才是问题"时）；`"delta"` 是分隔线中部的变化标记
+（如 `26 → 17 个月`、`↑38%`，≤12 字、≤6 字才一行，纯文本、不用
+装饰图形），可省。写两侧要写同一事物的同一维度、条目一一对应
+（"回本周期 26 个月"对"回本周期 17 个月"），不要一侧写成本、另一
+侧写口碑——对应不上的对比是两页 bullets 拼在一起。与 two-col 的
+分工：two-col 是通用两组对照（前后/我们 vs 对手/优劣都行，无时间
+方向）；before-after 专指同一事物改造前后的时间向对比，带中央
+变化标记与 before 退灰。数值型的两期位移仍用 dumbbell/slope，不用
+before-after（这里只比状态，不比位移大小）。
 复杂图（流程、架构、多轨道时间轴）用 `figure` 版式：SVG 里颜色写 token 占位符
 （`{{ACCENT}}` `{{INK}}` `{{MUTED}}` `{{SURFACE}}` `{{BG}}` `{{LINE}}`
 `{{ACCENT2}}`、字体 `{{FONT}}`/`{{TITLE_FONT}}`），引擎按当前风格替换后
@@ -228,6 +245,7 @@ Tabler 单线、单色随风格变。
 | 流程、步骤、架构、复杂时间轴 | `figure` | 复杂关系画出来，不许用文字罗列冒充 |
 | 里程碑时间轴（3–6 个节点） | `timeline` | 单轴 + 上下交错标签；highlight 只讲关键一步；不画卡片 |
 | 两组对照（前后 / 我们 vs 对手 / 优劣） | `two-col` | 对照本身就是构图 |
+| 同一事物改造前后对比（同一门店 / 流程 / 产品改版前后的时间向对比） | `before-after` | 竖直发丝线分两半、before 退灰、中央可放变化标记；数值型两期位移用 dumbbell/slope，不用它 |
 | 两轴四象限归类（SWOT、影响×努力、优先级） | `matrix` | 十字细线分象限，开放构图、禁卡片阵列；每象限 3–5 条一句话，highlight 只讲结论落点那格 |
 | 并列要点（≤6 条，无内部关系） | `bullets` | 最后才选它；能升格成上面任何一种就升格 |
 | 一句观点 / 原话引用 | `quote` | 必须带 attribution，无出处不引 |
@@ -353,7 +371,7 @@ python3 engine/audit_color.py <name> <slide-png-dir> --deck <project>/deck.json
 - 缩到最小看像不像 AI 模板预览图？逐条对照 METHOD「去 AI 味清单」：渐变、默认蓝、emoji、等长排比、连续同版式、AI 文案词，命中哪条改哪条（lint 已自动查后五类）。
 - 有没有标题上方的全大写小标签、超大装饰数字？lint 的精神就是拦这些，绕过去 = 翻车。
 - 有没有「赋能 / 颠覆 / 综上所述 / 值得一提的是」？lint P1 有词表，逐条改掉。
-- 图表选型对不对：类别比较用柱状、时序用折线、占比构成用 waffle（一格=1%，2–5 份）、前后对比与排名易位用 slope、两期位移大小用 dumbbell、起止总量之间的增减桥用 waterfall（账必须平）、跨组比构成用 composition（一根条一组、每行合计 100，2–5 份 × 1–3 行）、单组构成 + 圆心故事数字用 donut（2–5 份、highlight 必填）、两轴四象限用 matrix（禁卡片阵列）、里程碑时间轴用 timeline（3–6 个节点，单轴 + 上下交错标签，不画卡片）、KPI 用 kpi 版式不用仪表盘；实心饼图仍禁。
+- 图表选型对不对：类别比较用柱状、时序用折线、占比构成用 waffle（一格=1%，2–5 份）、前后对比与排名易位用 slope、两期位移大小用 dumbbell、起止总量之间的增减桥用 waterfall（账必须平）、跨组比构成用 composition（一根条一组、每行合计 100，2–5 份 × 1–3 行）、单组构成 + 圆心故事数字用 donut（2–5 份、highlight 必填）、同一事物改造前后对比用 before-after（发丝竖线分两半、before 退灰、中央可放变化标记）、两轴四象限用 matrix（禁卡片阵列）、里程碑时间轴用 timeline（3–6 个节点，单轴 + 上下交错标签，不画卡片）、KPI 用 kpi 版式不用仪表盘；实心饼图仍禁。
 - 每页有没有讲稿备注？没有的页，讲的人会卡住 — 补上（目的/要点/转场各一句）。
 
 方法论细节（网格、字号下限、图表选型表、逐页自检表）在 METHOD.md。

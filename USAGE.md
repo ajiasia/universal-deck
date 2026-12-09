@@ -47,6 +47,7 @@ Muse 会自动走完：问清场景 → 登记数字 → 选风格 → 排版 �
 | `two-col` | 对比/双栏 | columns（每栏 heading + bullets）, takeaway |
 | `matrix` | 2×2 矩阵（SWOT / 影响×努力） | quadrants（正好 4 个，左上/右上/左下/右下；每象限 label + icon + items ≤5 条）, x_axis{left, right}, y_axis{top, bottom}, highlight, takeaway |
 | `timeline` | 里程碑时间轴（路线图、扩张计划） | milestones（3–6 个，每节点 date + title + desc，日期 ≤10 字、标题 ≤14 字、说明 ≤28 字）, highlight, takeaway |
+| `before-after` | 同一事物改造前后对比（同一门店/流程/产品改版前后） | before{label, items ≤5 条}, after{label, items ≤5 条}（每条 ≤28 字）, delta（≤12 字，分隔线中部的变化标记）, highlight（0=before、1=after，缺省 1）, takeaway |
 | `data` | 图表页 | chart{type（bar/line/hbar/waffle/slope/dumbbell/waterfall/composition/donut）, categories, series, highlight, labels, icon（waffle 点阵图标）}, side, source |
 | `table` | 表格页 | table{headers, rows}（≤7 行 × 6 列）, source |
 | `kpi` | 关键数字页 | kpis（≤4 个，每个带 source）, takeaway |
@@ -127,6 +128,13 @@ Muse 会自动走完：问清场景 → 登记数字 → 选风格 → 排版 �
   一条细线当时间轴，节点是轴上的圆点 + 短竖线连标签块；标签上下交错、
   每节点固定三行——日期、标题、一句说明（说明可省）；`highlight` 指
   关键一步、其余节点 ink；节点写结果不写活动，不给节点加卡片、底色或箭头）
+- **同一事物改造前后**：`layout: "before-after"`（before/after 各一个标签 +
+  1–5 条一句话、每条 ≤28 字；两侧之间只有一根竖直发丝线分隔，不画卡片、
+  不填底色；before 侧退灰、after 侧是故事侧（缺省高亮）；`delta` 是分隔线
+  中部的变化标记、如 `26 → 17 个月`，≤12 字、≤6 字才一行，可省；
+  `highlight: 0` 可把 accent 让给 before；两侧要写同一维度的对应条目。
+  无时间方向的两组对照（我们 vs 对手）用 `two-col`，数值型两期位移用
+  `dumbbell`/`slope`，不用 before-after）
 - **全幅图**：`image-full` 的图会自动裁切铺满不拉伸；`overlay` 调暗部浓度；
   `duotone: true` 把照片按当前风格的墨色→底色双色调重着色，让图和配色长成一体
 - **锁定页面**：某页不想被重排，在 deck.json 该页加 `"locked": true`

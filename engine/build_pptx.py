@@ -771,6 +771,81 @@ class Deck:
         self.footer(slide)
         self.notes(slide, item)
 
+    def lay_before_after(self, item):
+        """Before/after comparison: one thing, before and after in time —
+        the open-composition alternative to two-col for a transformation
+        (two-col compares two different things; this page compares the
+        same thing at two moments). The two halves are split by a single
+        vertical hairline — no fills, no borders, no rounded containers;
+        the comparison itself is the composition. The before side retreats
+        (muted label + muted items, line-color rule); the after side is
+        the story by default (highlight 1: accent label + accent rule,
+        ink items). With "highlight": 0 the before side takes the accent
+        instead — highlight marks the conclusion's landing point, not
+        "the good side". An optional "delta" (a short change marker such
+        as "26 → 17 个月" or "↑38%") sits as small text on the middle of
+        the divider — a point of emphasis on the line, not a third column,
+        so keep it short (≤6 chars stays on one line). Numbers are the
+        same discipline as dumbbell/slope: a numeric displacement belongs
+        in a dumbbell or slope chart, not here — this page compares states
+        in words, with at most one change marker."""
+        slide = self.new_slide(self.page_bg(item))
+        y = self.header(slide, item['title'], item.get('kicker'))
+        line_col = self.s.get('line', 'D9D9D9')
+        y0, y1 = y + Inches(0.10), Inches(5.94)
+        hl = item.get('highlight')
+        story = 1 if hl is None else hl
+        # the divider itself: one hairline down the middle
+        div = add_rect(slide, Inches(6.667), y0, Pt(0.9), y1 - y0, line_col)
+        self.anim_step(div, effect='fade', dur=0.4, delay=0.1)
+        sides = [item.get('before') or {}, item.get('after') or {}]
+        col_x = [MARGIN, Inches(7.27)]
+        col_w = Inches(5.15)
+        for i, side in enumerate(sides):
+            x = col_x[i]
+            is_story = (i == story)
+            hcol = self.s['accent'] if is_story else self.s['muted']
+            icol = self.s['ink'] if is_story else self.s['muted']
+            hbox = add_text(slide, x, y0, col_w, Inches(0.4),
+                            [{'text': side.get('label', ''), 'size': 16, 'bold': True,
+                              'color': hcol, 'font': self.s['title_font'],
+                              'ea': self.s.get('ea_font')}])
+            rule = add_rect(slide, x, y0 + Inches(0.44), Inches(0.5), Inches(0.05),
+                            self.s['accent'] if is_story else line_col)
+            lines = []
+            for b in side.get('items', [])[:5]:
+                t = b['text'] if isinstance(b, dict) else b
+                runs = [{'text': '▪  ', 'bold': False}]
+                runs += [{'text': tt, 'bold': bb}
+                         for tt, bb in self._split_bold(t)]
+                lines.append({'runs': runs, 'size': 12.5, 'color': icol,
+                              'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
+                              'space_after': 2, 'line_spacing': 1.05})
+            ibox = add_text(slide, x, y0 + Inches(0.56), col_w, Inches(1.3), lines,
+                            space_after=2, line_spacing=1.05)
+            self.anim_step(hbox, rule, ibox, dur=0.5, delay=0.1)
+        # delta: small change marker on the middle of the divider — text,
+        # not a decorative shape; the box spans exactly the 1.2" gap
+        # between the two columns (6.07–7.27), so its glyphs never touch
+        # the side items — a short marker stays on one line, a longer one
+        # wraps centered (keep it ≤6 chars for one line)
+        delta = item.get('delta')
+        if delta:
+            mid = (y0 + y1) / 2
+            dbox = add_text(slide, Inches(6.067), mid - Inches(0.25),
+                            Inches(1.2), Inches(0.5),
+                            [{'text': str(delta), 'size': 12.5, 'bold': True,
+                              'color': self.s['accent'],
+                              'font': self.s['body_font'],
+                              'ea': self.s.get('ea_font'),
+                              'align': PP_ALIGN.CENTER, 'line_spacing': 1.05}],
+                            align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
+            self.anim_step(dbox, effect='fade', dur=0.4, delay=0.2)
+        if item.get('takeaway'):
+            self._takeaway(slide, item['takeaway'])
+        self.footer(slide)
+        self.notes(slide, item)
+
     def _funnel(self, slide, item, y):
         """Conversion funnel drawn from native rectangles (still fully
         editable objects): stage widths scale with value, the story stage
@@ -1983,6 +2058,7 @@ class Deck:
                     'agenda': self.lay_agenda, 'bullets': self.lay_bullets,
                     'two-col': self.lay_two_col, 'data': self.lay_data,
                     'matrix': self.lay_matrix, 'timeline': self.lay_timeline,
+                    'before-after': self.lay_before_after,
                     'funnel': self.lay_data,
                     'table': self.lay_table, 'kpi': self.lay_kpi,
                     'quote': self.lay_quote, 'image': self.lay_image,
