@@ -47,7 +47,7 @@ Muse 会自动走完：问清场景 → 登记数字 → 选风格 → 排版 �
 | `two-col` | 对比/双栏 | columns（每栏 heading + bullets）, takeaway |
 | `matrix` | 2×2 矩阵（SWOT / 影响×努力） | quadrants（正好 4 个，左上/右上/左下/右下；每象限 label + icon + items ≤5 条）, x_axis{left, right}, y_axis{top, bottom}, highlight, takeaway |
 | `timeline` | 里程碑时间轴（路线图、扩张计划） | milestones（3–6 个，每节点 date + title + desc，日期 ≤10 字、标题 ≤14 字、说明 ≤28 字）, highlight, takeaway |
-| `data` | 图表页 | chart{type（bar/line/hbar/waffle/slope/dumbbell/waterfall/composition）, categories, series, highlight, labels, icon（waffle 点阵图标）}, side, source |
+| `data` | 图表页 | chart{type（bar/line/hbar/waffle/slope/dumbbell/waterfall/composition/donut）, categories, series, highlight, labels, icon（waffle 点阵图标）}, side, source |
 | `table` | 表格页 | table{headers, rows}（≤7 行 × 6 列）, source |
 | `kpi` | 关键数字页 | kpis（≤4 个，每个带 source）, takeaway |
 | `quote` | 引用页 | quote（≤90 字）, attribution |
@@ -114,7 +114,11 @@ Muse 会自动走完：问清场景 → 登记数字 → 选风格 → 排版 �
   首值加全部增减，`highlight` 指故事步骤、其余柱退灰）；
   跨组比构成用 `type: "composition"`（categories 是 2–5 份，series 是一行
   一组、1–3 行，每行值是百分比、合计必须正好 100，`highlight` 指故事份、
-  其余段退灰；段内直标值、条下 0/50/100 刻度）
+  其余段退灰；段内直标值、条下 0/50/100 刻度）；
+  单组构成 + 圆心故事数字用 `type: "donut"`（categories 是 2–5 份，series
+  只许 1 条，值是百分比、合计必须正好 100，每份 ≥5、份名 ≤8 字；环从 12
+  点起顺时针、份外直标名与 %、圆心放故事份的份额大数字；`highlight` 必填、
+  指故事份，其余段退灰；实心饼图仍禁）
 - **两轴四象限**：`layout: "matrix"`（quadrants 正好 4 个，左上/右上/左下/
   右下；`x_axis{left, right}` 标横轴两极，`y_axis{top, bottom}` 标纵轴两极；
   每象限 label + 可选单线 icon + items ≤5 条、每条 ≤28 字；`highlight` 指

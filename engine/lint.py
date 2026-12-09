@@ -400,6 +400,53 @@ def lint(project, style_name):
                 if hl is not None and not (isinstance(hl, int) and not isinstance(hl, bool)
                                            and 0 <= hl < len(cats)):
                     p0.append(f"{tag}: composition highlight {hl} outside the parts")
+            elif ch.get('type') == 'donut':
+                # donut: the only circular composition form — its own
+                # discipline: exactly 1 series, 2-5 parts (more is a
+                # table), percents summing to exactly 100, every part
+                # >= 5 (a sliver draws nothing readable — fold it into
+                # 其他）, part names short enough for the outside labels,
+                # and highlight is REQUIRED: a donut without a story
+                # part is a pie chart, and pie charts are banned
+                cats = ch.get('categories', [])
+                sers = ch.get('series', [])
+                if len(sers) != 1:
+                    p0.append(f"{tag}: donut takes exactly 1 series, got {len(sers)}")
+                else:
+                    vals = sers[0].get('values', [])
+                    if not 2 <= len(cats) <= 5:
+                        p0.append(f"{tag}: donut takes 2-5 parts, got {len(cats)} — "
+                                  f"one part is not a composition, 6+ is a table")
+                    if len(cats) != len(vals):
+                        p0.append(f"{tag}: donut parts ({len(cats)}) and values "
+                                  f"({len(vals)}) do not match")
+                    nums_ok = True
+                    for v in vals:
+                        if isinstance(v, bool) or not isinstance(v, (int, float)):
+                            p0.append(f"{tag}: donut value {v!r} is not a number")
+                            nums_ok = False
+                        elif v < 5 or v >= 100:
+                            p0.append(f"{tag}: donut share {v:g} outside 5-100 "
+                                      f"(exclusive) — under 5% the arc is a "
+                                      f"sliver; fold it into 其他")
+                            nums_ok = False
+                    if len(cats) >= 2 and len(cats) == len(vals) and nums_ok \
+                            and abs(sum(vals) - 100) > 0.01:
+                        p0.append(f"{tag}: donut shares sum to {sum(vals):g}, not 100 — "
+                                  f"a donut is one whole of 100%")
+                for ci, c in enumerate(cats):
+                    if len(str(c)) > 8:
+                        p0.append(f"{tag}: donut part {ci} name "
+                                  f"{len(str(c))} chars > 8 — the outside "
+                                  f"labels only fit a short name")
+                hl = ch.get('highlight')
+                if hl is None:
+                    p0.append(f"{tag}: donut without a highlight is a pie chart — "
+                              f"pie charts are banned; highlight the one part "
+                              f"this page is about")
+                elif not (isinstance(hl, int) and not isinstance(hl, bool)
+                         and 0 <= hl < len(cats)):
+                    p0.append(f"{tag}: donut highlight {hl} outside the parts")
             elif ch.get('type') == 'slope':
                 # slope: entities as lines between time points — its own
                 # discipline: categories are the time points (2-4; more is

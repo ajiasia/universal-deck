@@ -183,5 +183,25 @@
   "display": "27%",
   "source": "2027 年预算评审会决议稿，百分点",
   "value": 27
+ },
+ "donut_tier1": {
+  "display": "34%",
+  "source": "门店系统年度台账，城市级别门店数占比",
+  "value": 34
+ },
+ "donut_new1": {
+  "display": "31%",
+  "source": "门店系统年度台账，城市级别门店数占比",
+  "value": 31
+ },
+ "donut_tier2": {
+  "display": "23%",
+  "source": "门店系统年度台账，城市级别门店数占比",
+  "value": 23
+ },
+ "donut_other": {
+  "display": "12%",
+  "source": "门店系统年度台账，城市级别门店数占比",
+  "value": 12
  }
 }

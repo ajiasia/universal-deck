@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.14.0
+version: 1.15.0
 license: MIT
 ---
 
@@ -82,7 +82,7 @@ license: MIT
     {"layout": "two-col", "title": "结论句", "columns": [{"heading": "…", "bullets": []}, {"heading": "…", "bullets": []}], "takeaway": "…"},
     {"layout": "matrix",  "title": "结论句", "kicker": "SWOT", "x_axis": {"left": "内部因素", "right": "外部因素"}, "y_axis": {"top": "有利", "bottom": "不利"}, "quadrants": [{"label": "优势", "icon": "bulb", "items": ["…"]}, {"label": "劣势", "icon": "trending-down", "items": ["…"]}, {"label": "机会", "icon": "rocket", "items": ["…"]}, {"label": "威胁", "icon": "shield", "items": ["…"]}], "highlight": 1, "takeaway": "…"},
     {"layout": "timeline", "title": "结论句", "kicker": "路线图", "milestones": [{"date": "2026 Q4", "title": "供应链中台上线", "desc": "三城一仓"}, {"date": "2027 Q1", "title": "会员体系二期", "desc": "复购目标 45%"}], "highlight": 0, "takeaway": "…"},
-    {"layout": "data",    "title": "结论句", "chart": {"type": "bar|line|hbar|waffle|slope|dumbbell|waterfall|composition", "categories": [], "series": [{"name": "…", "values": []}], "highlight": 0, "labels": false}, "side": "侧栏解读", "source": "数据来源：…"},
+    {"layout": "data",    "title": "结论句", "chart": {"type": "bar|line|hbar|waffle|slope|dumbbell|waterfall|composition|donut", "categories": [], "series": [{"name": "…", "values": []}], "highlight": 0, "labels": false}, "side": "侧栏解读", "source": "数据来源：…"},
     {"layout": "table",   "title": "结论句", "table": {"headers": [], "rows": [[]]}, "source": "…"},
     {"layout": "kpi",     "title": "结论句", "kpis": [{"value": "32%", "label": "…", "source": "…"}], "takeaway": "…"},
     {"layout": "quote",   "quote": "…", "attribution": "…"},
@@ -104,6 +104,8 @@ waterfall 只许 1 个系列、步数（categories）3–8 步、首尾是期初
 中间是带符号的增减、末值必须等于首值加全部增减（账必须平）；
 composition 份数（categories）2–5 份、组（series）1–3 行、每行的值须是
 百分比且合计正好是 100、每份须大于 0 小于 100、highlight 指份序号；
+donut 份数（categories）2–5 份、只许 1 个系列、值须是百分比且合计正好
+是 100、每份 ≥5、份名 ≤8 字、highlight 必填且指份序号；
 matrix 正好 4 个象限（顺序左上/右上/左下/右下）、每象限 ≤5 条、每条 ≤28 字、
 象限名 ≤12 字、轴签 ≤10 字、highlight 只许 0–3；
 timeline 节点（milestones）3–6 个、日期 ≤10 字、标题 ≤14 字、说明 ≤28 字、
@@ -147,6 +149,14 @@ deck 顺序排，故事份尽量放两端（只有首尾段在各行之间共享
 份序号` 把故事份留 accent，其余段退灰——构成变了没有，一眼读完。
 单组构成、一格一格数着读时用 waffle，不用 composition；要比绝对量
 时用分组柱状，不用 composition。
+单组构成 + 圆心要放故事数字时用 `"type": "donut"`：categories 是构成的
+份（2–5 份），series 只许 1 条，值是百分比、合计必须正好 100；环从 12
+点起顺时针排，份按值从大到小排（故事份放第一位、落在 12 点），段间留
+2° 发丝缝（同色灰段靠缝分隔）；每份在环外直标「名 + %」（引线指段中，
+近的标签自动错开）；圆心放故事份的份额大数字 + 份名——圆心没有数字要
+讲时用 waffle，不用 donut；`"highlight": 份序号` 必填（不填 lint 直接
+拦：没有故事份的环图就是饼图），故事份留 accent、其余段退灰。实心饼图
+仍禁；两个环图不并排比变化（变化用 composition）；不比绝对量。
 两轴四象限用 `"layout": "matrix"`：quadrants 正好 4 个，按左上/右上/
 左下/右下排（SWOT 就是优势/劣势/机会/威胁）；`x_axis` 的 left/right
 标横轴两极（写在每列下方）、`y_axis` 的 top/bottom 标纵轴两极（竖排
@@ -207,6 +217,7 @@ accent 色置于数字上方，agenda 图标替代序号、ink 色；每条至�
 | 两期位移大小（一前一后、每个主体动了多少） | `data`（dumbbell） | 两点落同一数值轴，线长即变化量；行按变化量排，highlight 只讲位移最大的一行 |
 | 起止总量之间的增减桥（期初 → 增减 → 期末） | `data`（waterfall） | 首尾总量柱立在零基线上，中间步上浮/下挂，细线承接累计值；账必须平，highlight 只讲关键一步 |
 | 跨组比构成（2–5 份 × 1–3 组，如今年 vs 明年） | `data`（composition） | 一根条是一组的一整个，条等长只比构成；段内直标值、条下 0/50/100 刻度；highlight 只讲一份，其余退灰；不画饼图、不比总量 |
+| 单组构成 + 圆心要放故事数字（2–5 份、只讲一份） | `data`（donut） | 环形 + 圆心故事数字、份外直标名与 %；highlight 必填，其余退灰；实心饼图仍禁 |
 | 转化漏斗（分阶段递减） | `funnel` | 原生形状绘制；highlight 指故事阶段，其余灰化；数值只许递减 |
 | 流程、步骤、架构、复杂时间轴 | `figure` | 复杂关系画出来，不许用文字罗列冒充 |
 | 里程碑时间轴（3–6 个节点） | `timeline` | 单轴 + 上下交错标签；highlight 只讲关键一步；不画卡片 |
@@ -336,7 +347,7 @@ python3 engine/audit_color.py <name> <slide-png-dir> --deck <project>/deck.json
 - 缩到最小看像不像 AI 模板预览图？逐条对照 METHOD「去 AI 味清单」：渐变、默认蓝、emoji、等长排比、连续同版式、AI 文案词，命中哪条改哪条（lint 已自动查后五类）。
 - 有没有标题上方的全大写小标签、超大装饰数字？lint 的精神就是拦这些，绕过去 = 翻车。
 - 有没有「赋能 / 颠覆 / 综上所述 / 值得一提的是」？lint P1 有词表，逐条改掉。
-- 图表选型对不对：类别比较用柱状、时序用折线、占比构成用 waffle（一格=1%，2–5 份）、前后对比与排名易位用 slope、两期位移大小用 dumbbell、起止总量之间的增减桥用 waterfall（账必须平）、跨组比构成用 composition（一根条一组、每行合计 100，2–5 份 × 1–3 行）、两轴四象限用 matrix（禁卡片阵列）、里程碑时间轴用 timeline（3–6 个节点，单轴 + 上下交错标签，不画卡片）、KPI 用 kpi 版式不用仪表盘；不画饼图。
+- 图表选型对不对：类别比较用柱状、时序用折线、占比构成用 waffle（一格=1%，2–5 份）、前后对比与排名易位用 slope、两期位移大小用 dumbbell、起止总量之间的增减桥用 waterfall（账必须平）、跨组比构成用 composition（一根条一组、每行合计 100，2–5 份 × 1–3 行）、单组构成 + 圆心故事数字用 donut（2–5 份、highlight 必填）、两轴四象限用 matrix（禁卡片阵列）、里程碑时间轴用 timeline（3–6 个节点，单轴 + 上下交错标签，不画卡片）、KPI 用 kpi 版式不用仪表盘；实心饼图仍禁。
 - 每页有没有讲稿备注？没有的页，讲的人会卡住 — 补上（目的/要点/转场各一句）。
 
 方法论细节（网格、字号下限、图表选型表、逐页自检表）在 METHOD.md。

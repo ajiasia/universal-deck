@@ -176,6 +176,18 @@
     },
     {
       "page": 15,
+      "layout": "data",
+      "title": "128 家店里，一线城市仍占 34%",
+      "capacity": {
+        "title": 56,
+        "categories": 8,
+        "series": 3
+      },
+      "locked": false,
+      "suggest_if_overflow": null
+    },
+    {
+      "page": 16,
       "layout": "timeline",
       "title": "先补供应链、再开新城：明年的扩张分五步走",
       "capacity": {
@@ -189,7 +201,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 16,
+      "page": 17,
       "layout": "data",
       "title": "西南单店月均营收一年涨 8 万元，增幅全网第一",
       "capacity": {
@@ -201,7 +213,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 17,
+      "page": 18,
       "layout": "quote",
       "title": "",
       "capacity": {
@@ -211,7 +223,7 @@
       "suggest_if_overflow": "bullets"
     },
     {
-      "page": 18,
+      "page": 19,
       "layout": "statement",
       "title": "2027 年再开 30 家店，只进跑通的城市",
       "capacity": {
@@ -223,7 +235,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 19,
+      "page": 20,
       "layout": "closing",
       "title": "明年只做对三件事",
       "capacity": {

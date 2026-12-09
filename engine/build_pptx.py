@@ -808,8 +808,8 @@ class Deck:
                            'font': self.s['body_font'], 'ea': self.s.get('ea_font')}])
 
     def _data_tail(self, slide, item):
-        """Shared tail for shape-drawn data pages (funnel, waffle, slope, dumbbell):
-        side reading, source line, footer, notes."""
+        """Shared tail for shape-drawn data pages (funnel, waffle, slope, dumbbell,
+        waterfall, composition, donut): side reading, source line, footer, notes."""
         side = item.get('side') or item.get('takeaway')
         if side:
             sbox = add_text(slide, Inches(9.35), self._data_y + Inches(0.3),
@@ -1415,6 +1415,158 @@ class Deck:
                        'font': self.s['body_font'], 'ea': self.s.get('ea_font')}])
             lx += ew
 
+    def _donut(self, slide, item, y, bg):
+        """Donut chart: the only circular composition form — a single
+        whole drawn as a ring (native PIE slices + a bg-colored disc
+        punching the hole, so the center stays open for the story
+        number). Categories are the parts (2-5, deck order — largest
+        first, starting at 12 o'clock, clockwise), values are percents
+        summing to exactly 100, one series only. With "highlight": i
+        (REQUIRED — a donut without a story part is a pie chart, and
+        pie charts are banned) the story part keeps the accent and
+        every other segment goes context gray; a 2-degree hairline gap
+        between segments keeps adjacent gray segments readable (the
+        same bg-seam trick as composition). Each part is directly
+        labelled outside the ring ("name  %", leader tick pointing at
+        the segment middle, labels spread apart like slope's so close
+        neighbours never collide); the center carries the story part's
+        share as a big number + its name — the center number is the
+        reason to pick a donut over a waffle."""
+        import math
+        ch = item['chart']
+        cats = [str(c) for c in ch['categories']]
+        vals = [float(v) for v in ch['series'][0]['values']]
+        n = len(cats)
+        hl = ch.get('highlight')
+        gray_ctx = ('D9D9D9' if _lum(self.s['bg']) >= 0.25
+                    else _mix(self.s['bg'], self.s['ink'], 0.38))
+        # all geometry below is plain float inches (y arrives as EMU —
+        # never re-wrap an EMU Length in Inches(), it multiplies twice)
+        y0 = y / 914400.0
+        d = 3.30
+        cx, cy = 5.00, y0 + 2.35
+        gap = 1.0  # degrees shaved off each side of every segment
+
+        def arc_pieces(a0, span):
+            """(start, end) pairs in [0, 360) for one segment, gap-shrunk
+            at its true ends only — a segment crossing 12 o'clock splits
+            into two PIE shapes (LibreOffice renders angles past 360 as
+            a full disc, so no end angle may exceed 360)."""
+            s, e = a0 + gap, a0 + span - gap
+            if e - s <= 0.5:
+                s, e = a0, a0 + span
+            if e < 360:
+                return [(s % 360, e % 360)]
+            if s < 360:
+                out = [(s, 360.0)]
+                if e - 360 > 0.5:
+                    out.append((0.0, e - 360))
+                return out
+            return [(s % 360, e % 360)]
+
+        drawn = []
+        a = 270.0  # 12 o'clock, clockwise
+        mids = []
+        for i, v in enumerate(vals):
+            span = 3.6 * v
+            mids.append(a + span / 2.0)
+            col = self.s['accent'] if i == hl else gray_ctx
+            for s_deg, e_deg in arc_pieces(a, span):
+                shp = slide.shapes.add_shape(
+                    MSO_SHAPE.PIE, Inches(cx - d / 2), Inches(cy - d / 2),
+                    Inches(d), Inches(d))
+                shp.adjustments[0] = s_deg * 0.6
+                shp.adjustments[1] = e_deg * 0.6
+                shp.fill.solid()
+                shp.fill.fore_color.rgb = C(col)
+                shp.line.fill.background()
+                shp.shadow.inherit = False
+                drawn.append(shp)
+            a += span
+        # the hole: a disc in the page ground color — the ring is a ring
+        # because the middle is ground, not because the shape is hollow
+        hole_d = d * 0.55
+        hole = slide.shapes.add_shape(
+            MSO_SHAPE.OVAL, Inches(cx - hole_d / 2), Inches(cy - hole_d / 2),
+            Inches(hole_d), Inches(hole_d))
+        hole.fill.solid()
+        hole.fill.fore_color.rgb = C(bg)
+        hole.line.fill.background()
+        hole.shadow.inherit = False
+        drawn.append(hole)
+        self.anim_step(*drawn, effect='fade', dur=0.6, delay=0.1)
+        # center callout: the story part's share, big — the reason this
+        # chart is a donut and not a waffle
+        cbox = add_text(slide, Inches(cx - 0.95), Inches(cy - 0.55),
+                        Inches(1.9), Inches(1.1),
+                        [{'text': f"{vals[hl]:g}%", 'size': 30, 'bold': True,
+                          'color': self.s['accent'], 'font': self.s['title_font'],
+                          'ea': self.s.get('ea_font'), 'align': PP_ALIGN.CENTER,
+                          'space_after': 2},
+                         {'text': cats[hl], 'size': 12,
+                          'color': self.s['ink'], 'font': self.s['body_font'],
+                          'ea': self.s.get('ea_font'), 'align': PP_ALIGN.CENTER}],
+                        align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
+        # direct labels outside the ring, spread apart like slope's
+        top, bot = y0 + 0.35, y0 + 4.30
+        r_lab = d / 2 + 0.37
+        ideal = []
+        for m in mids:
+            rad = math.radians(m % 360)
+            ideal.append(cy + r_lab * math.sin(rad))
+        order = sorted(range(n), key=lambda i: ideal[i])
+        pos = list(ideal)
+        prev = top - 0.34
+        for i in order:
+            pos[i] = max(pos[i], prev + 0.34)
+            prev = pos[i]
+        prev = bot + 0.34
+        for i in reversed(order):
+            pos[i] = min(pos[i], prev - 0.34)
+            prev = pos[i]
+        labels, ticks = [], []
+        for i, m in enumerate(mids):
+            rad = math.radians(m % 360)
+            cos, sin = math.cos(rad), math.sin(rad)
+            story = hl is not None and i == hl
+            txt = f"{cats[i]}  {vals[i]:g}%"
+            # ring-edge point the leader starts from
+            ax = cx + (d / 2 + 0.03) * cos
+            ay = cy + (d / 2 + 0.03) * sin
+            px = cx + r_lab * cos
+            if cos > 0.25:  # right side: label starts past the anchor
+                bx, bw, al = Inches(px + 0.06), Inches(2.0), PP_ALIGN.LEFT
+                ex = px + 0.06
+            elif cos < -0.25:  # left side: label ends before the anchor
+                bx, bw, al = Inches(px - 2.06), Inches(2.0), PP_ALIGN.RIGHT
+                ex = px - 0.06
+            else:  # top / bottom: label centered on the anchor
+                bx, bw, al = Inches(px - 1.0), Inches(2.0), PP_ALIGN.CENTER
+                ex = px
+            py = pos[i]
+            if abs(cos) <= 0.25:  # leader meets the label's near edge
+                ey = py + 0.15 if sin < 0 else py - 0.15
+            else:
+                ey = py
+            tick = slide.shapes.add_connector(
+                MSO_CONNECTOR.STRAIGHT, Inches(ax), Inches(ay),
+                Inches(ex), Inches(ey))
+            tick.line.color.rgb = C(self.s.get('line', 'D9D9D9'))
+            tick.line.width = Pt(0.75)
+            tick.shadow.inherit = False
+            ticks.append(tick)
+            lbox = add_text(slide, bx, Inches(py - 0.15), bw, Inches(0.3),
+                            [{'text': txt, 'size': 12, 'bold': story,
+                              'color': (self.s['accent'] if story
+                                        else self.s['ink']),
+                              'font': self.s['body_font'],
+                              'ea': self.s.get('ea_font'), 'align': al}],
+                            align=al, anchor=MSO_ANCHOR.MIDDLE)
+            labels.append(lbox)
+        self.anim_step(*ticks, effect='fade', dur=0.4, delay=0.15)
+        self.anim_step(*labels, effect='fade', dur=0.4, delay=0.2)
+        self.anim_step(cbox, effect='fade', dur=0.4, delay=0.2)
+
     def lay_data(self, item):
         slide = self.new_slide(self.page_bg(item))
         y = self.header(slide, item['title'], item.get('kicker'))
@@ -1445,6 +1597,10 @@ class Deck:
             return
         if ch.get('type') == 'composition':
             self._composition(slide, item, y)
+            self._data_tail(slide, item)
+            return
+        if ch.get('type') == 'donut':
+            self._donut(slide, item, y, self.page_bg(item))
             self._data_tail(slide, item)
             return
         cd = CategoryChartData()
