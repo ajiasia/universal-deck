@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.15.0
+version: 1.16.0
 license: MIT
 ---
 
@@ -195,11 +195,17 @@ accent 只给 1–2 个焦点、正交连接）；颜色占位符必须带 `#`
 可加 `"edge": "栏目名"` 在左页边竖排一条拉开字距的标签（刊物家具）。
 破格有门禁：单页倾斜 ≤20°，全册带倾斜的页 ≤40%。
 图标：KPI 与 agenda 条目可加 `"icon": "名字"`，用内置单线图标库
-（`icons/` 共 50 个，MIT 许可、许可文本见 icons/LICENSE，清单见
-icons/ 目录）——KPI 图标
+（`icons/` 共 80 个，MIT 许可、许可文本见 icons/LICENSE，分组清单见
+icons/README.md）——KPI 图标
 accent 色置于数字上方，agenda 图标替代序号、ink 色；每条至多一个，
 未知图标名 lint 报 P0；只许单线单色，禁止彩色填充图标，禁止与 emoji
-混用（emoji 本身就是 P0）。
+混用（emoji 本身就是 P0）。80 个图标分通用与行业两组：通用组 50 个
+（商务、数据、产品技术）；行业组 30 个是 v1.16.0 新增——医疗
+（听诊器、救护车、药片、体温计、心跳、疫苗）、教育（学校、计算器、
+铅笔、书包、笔记本）、物流（叉车、集装箱、条形码、轮船、货运卡车）、
+能源（太阳能板、风车、电池、插头、火焰）、农业（拖拉机、胡萝卜、
+叶子、植物、谷物）、工业科研（基因、显微镜、工厂、工具），仍为
+Tabler 单线、单色随风格变。
 
 ## 版式决策表（内容 → 版式，每页当作品）
 
