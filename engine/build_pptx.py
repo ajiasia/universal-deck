@@ -1914,11 +1914,76 @@ class Deck:
         self.footer(slide)
         self.notes(slide, item)
 
+    def _progress_ring(self, slide, cx, cy, d, pct, track, bg):
+        """A progress ring at KPI scale: one accent arc on a muted track
+        ring, punched open with a bg disc — the donut's PIE technique,
+        shrunk to a KPI cell. Starts at 12 o'clock, clockwise; 0% is
+        track only, 100% is a full accent disc (a PIE past 360 renders
+        as a full disc in LibreOffice, so the full case is a plain
+        OVAL). Not a gauge: no ticks, no needle, no scale — the ring
+        only says how far a number has travelled toward its target."""
+        shapes = []
+        tr = slide.shapes.add_shape(
+            MSO_SHAPE.OVAL, Inches(cx - d / 2), Inches(cy - d / 2),
+            Inches(d), Inches(d))
+        tr.fill.solid()
+        tr.fill.fore_color.rgb = C(track)
+        tr.line.fill.background()
+        tr.shadow.inherit = False
+        shapes.append(tr)
+        if pct >= 100:
+            full = slide.shapes.add_shape(
+                MSO_SHAPE.OVAL, Inches(cx - d / 2), Inches(cy - d / 2),
+                Inches(d), Inches(d))
+            full.fill.solid()
+            full.fill.fore_color.rgb = C(self.s['accent'])
+            full.line.fill.background()
+            full.shadow.inherit = False
+            shapes.append(full)
+        elif pct > 0:
+            a0, span = 270.0, 3.6 * pct
+            s, e = a0, a0 + span
+            pieces = [(s % 360, e % 360)] if e < 360 else (
+                [(s, 360.0), (0.0, e - 360)] if s < 360 and e - 360 > 0.5
+                else [(s, 360.0)])
+            for s_deg, e_deg in pieces:
+                shp = slide.shapes.add_shape(
+                    MSO_SHAPE.PIE, Inches(cx - d / 2), Inches(cy - d / 2),
+                    Inches(d), Inches(d))
+                shp.adjustments[0] = s_deg * 0.6
+                shp.adjustments[1] = e_deg * 0.6
+                shp.fill.solid()
+                shp.fill.fore_color.rgb = C(self.s['accent'])
+                shp.line.fill.background()
+                shp.shadow.inherit = False
+                shapes.append(shp)
+        hole_d = d * 0.62
+        hole = slide.shapes.add_shape(
+            MSO_SHAPE.OVAL, Inches(cx - hole_d / 2), Inches(cy - hole_d / 2),
+            Inches(hole_d), Inches(hole_d))
+        hole.fill.solid()
+        hole.fill.fore_color.rgb = C(bg)
+        hole.line.fill.background()
+        hole.shadow.inherit = False
+        shapes.append(hole)
+        return shapes
+
     def lay_kpi(self, item):
+        """KPI page: big numerals are the protagonists. A kpi item may
+        carry "progress": {"pct": 0-100, "kind": "bar"|"ring",
+        "target": "目标 158 家"} — the number's journey toward its
+        target. bar (default): a thin track under the numeral, accent
+        fill proportional to pct, target left / pct right underneath;
+        use it when several progresses are compared side by side. ring:
+        the ring sits on top of the cell (replacing the accent tick),
+        pct in its center, numeral below; use it for a single emphasized
+        progress, never as a dashboard gauge (no ticks, no needle)."""
         slide = self.new_slide(self.page_bg(item))
         y = self.header(slide, item['title'], item.get('kicker'))
         kpis = item.get('kpis', [])[:4]
         w = 11.49 / max(len(kpis), 1)
+        gray_ctx = ('D9D9D9' if _lum(self.s['bg']) >= 0.25
+                    else _mix(self.s['bg'], self.s['ink'], 0.38))
         for i, k in enumerate(kpis):
             x = MARGIN + Inches(w * i)
             top = y + Inches(0.45)
@@ -1929,20 +1994,133 @@ class Deck:
                                                    Inches(0.36), Inches(0.36))
                     self.anim_step(pic, effect='fade', dur=0.4, delay=0.1)
                 top = y + Inches(0.84)
-            bar = add_rect(slide, x, top, Inches(0.5), Inches(0.05), self.s['accent'])
-            lines = [
-                {'text': k['value'], 'size': 40, 'bold': True, 'color': self.s['ink'],
-                 'font': self.dfont(), 'ea': self.s.get('ea_font'), 'space_after': 4,
-                 'space_before': 8},
-                {'text': k['label'], 'size': 13.5, 'color': self.s['muted'],
-                 'font': self.s['body_font'], 'ea': self.s.get('ea_font'), 'line_spacing': 1.15},
-            ]
-            if k.get('source'):
-                lines.append({'text': k['source'], 'size': 9.5, 'color': self.s['muted'],
-                              'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
-                              'space_before': 6})
-            box = add_text(slide, x, top + Inches(0.10), Inches(w - 0.35), Inches(2.2), lines)
-            self.anim_step(bar, box, dur=0.55)
+            pg = k.get('progress') or {}
+            pct = pg.get('pct') if isinstance(pg, dict) else None
+            kind = pg.get('kind', 'bar') if isinstance(pg, dict) else 'bar'
+            cell_w = Inches(w - 0.35)
+            drawn = []
+            if pct is not None and kind == 'ring':
+                # ring on top of the cell, pct in its center; the value
+                # numeral drops below it, label + source below that
+                d = 0.95
+                cx, cy = x + Inches(d / 2), top + Inches(0.10 + d / 2)
+                drawn += self._progress_ring(slide, cx / 914400.0,
+                                             cy / 914400.0, d, pct, gray_ctx,
+                                             self.page_bg(item))
+                ptxt = add_text(slide, Inches(cx / 914400.0 - 0.31),
+                                Inches(cy / 914400.0 - 0.14), Inches(0.62),
+                                Inches(0.28),
+                                [{'text': f"{pct}%", 'size': 12, 'bold': True,
+                                  'color': self.s['ink'],
+                                  'font': self.s['body_font'],
+                                  'ea': self.s.get('ea_font'),
+                                  'align': PP_ALIGN.CENTER}],
+                                align=PP_ALIGN.CENTER,
+                                anchor=MSO_ANCHOR.MIDDLE)
+                drawn.append(ptxt)
+                vlines = [{'text': k['value'], 'size': 40, 'bold': True,
+                           'color': self.s['ink'], 'font': self.dfont(),
+                           'ea': self.s.get('ea_font'), 'space_after': 2,
+                           'space_before': 8}]
+                if pg.get('target'):
+                    vlines.append({'text': pg['target'], 'size': 10.5,
+                                   'color': self.s['muted'],
+                                   'font': self.s['body_font'],
+                                   'ea': self.s.get('ea_font')})
+                vbox = add_text(slide, x, top + Inches(1.15), cell_w,
+                                Inches(0.95), vlines)
+                drawn.append(vbox)
+                llines = [{'text': k['label'], 'size': 13.5,
+                           'color': self.s['muted'],
+                           'font': self.s['body_font'],
+                           'ea': self.s.get('ea_font'), 'line_spacing': 1.15}]
+                if k.get('source'):
+                    llines.append({'text': k['source'], 'size': 9.5,
+                                   'color': self.s['muted'],
+                                   'font': self.s['body_font'],
+                                   'ea': self.s.get('ea_font'),
+                                   'space_before': 6})
+                lbox = add_text(slide, x, top + Inches(2.15), cell_w,
+                                Inches(1.1), llines)
+                drawn.append(lbox)
+            else:
+                bar = add_rect(slide, x, top, Inches(0.5), Inches(0.05),
+                               self.s['accent'])
+                drawn.append(bar)
+                if pct is not None:
+                    # value, then the bar, then label + source: the bar
+                    # reads as the numeral's journey, not decoration
+                    vbox = add_text(slide, x, top + Inches(0.10), cell_w,
+                                    Inches(0.72),
+                                    [{'text': k['value'], 'size': 40,
+                                      'bold': True, 'color': self.s['ink'],
+                                      'font': self.dfont(),
+                                      'ea': self.s.get('ea_font'),
+                                      'space_before': 8}])
+                    drawn.append(vbox)
+                    bar_y = top + Inches(0.95)
+                    track = add_rect(slide, x, bar_y, cell_w, Inches(0.09),
+                                     gray_ctx)
+                    drawn.append(track)
+                    fill_w = max((w - 0.35) * pct / 100.0, 0.06) \
+                        if pct > 0 else 0.0
+                    if fill_w:
+                        fill = add_rect(slide, x, bar_y, Inches(fill_w),
+                                        Inches(0.09), self.s['accent'])
+                        drawn.append(fill)
+                    if pg.get('target'):
+                        tbox = add_text(slide, x, bar_y + Inches(0.13),
+                                        Inches(w - 1.35), Inches(0.28),
+                                        [{'text': pg['target'], 'size': 10.5,
+                                          'color': self.s['muted'],
+                                          'font': self.s['body_font'],
+                                          'ea': self.s.get('ea_font')}])
+                        drawn.append(tbox)
+                    pbox = add_text(slide, x + Inches(w - 1.35),
+                                    bar_y + Inches(0.13), Inches(1.0),
+                                    Inches(0.28),
+                                    [{'text': f"{pct}%", 'size': 12,
+                                      'bold': True, 'color': self.s['ink'],
+                                      'font': self.s['body_font'],
+                                      'ea': self.s.get('ea_font'),
+                                      'align': PP_ALIGN.RIGHT}],
+                                    align=PP_ALIGN.RIGHT)
+                    drawn.append(pbox)
+                    llines = [{'text': k['label'], 'size': 13.5,
+                               'color': self.s['muted'],
+                               'font': self.s['body_font'],
+                               'ea': self.s.get('ea_font'),
+                               'line_spacing': 1.15}]
+                    if k.get('source'):
+                        llines.append({'text': k['source'], 'size': 9.5,
+                                       'color': self.s['muted'],
+                                       'font': self.s['body_font'],
+                                       'ea': self.s.get('ea_font'),
+                                       'space_before': 6})
+                    lbox = add_text(slide, x, top + Inches(1.42), cell_w,
+                                    Inches(1.1), llines)
+                    drawn.append(lbox)
+                else:
+                    lines = [
+                        {'text': k['value'], 'size': 40, 'bold': True,
+                         'color': self.s['ink'], 'font': self.dfont(),
+                         'ea': self.s.get('ea_font'), 'space_after': 4,
+                         'space_before': 8},
+                        {'text': k['label'], 'size': 13.5,
+                         'color': self.s['muted'],
+                         'font': self.s['body_font'],
+                         'ea': self.s.get('ea_font'), 'line_spacing': 1.15},
+                    ]
+                    if k.get('source'):
+                        lines.append({'text': k['source'], 'size': 9.5,
+                                      'color': self.s['muted'],
+                                      'font': self.s['body_font'],
+                                      'ea': self.s.get('ea_font'),
+                                      'space_before': 6})
+                    box = add_text(slide, x, top + Inches(0.10), cell_w,
+                                   Inches(2.2), lines)
+                    drawn.append(box)
+            self.anim_step(*drawn, dur=0.55)
         if item.get('takeaway'):
             self._takeaway(slide, item['takeaway'])
         self.footer(slide)

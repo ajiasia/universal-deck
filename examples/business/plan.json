@@ -46,7 +46,8 @@
       "capacity": {
         "title": 56,
         "kpis": 4,
-        "label": 30
+        "label": 30,
+        "target": 10
       },
       "locked": false,
       "suggest_if_overflow": "data"
@@ -250,6 +251,19 @@
     },
     {
       "page": 21,
+      "layout": "kpi",
+      "title": "三项 2027 目标都已过八成，复购离目标最近",
+      "capacity": {
+        "title": 56,
+        "kpis": 4,
+        "label": 30,
+        "target": 10
+      },
+      "locked": false,
+      "suggest_if_overflow": "data"
+    },
+    {
+      "page": 22,
       "layout": "statement",
       "title": "2027 年再开 30 家店，只进跑通的城市",
       "capacity": {
@@ -261,7 +275,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 22,
+      "page": 23,
       "layout": "closing",
       "title": "明年只做对三件事",
       "capacity": {

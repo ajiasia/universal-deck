@@ -50,7 +50,7 @@ Muse 会自动走完：问清场景 → 登记数字 → 选风格 → 排版 �
 | `before-after` | 同一事物改造前后对比（同一门店/流程/产品改版前后） | before{label, items ≤5 条}, after{label, items ≤5 条}（每条 ≤28 字）, delta（≤12 字，分隔线中部的变化标记）, highlight（0=before、1=after，缺省 1）, takeaway |
 | `data` | 图表页 | chart{type（bar/line/hbar/waffle/slope/dumbbell/waterfall/composition/donut/lollipop）, categories, series, highlight, labels, icon（waffle 点阵图标）}, side, source |
 | `table` | 表格页 | table{headers, rows}（≤7 行 × 6 列）, source |
-| `kpi` | 关键数字页 | kpis（≤4 个，每个带 source）, takeaway |
+| `kpi` | 关键数字页 | kpis（≤4 个，每个带 source）, takeaway；kpi 项可加 `progress: {pct, kind: bar\|ring, target}` 讲距目标的进度 |
 | `quote` | 引用页 | quote（≤90 字）, attribution |
 | `image` | 图文页 | image, bullets, caption |
 | `image-full` | 全幅图章节页（电影感） | image, title, subtitle, overlay, duotone |

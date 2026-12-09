@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.18.0
+version: 1.19.0
 license: MIT
 ---
 
@@ -85,7 +85,7 @@ license: MIT
     {"layout": "before-after", "title": "结论句", "kicker": "小店模型", "before": {"label": "改造前", "items": ["…"]}, "after": {"label": "改造后", "items": ["…"]}, "delta": "26 → 17 个月", "highlight": 1, "takeaway": "…"},
     {"layout": "data",    "title": "结论句", "chart": {"type": "bar|line|hbar|waffle|slope|dumbbell|waterfall|composition|donut|lollipop", "categories": [], "series": [{"name": "…", "values": []}], "highlight": 0, "labels": false}, "side": "侧栏解读", "source": "数据来源：…"},
     {"layout": "table",   "title": "结论句", "table": {"headers": [], "rows": [[]]}, "source": "…"},
-    {"layout": "kpi",     "title": "结论句", "kpis": [{"value": "32%", "label": "…", "source": "…"}], "takeaway": "…"},
+    {"layout": "kpi",     "title": "结论句", "kpis": [{"value": "32%", "label": "…", "source": "…", "progress": {"pct": 81, "kind": "bar|ring", "target": "目标 158 家"}}], "takeaway": "…"},
     {"layout": "quote",   "quote": "…", "attribution": "…"},
     {"layout": "image",   "title": "结论句", "image": "assets/x.png", "bullets": [], "caption": "图注"},
     {"layout": "image-full", "title": "大字短句", "image": "assets/x.jpg", "kicker": "章节", "subtitle": "", "overlay": 55, "duotone": false},
@@ -115,7 +115,8 @@ timeline 节点（milestones）3–6 个、日期 ≤10 字、标题 ≤14 字�
 highlight 只许 0–（节点数−1）；
 before-after 两侧（before/after）都必须有、每侧 1–5 条、每条 ≤28 字、
 侧标签 ≤10 字、delta ≤12 字、highlight 只许 0 或 1（缺省=1，高亮 after）；
-table ≤7 行 × 6 列；kpi ≤4 个；quote ≤90 字；
+table ≤7 行 × 6 列；kpi ≤4 个，带 progress 时 pct 须是 0–100 的整数、
+kind 只许 bar 或 ring（缺省 bar）、target ≤10 字；quote ≤90 字；
 statement 巨字 ≤8 字、正文 ≤110 字。完整表在 `engine/lint.py` 的 `CAPACITY`。
 
 写作提示：bullets 正文里用 `**关键词**` 给重点词加粗（第二层级，见 METHOD
@@ -169,6 +170,16 @@ deck 顺序排，故事份尽量放两端（只有首尾段在各行之间共享
 讲时用 waffle，不用 donut；`"highlight": 份序号` 必填（不填 lint 直接
 拦：没有故事份的环图就是饼图），故事份留 accent、其余段退灰。实心饼图
 仍禁；两个环图不并排比变化（变化用 composition）；不比绝对量。
+关键数字 + 距目标的进度用 kpi 的 `"progress"`：每个 kpi 项可加
+`{"pct": 81, "kind": "bar", "target": "目标 158 家"}`——pct 是已完成的
+整数百分比（0–100，写小数 lint 直接拦：条/环填到几分之几，眼睛验不
+出来），target 是目标本身（≤10 字）；`"kind": "bar"`（缺省）是数字下
+的一根细轨：轨道 muted、填充 accent、长短即进度，轨下左标 target、
+右标百分比——几项进度并排比时用它；`"kind": "ring"` 是数字上方的一只
+小环：环从 12 点起顺时针、环心放百分比、数字落环下——单项要强调时用
+它，环不是仪表盘（不配刻度、不配指针、直径 0.95"，只讲“走到哪了”）。
+同一页尽量只用一种 kind（混用时两组数字基线不对齐）；bar 与 ring 的
+accent 都只有一根细填充/一段弧，仍在 60-30-10 预算内。
 两轴四象限用 `"layout": "matrix"`：quadrants 正好 4 个，按左上/右上/
 左下/右下排（SWOT 就是优势/劣势/机会/威胁）；`x_axis` 的 left/right
 标横轴两极（写在每列下方）、`y_axis` 的 top/bottom 标纵轴两极（竖排
@@ -242,6 +253,7 @@ Tabler 单线、单色随风格变。
 | 内容形态 | 首选版式 | 说明 |
 |---|---|---|
 | 一组关键数字（≤4 个） | `kpi` | 数字当主角，字号即层级 |
+| 关键数字 + 距目标的进度（≤4 个） | `kpi` + `progress` | 数值仍是主角，条/环只讲“走到哪了”：并排比进度用 bar（细轨 + accent 填充 + 右端百分比），单项强调时用 ring（环在数字上方、环心放百分比）；环不是仪表盘，不配刻度与指针；同一页尽量只用一种 |
 | 趋势 / 时间序列 | `data`（line） | 设 highlight + 直接标值，只讲一个故事 |
 | 类别比较 / 占比变化 | `data`（bar） | 同上；类别先按值排序 |
 | 占比构成（2–5 份）/ 单个百分比 | `data`（waffle） | 一格=1%，数格子读构成；highlight 只讲一份，其余留灰；不画饼图 |
@@ -381,7 +393,7 @@ python3 engine/audit_color.py <name> <slide-png-dir> --deck <project>/deck.json
 - 缩到最小看像不像 AI 模板预览图？逐条对照 METHOD「去 AI 味清单」：渐变、默认蓝、emoji、等长排比、连续同版式、AI 文案词，命中哪条改哪条（lint 已自动查后五类）。
 - 有没有标题上方的全大写小标签、超大装饰数字？lint 的精神就是拦这些，绕过去 = 翻车。
 - 有没有「赋能 / 颠覆 / 综上所述 / 值得一提的是」？lint P1 有词表，逐条改掉。
-- 图表选型对不对：类别比较用柱状、时序用折线、占比构成用 waffle（一格=1%，2–5 份）、前后对比与排名易位用 slope、两期位移大小用 dumbbell、单组排名座次用 lollipop（2–12 类、细梗 + 圆点、行按值排）、起止总量之间的增减桥用 waterfall（账必须平）、跨组比构成用 composition（一根条一组、每行合计 100，2–5 份 × 1–3 行）、单组构成 + 圆心故事数字用 donut（2–5 份、highlight 必填）、同一事物改造前后对比用 before-after（发丝竖线分两半、before 退灰、中央可放变化标记）、两轴四象限用 matrix（禁卡片阵列）、里程碑时间轴用 timeline（3–6 个节点，单轴 + 上下交错标签，不画卡片）、KPI 用 kpi 版式不用仪表盘；实心饼图仍禁。
+- 图表选型对不对：类别比较用柱状、时序用折线、占比构成用 waffle（一格=1%，2–5 份）、前后对比与排名易位用 slope、两期位移大小用 dumbbell、单组排名座次用 lollipop（2–12 类、细梗 + 圆点、行按值排）、起止总量之间的增减桥用 waterfall（账必须平）、跨组比构成用 composition（一根条一组、每行合计 100，2–5 份 × 1–3 行）、单组构成 + 圆心故事数字用 donut（2–5 份、highlight 必填）、KPI 进度用 kpi 的 progress（bar 并排比、ring 单项强调，环不是仪表盘）、同一事物改造前后对比用 before-after（发丝竖线分两半、before 退灰、中央可放变化标记）、两轴四象限用 matrix（禁卡片阵列）、里程碑时间轴用 timeline（3–6 个节点，单轴 + 上下交错标签，不画卡片）、KPI 用 kpi 版式不用仪表盘；实心饼图仍禁。
 - 每页有没有讲稿备注？没有的页，讲的人会卡住 — 补上（目的/要点/转场各一句）。
 
 方法论细节（网格、字号下限、图表选型表、逐页自检表）在 METHOD.md。

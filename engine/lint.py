@@ -33,7 +33,7 @@ CAPACITY = {  # layout -> hard limits (borrowed mechanism: capacity declared per
     'data':    {'title': 56, 'categories': 8, 'series': 3},
     'funnel':  {'title': 56, 'categories': 5, 'series': 1},
     'table':   {'title': 56, 'rows': 7, 'cols': 6, 'cell': 24},
-    'kpi':     {'title': 56, 'kpis': 4, 'label': 30},
+    'kpi':     {'title': 56, 'kpis': 4, 'label': 30, 'target': 10},
     'quote':   {'quote': 90},
     'image':   {'title': 56, 'bullets': 5, 'bullet': 60},
     'image-full': {'title': 44, 'subtitle': 90},
@@ -602,6 +602,34 @@ def lint(project, style_name):
                 p0.append(f"{tag}: table exceeds {cap['rows']} rows / {cap['cols']} cols")
         if lay == 'kpi' and len(s.get('kpis', [])) > cap['kpis']:
             p0.append(f"{tag}: kpis > {cap['kpis']}")
+        if lay == 'kpi':
+            # KPI progress: pct is an integer 0-100 (a bar/ring filled to a
+            # rounded percent is the honest label — same rule as waffle's
+            # cells, a fractional percent would be a lie the eye cannot
+            # check); kind is bar or ring; target is a short "目标 …" line
+            for ki, k in enumerate(s.get('kpis', [])):
+                pg = k.get('progress')
+                if pg is None:
+                    continue
+                if not isinstance(pg, dict):
+                    p0.append(f"{tag}: KPI {ki} progress must be an object "
+                              f"{{pct, kind?, target?}}, got {pg!r}")
+                    continue
+                pct = pg.get('pct')
+                if (not isinstance(pct, int) or isinstance(pct, bool)
+                        or not 0 <= pct <= 100):
+                    p0.append(f"{tag}: KPI {ki} progress pct must be an "
+                              f"integer 0-100, got {pct!r}")
+                if pg.get('kind', 'bar') not in ('bar', 'ring'):
+                    p0.append(f"{tag}: KPI {ki} progress kind must be 'bar' "
+                              f"or 'ring', got {pg.get('kind')!r} — a ring is "
+                              f"a progress indicator, not a gauge dial")
+                tgt = pg.get('target')
+                if tgt is not None and len(str(tgt)) > cap['target']:
+                    p0.append(f"{tag}: KPI {ki} progress target "
+                              f"{len(str(tgt))} chars > capacity "
+                              f"{cap['target']} — the target sits under a "
+                              f"thin bar, keep it to a number")
         if lay == 'quote':
             if len(s.get('quote', '')) > cap['quote']:
                 p0.append(f"{tag}: quote {len(s.get('quote',''))} chars > capacity {cap['quote']}")
