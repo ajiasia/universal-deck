@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.29.0
+version: 1.30.0
 license: MIT
 ---
 
@@ -58,7 +58,7 @@ license: MIT
       主标题链（ghost 另列「附录」一段）；每页 note
       尽量写结构化对象 {purpose, points≤5, transition, seconds}，seconds
       汇总就是全场时长预算，超预算先砍页再砍字
-- [ ] 3. 登记 facts.json：引用的外部数字写清 value / display / source；用户提供的数据标 user_data 豁免，不登记不标注
+- [ ] 3. 登记 facts.json：引用的外部数字写清 value / display / source；用户提供的数据标 user_data 豁免，不登记不标注。数据在 Excel/CSV 里时走数据管道（见下「数据管道」）：deck 顶层 `data.files` 登记工作簿，图表/表格/KPI 用 data_ref/value_ref 绑单元格，不手抄数字进 JSON
 - [ ] 3b. 登记 assets.json：每张配图写清 source / license（见铁律 7）；没有图先按优先级取图，不许用来源不明的网图
 - [ ] 4. 选风格：按信号自动推荐（见下表）；拿不准就用同 1 页内容出 3 种样张让用户挑
 - [ ] 5. 规划：engine/plan.py 生成 plan.json，容量超限在大纲阶段就换版式
@@ -90,6 +90,7 @@ license: MIT
 ```json
 {
   "meta": {"title": "…", "short_title": "页脚短标题", "speaker": "…", "org": "…", "date": "…"},
+  "data": {"files": {"sales": "data/sales.xlsx", "ops": "data/ops.csv"}},
   "slides": [
     {"layout": "cover",   "kicker": "…", "title": "…", "subtitle": "…", "note": "讲稿"},
     {"layout": "agenda",  "title": "…", "items": ["…", "…"]},
@@ -101,8 +102,10 @@ license: MIT
     {"layout": "gantt", "title": "结论句", "kicker": "计划", "range": {"start": "2026-12-01", "end": "2027-12-31"}, "tasks": [{"name": "供应链中台上线", "start": "2026-12-01", "end": "2026-12-31"}, {"name": "进驻两个新城市", "start": "2027-04-01", "end": "2027-06-30"}], "dependencies": [{"from": 0, "to": 1}], "today": "2026-12-10", "highlight": 1, "takeaway": "…"},
     {"layout": "before-after", "title": "结论句", "kicker": "小店模型", "before": {"label": "改造前", "items": ["…"]}, "after": {"label": "改造后", "items": ["…"]}, "delta": "26 → 17 个月", "highlight": 1, "takeaway": "…"},
     {"layout": "data",    "title": "结论句", "chart": {"type": "bar|line|hbar|waffle|slope|dumbbell|waterfall|composition|donut|lollipop|scatter|combo", "categories": [], "series": [{"name": "…", "values": []}], "highlight": 0, "labels": false}, "side": "侧栏解读", "source": "数据来源：…"},
+    {"layout": "data",    "title": "结论句", "chart": {"type": "bar", "data_ref": {"file": "sales", "sheet": "月度", "range": "A1:C7"}, "highlight": 0}, "side": "侧栏解读", "source": "数据来源：…"},
     {"layout": "table",   "title": "结论句", "table": {"headers": [], "rows": [[]], "heat": {"columns": [1], "scale": "column"}}, "highlight": 0, "source": "…"},
-    {"layout": "kpi",     "title": "结论句", "kpis": [{"value": "32%", "label": "…", "source": "…", "progress": {"pct": 81, "kind": "bar|ring", "target": "目标 158 家"}}], "takeaway": "…"},
+    {"layout": "table",   "title": "结论句", "table": {"data_ref": {"file": "sales", "sheet": "区域", "range": "A1:D6"}, "heat": true}, "highlight": 0, "source": "…"},
+    {"layout": "kpi",     "title": "结论句", "kpis": [{"value": "32%", "label": "…", "source": "…", "progress": {"pct": 81, "kind": "bar|ring", "target": "目标 158 家"}}, {"value_ref": {"file": "sales", "sheet": "汇总", "cell": "B2", "format": "{:.0f} 家"}, "label": "…", "source": "…", "progress": {"pct_ref": {"file": "sales", "sheet": "汇总", "cell": "B3"}, "target": "目标 158 家"}}], "takeaway": "…"},
     {"layout": "quote",   "quote": "…", "attribution": "…"},
     {"layout": "image",   "title": "结论句", "image": "assets/x.png", "bullets": [], "caption": "图注"},
     {"layout": "image-full", "title": "大字短句", "image": "assets/x.jpg", "kicker": "章节", "subtitle": "", "overlay": 55, "duotone": false},
@@ -460,11 +463,42 @@ Source Han Serif SC（OFL 开源许可）；打开的机器没装时，PowerPoin
 - 图片只能提色不能提字体（草稿里会注明占位），字体人工指定；
 - 蒸馏不覆盖品牌场景：有正式 VI 仍走 brand.json。
 
-图表数据可直接引 CSV：chart 里写 `"data_file": "sales.csv"`（首列
-类别、表头是系列名），构建与 lint 都会展开；CSV 里的数字同样受出处
-门禁约束——引用外部数据要登记 facts，用户自有数据标 user_data 豁免。
 核实 hex 再落盘（按品牌资产协议核对来源）。公司已有 .pptx 模板时，
 优先把模板的主题色和字体抄进 brand.json，而不是套内置风格。
+
+## 数据管道（Excel/多表，整本 deck 级）
+
+数据活在工作簿里时不要手抄进 JSON：deck 顶层登记清单
+`"data": {"files": {"sales": "data/sales.xlsx", "ops": "data/ops.csv"}}`
+（单文件可简写 `"data": {"workbook": "data/sales.xlsx"}`），各页绑单元格——
+改工作簿一格、重建，全册引用它的页一起更新，工作簿是唯一数据源：
+
+- 图表：chart 里 `"data_ref": {"file": "sales", "sheet": "月度",
+  "range": "A1:C7"}`（首行是表头：首列类别、其余列系列名，与旧
+  `data_file` CSV 同形）；也可用 Excel 表对象 `{"table": "MonthlySales"}`
+  或命名区域 `{"named_range": "Monthly"}`。CSV 源只认 sheet+range/cell
+  （sheet 可省）。
+- 表格：table 里 `"data_ref": {...}`（首行表头、其余行表体），
+  `heat`/`highlight` 照常；百分比格显示为 %、千分位与小数位按单元格
+  格式走。
+- KPI：条目 `"value_ref": {"file": "sales", "sheet": "汇总",
+  "cell": "B2", "format": "{:.0f} 家"}`（format 可省，缺省按单元格
+  格式显示）；progress 可用 `"pct_ref": {…cell…}` 绑百分比格
+  （须是整数百分比）。
+- 只有一个文件时 ref 可省 `file`；多个文件必须写明。绑定与内联数字
+  不许并存（同一图表既有 categories 又有 data_ref、KPI 既有 value
+  又有 value_ref，lint 直接拦——两处数据源必有一处过期）。
+- 百分比格式的单元格按百分比数读（0.45 显示为 45% 的格读作 45，
+  与全册「45 不是 0.45」的写法一致）。公式格读 Excel 上次保存的
+  缓存值；从没在 Excel 里算过的公式没有缓存值，报 P0 而不是静默
+  填 0——先在 Excel 打开保存一次。
+- 出处门禁不变：展开在 lint/构建之前，绑定的 KPI 数字照常查
+  facts.json，图表/表格数字走既有图表数据豁免 + source 行；
+  用户自有数据标 user_data 豁免、不加标记。绑定本身不是出处——
+  引用数据该登记 facts 还登记。
+- 旧的单图 CSV `"data_file": "sales.csv"` 仍可用（一张图一个文件
+  时更轻）；多页共用一份数据时用管道清单，别让每页各引一份副本。
+  读 .xlsx 需要 openpyxl（requirements.txt 已含，CSV 不需要）。
 
 ## 静态还是动画（motion）
 

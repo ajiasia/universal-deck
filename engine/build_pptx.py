@@ -30,6 +30,7 @@ from motion import resolve_config, transition_xml, timing_xml
 from lint import lum as _lum, mix as _mix, contrast as _contrast, \
     heat_num as _heat_num, heat_cap as _heat_cap  # single source for color math
 from palette import categorical_palette  # multi-category sequence (v1.28.0)
+from data_pipeline import resolve_deck  # workbook bindings (v1.30.0)
 
 ROOT = Path(__file__).resolve().parent.parent
 EMU_W, EMU_H = Inches(13.333), Inches(7.5)
@@ -3282,6 +3283,9 @@ def main():
     proj = Path(args.project)
     deck = load_json(proj / 'deck.json')
     deck['_base'] = str(proj)
+    errs = resolve_deck(deck, proj)
+    if errs:  # never build on a broken binding: stale numbers ship silently
+        raise SystemExit('data pipeline:\n  ' + '\n  '.join(errs))
     outdir = proj / 'out'
     outdir.mkdir(exist_ok=True)
     styles = [args.style]

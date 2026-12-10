@@ -26,6 +26,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lint import GENERIC_TITLES  # noqa: E402  (same topic-title set as the lint P1)
+from data_pipeline import resolve_deck  # noqa: E402  (workbook bindings, v1.30.0)
 
 # Structural pages carry no claim: their titles are labels, not links
 # in the argument chain. The appendix divider is a door, not a claim;
@@ -143,6 +144,8 @@ def evidence_anchor(s):
 def main():
     proj = Path(sys.argv[1] if len(sys.argv) > 1 else '.')
     deck = json.loads((proj / 'deck.json').read_text(encoding='utf-8'))
+    for e in resolve_deck(deck, proj):  # anchors read resolved numbers
+        print(f'⚠ data pipeline: {e}', file=sys.stderr)
     plan_p = proj / 'plan.json'
     plan = json.loads(plan_p.read_text(encoding='utf-8')) if plan_p.exists() else {}
     out = [f"# 幽灵稿 · {deck.get('title') or plan.get('meta', {}).get('title', '')}", '']

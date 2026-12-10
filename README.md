@@ -33,7 +33,7 @@
 ## 快速开始
 
 ```bash
-pip install -r requirements.txt   # python-pptx + Pillow + cairosvg（SVG 图页回退渲染）
+pip install -r requirements.txt   # python-pptx + Pillow + cairosvg（SVG 图页回退）+ openpyxl（Excel 数据管道）
 
 # 用样例（虚构的咖啡品牌渠道报告，12 页，含图表/漏斗/表格/KPI/SVG 图页/引用页/巨字宣言页）：
 python3 engine/ghost.py examples/business   # 幽灵稿：契约 + 标题序列 + 总时长 + 故事线检验（标题链 × 标题-内容对照）
@@ -67,7 +67,7 @@ python3 engine/build_pptx.py examples/business --style swiss-grid --motion on
 ```
 SKILL.md          agent 入口：铁律、工作流、选风格表
 METHOD.md         方法论：网格、字号下限、图表选型、色盲检验、逐页自检
-engine/           build_pptx.py（渲染）· motion.py（转场/动画注入）· lint.py（门禁）· plan.py（版式规划）
+engine/           build_pptx.py（渲染）· motion.py（转场/动画注入）· lint.py（门禁）· plan.py（版式规划）· data_pipeline.py（Excel/CSV 绑定展开）
 styles/<name>/    STYLE.md（纪律）+ style.json（token）
 examples/business/  样例：deck.json + facts.json + plan.json
 NOTICE.md         第三方许可说明

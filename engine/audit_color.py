@@ -35,6 +35,8 @@ from palette import (CVD_MATRICES, CVD_THRESHOLD, CVD_WARN,  # noqa: E402
                      worst_pair_de, _rgb_to_lab, _simulate_cvd)
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from data_pipeline import resolve_deck  # noqa: E402  (workbook bindings, v1.30.0)
 GROUPS = [('bg', '60 ground'), ('surface', '30 structure'),
           ('ink', '30 structure'), ('muted', '30 structure'),
           ('line', '30 structure'), ('accent', '10 accent'),
@@ -285,6 +287,8 @@ def cvd_audit(style_name, deck_path, page=None, deficiency=None, vision=False):
         return
     style = json.loads(style_path.read_text())
     deck = json.loads(Path(deck_path).read_text(encoding='utf-8'))
+    for e in resolve_deck(deck, Path(deck_path).parent):
+        print(f'⚠ data pipeline: {e}')
     slides = deck.get('slides', [])
     data_pages = []
     for i, s in enumerate(slides, 1):

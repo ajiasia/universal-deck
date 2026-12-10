@@ -20,6 +20,8 @@ from datetime import date, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from data_pipeline import resolve_deck  # noqa: E402  (workbook bindings, v1.30.0)
 
 CAPACITY = {  # layout -> hard limits (borrowed mechanism: capacity declared per layout)
     'cover':   {'title': 60},
@@ -263,6 +265,12 @@ def lint(project, style_name):
         assets = json.loads(af.read_text(encoding='utf-8'))
     fact_displays = {v.get('display', '') for v in facts.values()} | set(facts.keys())
     p0, p1 = [], []
+    # workbook bindings expand first (engine/data_pipeline.py): a bound
+    # chart/table/KPI is then gated exactly like typed numbers — facts
+    # provenance, capacity, heat readability all see the resolved values.
+    # A binding that cannot resolve is a P0: the page would ship stale
+    # or empty numbers.
+    p0.extend(resolve_deck(deck, proj))
 
     # style-level gates
     fonts = {style.get('title_font'), style.get('body_font'), style.get('display_font')}
