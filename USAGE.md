@@ -49,7 +49,7 @@ Muse 会自动走完：问清场景 → 登记数字 → 选风格 → 排版 �
 | `timeline` | 里程碑时间轴（路线图、扩张计划） | milestones（3–6 个，每节点 date + title + desc，日期 ≤10 字、标题 ≤14 字、说明 ≤28 字）, highlight, takeaway |
 | `gantt` | 项目排期（任务计划、扩张排期） | tasks（3–8 个，每任务 name + start/end（YYYY-MM-DD），任务名 ≤14 字）, range{start, end}（可省，缺省按任务首末月取）, dependencies[{from, to}]（只许 finish-to-start）, today（可省，muted 虚线 + `今日`）, highlight, takeaway |
 | `before-after` | 同一事物改造前后对比（同一门店/流程/产品改版前后） | before{label, items ≤5 条}, after{label, items ≤5 条}（每条 ≤28 字）, delta（≤12 字，分隔线中部的变化标记）, highlight（0=before、1=after，缺省 1）, takeaway |
-| `data` | 图表页 | chart{type（bar/line/hbar/waffle/slope/dumbbell/waterfall/composition/donut/lollipop/scatter）, categories, series, highlight, labels, icon（waffle 点阵图标）, quadrants（scatter 象限线：true 或 {x, y}）}, side, source |
+| `data` | 图表页 | chart{type（bar/line/hbar/waffle/slope/dumbbell/waterfall/composition/donut/lollipop/scatter/combo）, categories, series, highlight, labels, icon（waffle 点阵图标）, quadrants（scatter 象限线：true 或 {x, y}）}, side, source |
 | `table` | 表格页 | table{headers, rows}（≤7 行 × 6 列）, source |
 | `kpi` | 关键数字页 | kpis（≤4 个，每个带 source）, takeaway；kpi 项可加 `progress: {pct, kind: bar\|ring, target}` 讲距目标的进度 |
 | `quote` | 引用页 | quote（≤90 字）, attribution |
@@ -119,6 +119,13 @@ Muse 会自动走完：问清场景 → 登记数字 → 选风格 → 排版 �
   再加 series[2] 变成气泡图、第三个数定气泡大小（面积 ∝ 值）；每点在点旁
   直标名，标签挤在一起时纵向错开 + 细引线认点；可选 `quadrants: true`（轴中
   点）或 `{x, y}`（有意义的阈值）；`highlight` 指故事点、其余点退灰）；
+  量与率同页用 `type: "combo"`（categories 是 3–8 个时点，series 正好 2 条：
+  series[0] 是柱 = 量、落左轴（从 0 起），series[1] 是线 = 率、落右轴（可不
+  起 0）；两轴各有刻度与轴名（series 的 `name`，单位写进去，如「门店数（家）」
+  「复购率（%）」，必填且 ≤12 字）；线点逐点直标值，柱值在设 highlight 或
+  `"labels": true` 时标在柱顶；`"highlight": 时点序号` 把故事时点的柱留 accent、
+  其余柱退灰，线全程留 accent、故事点的圆点放大；只有一个量要讲时用 bar/line，
+  不上双轴）；
   起止总量之间的增减桥用 `type: "waterfall"`（categories 是 3–8 个步骤，
   首尾是期初/期末总量、中间是带符号的增减，series 只许 1 条、末值须等于
   首值加全部增减，`highlight` 指故事步骤、其余柱退灰）；

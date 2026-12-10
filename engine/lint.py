@@ -749,6 +749,58 @@ def lint(project, style_name):
                 if hl is not None and not (isinstance(hl, int) and not isinstance(hl, bool)
                                            and 0 <= hl < len(cats)):
                     p0.append(f"{tag}: scatter highlight {hl} outside the points")
+            elif ch.get('type') == 'combo':
+                # combo: one volume measure as bars on the left axis, one
+                # rate measure as a line on the right axis — its own
+                # discipline: exactly 2 series (series[0] = bars, left
+                # axis; series[1] = line, right axis), 3-8 time
+                # categories (2 is a dumbbell's job, 9+ crowds the
+                # bars), every series spans all categories, bars are
+                # volumes from 0 (a negative bar would hang below the
+                # axis), the line may run anywhere (its axis takes a
+                # nice floor like a line chart), both series need names
+                # (the names ARE the axis titles, unit included), and
+                # highlight is a category index — the story period
+                # (the line is one thread, it never goes gray)
+                cats = ch.get('categories', [])
+                sers = ch.get('series', [])
+                if len(sers) != 2:
+                    p0.append(f"{tag}: combo takes exactly 2 series (bars + "
+                              f"line), got {len(sers)} — one measure is a "
+                              f"bar or line chart, three is two charts")
+                if not 3 <= len(cats) <= 8:
+                    p0.append(f"{tag}: combo takes 3-8 time points, got "
+                              f"{len(cats)} — two points is a dumbbell's job, "
+                              f"9+ bars crowd the line out")
+                for ci, c in enumerate(cats):
+                    if len(str(c)) > 10:
+                        p0.append(f"{tag}: combo category {ci} name "
+                                  f"{len(str(c))} chars > 10 — the label sits "
+                                  f"in a narrow slot under the axis")
+                for si, ser in enumerate(sers):
+                    vals = ser.get('values', [])
+                    if len(vals) != len(cats):
+                        p0.append(f"{tag}: combo series {si} ('{ser.get('name', '')}') "
+                                  f"has {len(vals)} values for {len(cats)} time points")
+                    for v in vals:
+                        if isinstance(v, bool) or not isinstance(v, (int, float)):
+                            p0.append(f"{tag}: combo value {v!r} is not a number")
+                        elif si == 0 and v < 0:
+                            p0.append(f"{tag}: combo bar value {v:g} is negative — "
+                                      f"bars start at 0, a negative bar hangs "
+                                      f"below the axis")
+                    name = str(ser.get('name', ''))
+                    if not name:
+                        p0.append(f"{tag}: combo series {si} needs a name — "
+                                  f"the name is the axis title, unit included")
+                    elif len(name) > 12:
+                        p0.append(f"{tag}: combo series {si} name "
+                                  f"'{name}' {len(name)} chars > 12 — the axis "
+                                  f"title only fits a short name with its unit")
+                hl = ch.get('highlight')
+                if hl is not None and not (isinstance(hl, int) and not isinstance(hl, bool)
+                                           and 0 <= hl < len(cats)):
+                    p0.append(f"{tag}: combo highlight {hl} outside the time points")
             else:
                 if len(ch.get('categories', [])) > cap['categories']:
                     p0.append(f"{tag}: chart categories > {cap['categories']}")

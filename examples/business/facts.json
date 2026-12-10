@@ -288,5 +288,55 @@
   "display": "5132",
   "source": "门店系统年度台账，五区月营收总额，万元",
   "value": 5132
+ },
+ "combo_repurchase_202607": {
+  "display": "33%",
+  "source": "会员系统月度数据，复购率，7 月",
+  "value": 33
+ },
+ "combo_repurchase_202608": {
+  "display": "35%",
+  "source": "会员系统月度数据，复购率，8 月",
+  "value": 35
+ },
+ "combo_repurchase_202609": {
+  "display": "36%",
+  "source": "会员系统月度数据，复购率，9 月",
+  "value": 36
+ },
+ "combo_repurchase_202610": {
+  "display": "39%",
+  "source": "会员系统月度数据，复购率，10 月",
+  "value": 39
+ },
+ "combo_repurchase_202611": {
+  "display": "42%",
+  "source": "会员系统月度数据，复购率，11 月",
+  "value": 42
+ },
+ "combo_repurchase_202612": {
+  "display": "45%",
+  "source": "会员系统月度数据，复购率，12 月",
+  "value": 45
+ },
+ "combo_stores_202608": {
+  "display": "104",
+  "source": "门店系统月度台账，家，8 月",
+  "value": 104
+ },
+ "combo_stores_202609": {
+  "display": "110",
+  "source": "门店系统月度台账，家，9 月",
+  "value": 110
+ },
+ "combo_stores_202610": {
+  "display": "117",
+  "source": "门店系统月度台账，家，10 月",
+  "value": 117
+ },
+ "combo_stores_202611": {
+  "display": "122",
+  "source": "门店系统月度台账，家，11 月",
+  "value": 122
  }
 }

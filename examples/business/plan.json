@@ -125,6 +125,18 @@
     },
     {
       "page": 11,
+      "layout": "data",
+      "title": "下半年连开 32 家店，复购率也从 33% 爬到 45%",
+      "capacity": {
+        "title": 56,
+        "categories": 8,
+        "series": 3
+      },
+      "locked": false,
+      "suggest_if_overflow": null
+    },
+    {
+      "page": 12,
       "layout": "before-after",
       "title": "同一家店改造之后，回本周期从 26 个月缩到 17 个月",
       "capacity": {
@@ -138,7 +150,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 12,
+      "page": 13,
       "layout": "data",
       "title": "西南门店一年涨到 21 家，反超华北升到第三",
       "capacity": {
@@ -150,7 +162,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 13,
+      "page": 14,
       "layout": "table",
       "title": "明年预算向电商和会员倾斜，门店扩张降速",
       "capacity": {
@@ -163,7 +175,7 @@
       "suggest_if_overflow": "data"
     },
     {
-      "page": 14,
+      "page": 15,
       "layout": "data",
       "title": "预算的构成挪了位置：门店扩张让出的份额给了电商和会员",
       "capacity": {
@@ -175,7 +187,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 15,
+      "page": 16,
       "layout": "matrix",
       "title": "小店能进新城市，但先补供应链与品牌这两块短板",
       "capacity": {
@@ -190,7 +202,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 16,
+      "page": 17,
       "layout": "data",
       "title": "128 家店里，一线城市仍占 34%",
       "capacity": {
@@ -202,7 +214,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 17,
+      "page": 18,
       "layout": "timeline",
       "title": "先补供应链、再开新城：明年的扩张分五步走",
       "capacity": {
@@ -216,7 +228,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 18,
+      "page": 19,
       "layout": "gantt",
       "title": "扩张排期：中台先行，新城四月再进",
       "capacity": {
@@ -228,7 +240,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 19,
+      "page": 20,
       "layout": "data",
       "title": "西南单店月均营收一年涨 8 万元，增幅全网第一",
       "capacity": {
@@ -240,7 +252,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 20,
+      "page": 21,
       "layout": "quote",
       "title": "",
       "capacity": {
@@ -250,7 +262,7 @@
       "suggest_if_overflow": "bullets"
     },
     {
-      "page": 21,
+      "page": 22,
       "layout": "data",
       "title": "华东 41 家领跑，五个区域合计 128 家",
       "capacity": {
@@ -262,7 +274,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 22,
+      "page": 23,
       "layout": "kpi",
       "title": "三项 2027 目标都已过八成，复购离目标最近",
       "capacity": {
@@ -275,7 +287,7 @@
       "suggest_if_overflow": "data"
     },
     {
-      "page": 23,
+      "page": 24,
       "layout": "data",
       "title": "华东华南店多单店强，两区月营收占全网六成",
       "capacity": {
@@ -287,7 +299,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 24,
+      "page": 25,
       "layout": "statement",
       "title": "2027 年再开 30 家店，只进跑通的城市",
       "capacity": {
@@ -299,7 +311,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 25,
+      "page": 26,
       "layout": "closing",
       "title": "明年只做对三件事",
       "capacity": {

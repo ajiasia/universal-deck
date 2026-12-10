@@ -1046,7 +1046,7 @@ class Deck:
 
     def _data_tail(self, slide, item):
         """Shared tail for shape-drawn data pages (funnel, waffle, slope, dumbbell,
-        waterfall, composition, donut, lollipop, scatter): side reading, source line, footer, notes."""
+        waterfall, composition, donut, lollipop, scatter, combo): side reading, source line, footer, notes."""
         side = item.get('side') or item.get('takeaway')
         if side:
             sbox = add_text(slide, Inches(9.35), self._data_y + Inches(0.3),
@@ -1807,6 +1807,234 @@ class Deck:
             box.rotation = 270
             self.anim_step(box, effect='fade', dur=0.4, delay=0.2)
 
+    def _combo(self, slide, item, y):
+        """Combo / dual-axis chart: one volume measure as bars on the
+        left axis, one rate measure as a line on the right axis, sharing
+        the time categories — the two-measures-one-page chart (volume
+        and rate move together but live on different scales, so one axis
+        would squash the other). Bars are native rectangles from the
+        zero line, the line is native connectors + dots; both axes carry
+        lo/mid/hi ticks and a title naming the measure WITH its unit,
+        and every line point is directly labelled — the two scales are
+        independent, so a crossing means nothing and no value is ever
+        read off an axis by eye. The left (bar) axis always starts at 0
+        (a truncated bar lies about the volumes); the right (line) axis
+        takes a nice floor like a line chart (a 33-45% rate plotted
+        from 0 wastes two thirds of the plot and hides the movement).
+        With "highlight": i the story period keeps the accent bar and
+        an enlarged dot, every other bar goes context gray — the
+        chart-highlight rule, same as bar/funnel/slope/dumbbell; the
+        line itself stays accent throughout (it is one thread, not a
+        set of bars). Without a highlight every bar is ink and the line
+        is accent. Labels: line values are always labelled above their
+        points (the rate axis is the second read path, not the first);
+        bar values are labelled when "labels" is set or a highlight is
+        set. A line label that would hit the title row or a bar's value
+        label drops below its point, and any label landing on a bar
+        body gets a page-bg knockout behind it (the lollipop
+        precedent) — text never sits on a fill unprotected. A bar at
+        the axis max has its label moved inside the bar top, on a chip,
+        rather than into the title row."""
+        import math
+        ch = item['chart']
+        cats = [str(c) for c in ch['categories']]
+        sers = ch['series']
+        bars = [float(v) for v in sers[0]['values']]
+        line = [float(v) for v in sers[1]['values']]
+        bar_lab = str(sers[0].get('name', ''))
+        line_lab = str(sers[1].get('name', ''))
+        hl = ch.get('highlight')
+        show_bar_labels = bool(ch.get('labels', hl is not None))
+        gray_ctx = ('D9D9D9' if _lum(self.s['bg']) >= 0.25
+                    else _mix(self.s['bg'], self.s['ink'], 0.38))
+        line_col = self.s.get('line', 'D9D9D9')
+        n = len(cats)
+        # left scale: bars from 0, nice ceiling
+        hi_b = self._nice_ceil(max(bars))
+        # right scale: scatter's domain rule — a padded nice floor/ceil,
+        # 0 only when the data hugs it (never force 0 on a 33-45% rate);
+        # the pad is 5%, not scatter's 10%: the coarse 1/2/5/10 steps
+        # already round the ends, and a 10% pad pushes a max of 49 over
+        # the 50 line, after which the ceiling jumps to 100 and the line
+        # is squashed into the bottom third of the plot
+        def domain(vals):
+            lo_v, hi_v = min(vals), max(vals)
+            pad = (hi_v - lo_v) * 0.05 or 1.0
+            if lo_v >= 0:
+                lo = 0.0 if lo_v - pad <= 0 else self._nice_floor_pos(lo_v - pad)
+            else:
+                lo = self._nice_floor(lo_v - pad)
+            hi = self._nice_ceil(hi_v + pad)
+            if hi <= lo:
+                hi = lo + 1.0
+            return lo, hi
+        lo_l, hi_l = domain(line)
+        # all geometry below is plain float inches (y arrives as EMU —
+        # never re-wrap an EMU Length in Inches(), it multiplies twice)
+        y0 = y / 914400.0
+        px0, px1 = 1.30, 8.55
+        ptop, pbot = y0 + 0.55, y0 + 3.85
+        slot = (px1 - px0) / n
+        bar_w = slot * 0.55
+
+        def YB(v):
+            return pbot - v / hi_b * (pbot - ptop)
+
+        def YL(v):
+            return pbot - (v - lo_l) / (hi_l - lo_l) * (pbot - ptop)
+
+        def mid_tick(lo, hi):
+            m = (lo + hi) / 2
+            if lo == int(lo) and hi == int(hi) and m != int(m):
+                r = math.floor(m + 0.5)
+                if lo < r < hi:
+                    return float(r)
+            return m
+
+        drawn, labels = [], []
+        # axes: hairlines on the plot's left, right and bottom edges (no grid)
+        add_rect(slide, Inches(px0), Inches(ptop), Pt(0.75),
+                 Inches(pbot - ptop), line_col)
+        add_rect(slide, Inches(px1), Inches(ptop), Pt(0.75),
+                 Inches(pbot - ptop), line_col)
+        add_rect(slide, Inches(px0), Inches(pbot), Inches(px1 - px0),
+                 Pt(0.75), line_col)
+        # ticks: lo / mid / hi per axis (the unit lives in the axis title)
+        for v in (0.0, mid_tick(0.0, hi_b), hi_b):
+            add_text(slide, Inches(px0 - 0.68), Inches(YB(v) - 0.13),
+                     Inches(0.6), Inches(0.26),
+                     [{'text': f"{v:g}", 'size': 10, 'color': self.s['muted'],
+                       'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
+                       'align': PP_ALIGN.RIGHT}], align=PP_ALIGN.RIGHT,
+                     anchor=MSO_ANCHOR.MIDDLE)
+        for v in (lo_l, mid_tick(lo_l, hi_l), hi_l):
+            add_text(slide, Inches(px1 + 0.08), Inches(YL(v) - 0.13),
+                     Inches(0.6), Inches(0.26),
+                     [{'text': f"{v:g}", 'size': 10, 'color': self.s['muted'],
+                       'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
+                       'align': PP_ALIGN.LEFT}], align=PP_ALIGN.LEFT,
+                     anchor=MSO_ANCHOR.MIDDLE)
+        # axis titles: left title over the left axis, right title over
+        # the right axis — placement alone says which axis is which
+        add_text(slide, Inches(px0 - 0.68), Inches(y0 + 0.08), Inches(3.5),
+                 Inches(0.26),
+                 [{'text': bar_lab, 'size': 11, 'color': self.s['muted'],
+                   'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
+                   'align': PP_ALIGN.LEFT}], align=PP_ALIGN.LEFT)
+        add_text(slide, Inches(px1 + 0.68 - 3.5), Inches(y0 + 0.08), Inches(3.5),
+                 Inches(0.26),
+                 [{'text': line_lab, 'size': 11, 'color': self.s['muted'],
+                   'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
+                   'align': PP_ALIGN.RIGHT}], align=PP_ALIGN.RIGHT)
+        # category labels under the axis
+        for i, c in enumerate(cats):
+            cx = px0 + slot * (i + 0.5)
+            story = hl is not None and i == hl
+            add_text(slide, Inches(cx - slot / 2), Inches(pbot + 0.06),
+                     Inches(slot), Inches(0.26),
+                     [{'text': c, 'size': 11, 'bold': story,
+                       'color': self.s['ink'] if story else self.s['muted'],
+                       'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
+                       'align': PP_ALIGN.CENTER}], align=PP_ALIGN.CENTER)
+        # bars
+        bar_tops = []
+        for i, v in enumerate(bars):
+            cx = px0 + slot * (i + 0.5)
+            story = hl is not None and i == hl
+            if hl is not None and not story:
+                col = gray_ctx
+            elif story:
+                col = self.s['accent']
+            else:
+                col = self.s['ink']
+            top = YB(v)
+            bar_tops.append(top)
+            if pbot - top > 0.01:  # float inches here — not Pt(1) (EMU)
+                bar = add_rect(slide, Inches(cx - bar_w / 2), Inches(top),
+                               Inches(bar_w), Inches(pbot - top), col)
+                drawn.append(bar)
+        # line: connectors first (under the dots), then dots
+        pts = [(px0 + slot * (i + 0.5), YL(v)) for i, v in enumerate(line)]
+        for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+            conn = slide.shapes.add_connector(
+                MSO_CONNECTOR.STRAIGHT,
+                Inches(x1), Inches(y1), Inches(x2), Inches(y2))
+            conn.line.color.rgb = C(self.s['accent'])
+            conn.line.width = Pt(2.75)
+            conn.shadow.inherit = False
+            drawn.append(conn)
+        for i, (cx, cy) in enumerate(pts):
+            story = hl is not None and i == hl
+            d = 0.18 if story else 0.13
+            dot = slide.shapes.add_shape(
+                MSO_SHAPE.OVAL, Inches(cx - d / 2), Inches(cy - d / 2),
+                Inches(d), Inches(d))
+            dot.fill.solid()
+            dot.fill.fore_color.rgb = C(self.s['accent'])
+            dot.line.fill.background()
+            dot.shadow.inherit = False
+            drawn.append(dot)
+        # label positions first, then draw: a bar at the axis max pushes
+        # its label inside the bar top, and a line label sharing that
+        # slot drops below the inside label rather than over it
+        LW, LH = 0.95, 0.26
+        line_ly = []
+        for i, v in enumerate(line):
+            cx, cy = pts[i]
+            above = True
+            if cy - 0.30 < ptop + 0.02:
+                above = False
+            elif show_bar_labels and bar_tops[i] - 0.24 < cy < bar_tops[i] + 0.28:
+                above = False
+            line_ly.append(cy - 0.30 if above else cy + 0.04)
+        bar_ly, bar_inside = [], []
+        for i, v in enumerate(bars):
+            top = bar_tops[i]
+            inside = show_bar_labels and top - 0.28 < ptop + 0.02
+            bar_inside.append(inside)
+            bar_ly.append(top + 0.04 if inside else top - 0.28)
+            if inside and abs(line_ly[i] - (top + 0.04)) < LH:
+                line_ly[i] = top + 0.34
+        for i, v in enumerate(line):
+            cx, cy = pts[i]
+            story = hl is not None and i == hl
+            vtxt = f"{v:g}"
+            ly = line_ly[i]
+            # knockout: the label sits on a bar body whenever its box
+            # dips below the bar top — a chip of page bg behind the text
+            if ly < pbot and ly + LH > bar_tops[i]:
+                kw = min(0.95, 0.16 + 0.11 * len(vtxt))
+                knock = add_rect(slide, Inches(cx - kw / 2), Inches(ly),
+                                 Inches(kw), Inches(LH), self.page_bg(item))
+                drawn.append(knock)
+            lbox = add_text(slide, Inches(cx - LW / 2), Inches(ly),
+                            Inches(LW), Inches(LH),
+                            [{'text': vtxt, 'size': 11.5, 'bold': story,
+                              'color': self.s['ink'], 'font': self.s['body_font'],
+                              'ea': self.s.get('ea_font'), 'align': PP_ALIGN.CENTER}],
+                            align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
+            labels.append(lbox)
+        if show_bar_labels:
+            for i, v in enumerate(bars):
+                cx = px0 + slot * (i + 0.5)
+                story = hl is not None and i == hl
+                vtxt = f"{v:g}"
+                ly = bar_ly[i]
+                if bar_inside[i]:
+                    kw = min(0.95, 0.16 + 0.11 * len(vtxt))
+                    knock = add_rect(slide, Inches(cx - kw / 2), Inches(ly),
+                                     Inches(kw), Inches(LH), self.page_bg(item))
+                    drawn.append(knock)
+                lbox = add_text(slide, Inches(cx - LW / 2), Inches(ly),
+                                Inches(LW), Inches(LH),
+                                [{'text': vtxt, 'size': 11, 'bold': story,
+                                  'color': self.s['ink'], 'font': self.s['body_font'],
+                                  'ea': self.s.get('ea_font'), 'align': PP_ALIGN.CENTER}],
+                                align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
+                labels.append(lbox)
+        self.anim_step(*drawn, effect='fade', dur=0.6, delay=0.1)
+        self.anim_step(*labels, effect='fade', dur=0.4, delay=0.2)
+
     def _waterfall(self, slide, item, y):
         """Waterfall / bridge chart: a start total bridged to an end total
         by signed steps — the bridge chart (diagram-design's waterfall:
@@ -2228,6 +2456,10 @@ class Deck:
             return
         if ch.get('type') == 'scatter':
             self._scatter(slide, item, y)
+            self._data_tail(slide, item)
+            return
+        if ch.get('type') == 'combo':
+            self._combo(slide, item, y)
             self._data_tail(slide, item)
             return
         cd = CategoryChartData()

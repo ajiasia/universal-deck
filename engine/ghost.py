@@ -72,12 +72,12 @@ def evidence_anchor(s):
         cats = ch.get('categories', [])
         sers = ch.get('series', [])
         # highlight 指类别序号的图型：funnel（阶段）、waffle / composition /
-        # donut / lollipop / scatter（份、类别、点）、waterfall（步骤）；
-        # 其余图型（bar / line / slope / dumbbell）指系列序号。
+        # donut / lollipop / scatter（份、类别、点）、waterfall（步骤）、
+        # combo（时点）；其余图型（bar / line / slope / dumbbell）指系列序号。
         anchor = ''
         if isinstance(hi, int) and ch.get('type') in (
                 'funnel', 'waffle', 'composition', 'donut', 'lollipop',
-                'scatter', 'waterfall'):
+                'scatter', 'waterfall', 'combo'):
             target = cats[hi] if hi < len(cats) else ''
             anchor = f"图表高亮：{_short(str(target))}" if target else ''
         elif isinstance(hi, int) and sers and hi < len(sers):
