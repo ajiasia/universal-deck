@@ -291,24 +291,45 @@ def pic_fill_shape(slide, img_path, mask, x, y, w, h, rot=0, alt=''):
     return shp
 
 
+def cover_crop(pic, iw, ih, slot_w, slot_h):
+    """Cover-fit a placed picture into its slot by cropping, never by
+    stretching: the overflow axis is trimmed evenly from both sides, so
+    the subject must live near the center (METHOD「配图方向」safe zone).
+    slot_w/slot_h in inches (any common unit works — only the aspect
+    is read)."""
+    target, r = slot_w / slot_h, iw / ih
+    if r > target:  # too wide: crop left/right
+        crop = (1 - target / r) / 2
+        pic.crop_left = crop
+        pic.crop_right = crop
+    elif r < target:  # too tall: crop top/bottom
+        crop = (1 - r / target) / 2
+        pic.crop_top = crop
+        pic.crop_bottom = crop
+
+
 def duotone_path(src, ink_hex, bg_hex):
     """Map a photo's luminance onto the style's ink->bg ramp (Sander's
-    recolor-to-palette trick), cached in /tmp by content key."""
+    recolor-to-palette trick), cached in /tmp by content key. The map
+    runs on luminance, not per channel: per-channel point() on a
+    neutral ramp (ink 111111 -> bg FFFFFF) is near-identity and the
+    "duotone" kept the photo's colors (v1.38.0 fix). On a dark-ground
+    style ink is the light token, so the ramp inverts the photo —
+    lint warns; see METHOD「配图方向」."""
     import hashlib, tempfile
     from PIL import Image as PILImage
     src = Path(src)
-    key = hashlib.md5(f'{src}|{ink_hex}|{bg_hex}|{src.stat().st_mtime}'.encode()
-                      ).hexdigest()[:12]
+    key = hashlib.md5(f'{src}|{ink_hex}|{bg_hex}|{src.stat().st_mtime}|lum'
+                      .encode()).hexdigest()[:12]
     out = Path(tempfile.gettempdir()) / f'ud-duotone-{key}.jpg'
     if out.exists():
         return out
     ik = [int(ink_hex[i:i + 2], 16) for i in (0, 2, 4)]
     bgc = [int(bg_hex[i:i + 2], 16) for i in (0, 2, 4)]
-    lut = []
-    for chn in range(3):
-        lut += [round(ik[chn] + (bgc[chn] - ik[chn]) * v / 255)
-                for v in range(256)]
-    PILImage.open(src).convert('RGB').point(lut).save(out, quality=88)
+    gray = PILImage.open(src).convert('L')
+    chans = [gray.point([round(ik[c] + (bgc[c] - ik[c]) * v / 255)
+                         for v in range(256)]) for c in range(3)]
+    PILImage.merge('RGB', chans).save(out, quality=88)
     return out
 
 
@@ -3308,6 +3329,11 @@ class Deck:
             else:
                 pic = slide.shapes.add_picture(str(img_path), Inches(6.1), y + Inches(0.15),
                                                width=Inches(6.3), height=Inches(4.3))
+                try:  # cover-crop like image-full; never stretch a photo
+                    from PIL import Image as _PILImage
+                    cover_crop(pic, *_PILImage.open(img_path).size, 6.3, 4.3)
+                except Exception:
+                    pass
                 if tilt:
                     pic.rotation = tilt
                 set_alt(pic, item.get('caption') or item.get('title', ''))
@@ -3349,15 +3375,7 @@ class Deck:
                 img_path = duotone_path(img_path, self.s['ink'], self.s['bg'])
             iw, ih = PILImage.open(img_path).size
             pic = slide.shapes.add_picture(str(img_path), 0, 0, EMU_W, EMU_H)
-            target, r = EMU_W / EMU_H, iw / ih
-            if r > target:  # too wide: crop left/right (cover-fit, no stretch)
-                crop = (1 - target / r) / 2
-                pic.crop_left = crop
-                pic.crop_right = crop
-            elif r < target:  # too tall: crop top/bottom
-                crop = (1 - r / target) / 2
-                pic.crop_top = crop
-                pic.crop_bottom = crop
+            cover_crop(pic, iw, ih, EMU_W, EMU_H)
             set_alt(pic, item.get('title', ''))
         ov = add_rect(slide, 0, 0, EMU_W, EMU_H, '000000')
         darkness = max(0, min(90, int(item.get('overlay', 55))))

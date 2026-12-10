@@ -71,7 +71,7 @@ python3 engine/render_regression.py
 
 ```
 SKILL.md          agent 入口：铁律、工作流、选风格表
-METHOD.md         方法论：网格、字号下限、图表选型、色盲检验、讲义/打印、逐页自检
+METHOD.md         方法论：网格、字号下限、图表选型、色盲检验、讲义/打印、配图方向、逐页自检
 engine/           build_pptx.py（渲染）· motion.py（转场/动画注入）· lint.py（门禁）· plan.py（版式规划）· data_pipeline.py（Excel/CSV 绑定展开）· brand.py（客户 VI 层）· render_regression.py（全量渲染回归）
 styles/<name>/    STYLE.md（纪律）+ style.json（token）
 examples/business/  样例：deck.json + facts.json + plan.json

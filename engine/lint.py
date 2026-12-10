@@ -12,7 +12,11 @@ P1 (warn): generic (non-assertion) titles, anti-slop phrases, missing speaker no
            same layout on consecutive slides (AI-flavor monotony), image not
            registered in assets.json, CC image without attribution credit,
            mixed number formats across the deck (thousands separators, units,
-           decimal places, minus signs, percent writing).
+           decimal places, minus signs, percent writing), photo direction
+           (effective resolution under the floor, cover-crop discarding most
+           of the frame, oversized embedded file, EXIF rotation not baked,
+           duotone inverting on a dark-ground style, image page without a
+           caption).
 
 Usage: python3 engine/lint.py <project_dir> [--style <name>]
 Exit code 1 when any P0 fails.
@@ -259,6 +263,80 @@ def check_number_format(deck):
     if NUMFMT_FULLWIDTH.search(text):
         out.append("deck: 数字格式：出现全角数字（如 １２８）——全册用半角"
                    "数字，见 METHOD「数字格式」")
+    return out
+
+
+# Photo direction (v1.38.0, METHOD「配图方向」): the judgment half (does the
+# picture earn its page, temperature against the tokens, gaze and quiet
+# zones) stays in review; what lint can measure is the slot geometry.
+# Every photo slot cover-crops from the center (never stretches), so a
+# photo's effective resolution is min(iw/slot_w, ih/slot_h) and the crop
+# discards 1 - min(ia/sa, sa/ia) of the frame. Floors are P1, not P0:
+# a soft or heavily cropped photo is a quality call the author may own,
+# unlike a missing file or an unusable license above.
+PHOTO_SLOTS = {  # layout -> (slot width in, slot height in), builder geometry
+    'image': (6.3, 4.3),
+    'image-full': (13.333, 7.5),
+    'statement': (4.35, 4.35),
+}
+PHOTO_MIN_PPI = 120        # projection floor; ~150 for print/zoom (METHOD)
+PHOTO_MAX_CROP = 0.50      # cover-crop discarding over half the frame
+PHOTO_MAX_BYTES = 6 * 1024 * 1024  # embedded as-is; the .pptx carries it
+
+
+def check_photo(tag, proj, img, lay, style, duotone=False):
+    """P1 photo-direction checks for one photo slot. SVG is vector and
+    exempt; a missing file already drew its P0 in the provenance gate."""
+    out = []
+    path = proj / img
+    if not path.exists() or path.suffix.lower() == '.svg':
+        return out
+    sw, sh = PHOTO_SLOTS[lay]
+    try:
+        from PIL import Image as PILImage
+        with PILImage.open(path) as im:
+            iw, ih = im.size
+            try:
+                orient = im.getexif().get(274)
+            except Exception:
+                orient = None
+    except Exception:
+        return [f"{tag}: photo {img} cannot be read as an image "
+                f"(dimensions unknown) — replace it with a readable "
+                f"JPEG/PNG; the builder will fail on this file"]
+    if orient and orient != 1:
+        out.append(f"{tag}: photo {img} carries EXIF orientation {orient} — "
+                   f"bake the rotation into the pixels; renderers disagree "
+                   f"on EXIF and the duotone path strips it")
+        if orient in (5, 6, 7, 8):
+            iw, ih = ih, iw  # intended display geometry
+    ppi = min(iw / sw, ih / sh)
+    if ppi < PHOTO_MIN_PPI:
+        out.append(f"{tag}: photo {img} is {iw}x{ih} in a {sw:.1f}x{sh:.1f}in "
+                   f"slot = {ppi:.0f} ppi effective (floor {PHOTO_MIN_PPI}; "
+                   f"supply at least {int(sw * PHOTO_MIN_PPI + 0.5)}x"
+                   f"{int(sh * PHOTO_MIN_PPI + 0.5)}px) — it will soften on "
+                   f"projection and in print, see METHOD「配图方向」")
+    ia, sa = iw / ih, sw / sh
+    discard = 1 - min(ia / sa, sa / ia)
+    if discard > PHOTO_MAX_CROP:
+        out.append(f"{tag}: photo {img} aspect {ia:.2f} in a {sa:.2f} slot — "
+                   f"the center cover-crop discards {discard:.0%} of the "
+                   f"frame; pre-crop around the subject or pick a photo "
+                   f"closer to the slot aspect")
+    size = path.stat().st_size
+    if size > PHOTO_MAX_BYTES:
+        out.append(f"{tag}: photo {img} is {size / 1048576:.1f} MB and "
+                   f"embeds as-is — resize to about twice the slot pixels "
+                   f"({int(sw * 240)}x{int(sh * 240)}px is plenty) and save "
+                   f"JPEG q80-88; PNG is for transparency and line art")
+    if duotone and lum(style['bg']) < lum(style['ink']):
+        # duotone maps luminance onto ink->bg; on a dark-ground style ink
+        # is the light token, so dark areas render light — a negative.
+        out.append(f"{tag}: duotone on a dark-ground style inverts the "
+                   f"photo (dark areas map to the light ink token) — drop "
+                   f"duotone here or rebuild in a light style, see "
+                   f"METHOD「配图方向」")
     return out
 
 
@@ -1498,6 +1576,19 @@ def lint(project, style_name):
                                   f"CC-BY / CC-BY-SA / free-commercial)")
                     elif lic in CREDIT_LICENSES and not reg.get('credit'):
                         p1.append(f"{tag}: {lic.upper()} image without attribution credit: {img}")
+        # photo direction: measurable slot geometry (resolution floor,
+        # crop loss, embedded weight, EXIF, duotone inversion) — P1 only,
+        # and it applies to the user's own photos too: user_data exempts
+        # provenance marking, not a soft picture. The caption is the
+        # relevance receipt on an evidence page (and its alt text).
+        if lay in PHOTO_SLOTS and s.get('image'):
+            p1.extend(check_photo(tag, proj, s['image'], lay, style,
+                                  duotone=bool(s.get('duotone'))))
+            if lay == 'image' and not s.get('caption'):
+                p1.append(f"{tag}: image page without a caption — name what "
+                          f"the picture proves (it is also the alt text); a "
+                          f"photo that needs no caption is decoration, see "
+                          f"METHOD「配图方向」")
 
         text = all_text(s)
         for ph in PLACEHOLDERS:

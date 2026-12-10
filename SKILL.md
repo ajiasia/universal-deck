@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.37.0
+version: 1.38.0
 license: MIT
 ---
 
@@ -43,7 +43,10 @@ license: MIT
 7. **图片必须有来源**：取图优先级——用户自备 > 文生图生成 > 明确免费商用
    图库（Wikimedia Commons / Openverse / Unsplash / Pexels 等）。每张图登记
    `assets.json`（source / license，CC 类还要 credit 署名）；来源不明的网图
-   一律不许扒进 deck。用户自己的图片在 user_data 页豁免登记。
+   一律不许扒进 deck。用户自己的图片在 user_data 页豁免登记。选图判断
+   （职务/构图/色调/双色调边界）见 METHOD「配图方向」；lint 以 P1 查
+   可测的一半：有效分辨率 <120 ppi、居中裁切丢弃过半画面、单文件
+   >6 MB、EXIF 旋转未烘焙、深底风格双色调反转、图文页缺图注。
 
 ## 工作流
 
@@ -59,7 +62,7 @@ license: MIT
       尽量写结构化对象 {purpose, points≤5, transition, seconds}，seconds
       汇总就是全场时长预算，超预算先砍页再砍字
 - [ ] 3. 登记 facts.json：引用的外部数字写清 value / display / source；用户提供的数据标 user_data 豁免，不登记不标注。数据在 Excel/CSV 里时走数据管道（见下「数据管道」）：deck 顶层 `data.files` 登记工作簿，图表/表格/KPI 用 data_ref/value_ref 绑单元格，不手抄数字进 JSON
-- [ ] 3b. 登记 assets.json：每张配图写清 source / license（见铁律 7）；没有图先按优先级取图，不许用来源不明的网图
+- [ ] 3b. 登记 assets.json：每张配图写清 source / license（见铁律 7）；没有图先按优先级取图，不许用来源不明的网图；选图按 METHOD「配图方向」——先定职务（证据/氛围/人物/标志），主体进中央裁切安全区，图注写清具体所指
 - [ ] 4. 选风格：按信号自动推荐（见下表）；拿不准就用同 1 页内容出 3 种样张让用户挑
 - [ ] 5. 规划：engine/plan.py 生成 plan.json，容量超限在大纲阶段就换版式
 - [ ] 6. 构建：engine/build_pptx.py 生成 .pptx（可 --gallery 一次出全部 24 种）；
@@ -194,7 +197,11 @@ surface2）：面板/表带在 surface 页上自动升一档、附录页整页�
 surface2 只承载 ink/accent、不承载 muted 小字、不整页铺，浅色风格无此
 token；`image-full` 是全幅图 + 渐变暗叠层 + 大字的电影感章节页，
 图会被 cover-fit 裁切铺满不拉伸，`overlay` 是叠层底部浓度（默认 55），
-`duotone: true` 可把照片按风格色双色调重着色；data 图表用
+`duotone: true` 可把照片按风格 ink→bg 双色调重着色（只给氛围页；
+深底风格上会反转成负片，lint 报 P1，见 METHOD「配图方向」）；
+照片槽位一律居中 cover 裁切、永不拉伸（`image` 6.3×4.3 in、
+`image-full` 13.33×7.5 in、`statement` 方形 4.35 in），有效分辨率
+下限 120 ppi（全幅至少 1600×900），`image` 页必须写 caption；data 图表用
 `"highlight": 序号` 把非故事系列灰化（见 METHOD「图表叙事」）。
 占比构成用 `"type": "waffle"`：10×10 点阵，一格=1%，类别 2–5 份、值须为
 整数且合计 100（单类别时值是单个百分比，其余格留灰）；可加 `"icon":
@@ -452,7 +459,7 @@ Tabler 单线、单色随风格变。
 | 一句观点 / 原话引用 | `quote` | 必须带 attribution，无出处不引 |
 | 精确数值查阅（预算、清单） | `table` | 查阅型内容才进表格，叙事型别进 |
 | 行×列都是数字、要一眼看到哪格高哪格低（区域×指标、季度×渠道） | `table` + `heat` | 底色深浅 ∝ 数值、同色相单调刻度、数字仍是墨字；每列单位不同时逐列归一（缺省），同单位列才共用一把刻度；highlight 只讲故事行，其余行不动 |
-| 一张图 + 解读 | `image` | 图是证据，文字只做解读；可 mask 成自由形状 |
+| 一张图 + 解读 | `image` | 图是证据，文字只做解读，caption 写清图中具体所指；可 mask 成自由形状；选图见 METHOD「配图方向」 |
 | 一个词 / 数字 / 年份就是全部主张 | `statement` | 巨字承重页：转折、宣言、目标页专用 |
 | 整本 deck 的结论 + 支撑 + 动作（一页总览，放最前面） | `exec-summary` | 结论句 30pt 置顶、三条支撑（短标题 + 一句证据）编号排开、底部 accent 短杠引出 1–2 条动作；每本 deck 至多 1 页；不是目录、不是 statement（statement 是一句宣言，exec-summary 是结论 + 证据 + 动作） |
 | 附录分节 / 备份数据（备查，不进演讲） | `appendix` 分节页 + `"appendix": true` | 分节页列附录目录（自动编号 A-1…）；附录页脚标 A-N、正文页脚写「详见附录 A-N」；附录 table 可到 12 行、bullets 可到 8 条，但仍须带 source；附录不进 ghost 主标题链 |
