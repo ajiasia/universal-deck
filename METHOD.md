@@ -127,6 +127,51 @@ ghost 给每页抽一行「证据锚点」：有结论条先取结论条，否�
 - 检验面与数字出处探针一致：只扫页面正文（source 行与讲稿备注不进），
   一处混排整册报一条 P1，附错例写法，修法是按上表统一其中一种。
 
+## 色盲检验（多类别图型的系列色可分性，audit_color --cvd 自检）
+
+颜色是分类的唯一依据时，色盲读者能不能分开，全凭两色在模拟后的色差。
+检验不读渲染图——多类别图型的配色由 builder 的调色板规则完全决定，
+所以直接按 builder 真正画的颜色算：`engine/audit_color.py <风格> --cvd
+--deck <deck.json>`（可 `--page N` 只查一页、`--deficiency protanopia |
+deuteranopia | tritanopia` 只查一档），默认全册数据页 × 三档。
+
+- **模拟**：Machado 等 2009 的标准模拟矩阵（protanopia / deuteranopia /
+  tritanopia 三档，红绿两档是重点、蓝黄一档也要有），在线性 sRGB 空间做
+  矩阵变换，再转回 sRGB。
+- **度量**：模拟后的颜色两两算 CIEDE2000 色差 ΔE00。**ΔE00 < 10 是撞色，
+  10–15 是勉强**（并排可分，小色块/小字号下易混）。阈值依据：人眼恰可察
+  觉差约 2.3，但图表色块小、扫读一眼过，门槛须远高于 JND；全 23 风格实测
+  校准——highlight 图型的 accent 与退灰（见下）三档下最低 19.6，留足余量；
+  ink 与 muted 这对工作用中性色最低 10.9，刚好压线不误报。
+- **检验对象**：builder 真正用多色区分的图型——无 highlight 的 waffle /
+  slope / composition / 多系列 bar·hbar·line（调色板 accent/ink/muted/
+  accent2 轮用）；accent+灰的 highlight 图型（funnel/donut/scatter/combo/
+  lollipop/dumbbell 与带 highlight 的上述图型）只比 accent 与退灰一对，
+  按明度可分，三档全过。waterfall 的增/减/总量三色（accent/muted/ink）
+  也进检验，但方向与直标另有编码。heat 表不在检验内：同色相单调刻度，
+  数字永远是墨字，颜色不担身份。
+- **highlight 的页不误报**：有 highlight 时非故事类全退成同一档退灰是
+  有意为之，检验只比「故事 vs 其他」这一对，不拿退灰类之间互比。
+- **直标兜底分两档**：撞色先看该图型有没有直标——slope/donut/scatter/
+  dumbbell/waterfall/funnel 每点每段都直标名或值，颜色撞了仍可读（报告
+  写「直标兜底」，修不修由人定）；waffle 与多系列 bar·line 的身份只靠
+  图例色块、composition 的细段只靠图例，撞了必须改（报告写「须改色」）。
+- **替代建议**：首选给图加 highlight（故事类留 accent、其余退灰，本 skill
+  的标准做法）；其次减类别数（4 份以上才轮到调色板第 4 色）；或换风格。
+  同色相深浅刻度是 heat 表的路子，不套给分类图——分类靠色相区分，改走
+  深浅等于换一套编码。
+- **实测结论（示例 deck，2026-12-10）**：11 种风格全过；无 highlight 的
+  waffle 第 9 页在 5 种风格撞色——deep-teal accent~ink
+  protanopia 8.8（正常视力下也只有 9.6，深青与深墨本就难分）、emerald-
+  velvet accent~ink deuteranopia 6.6、doc-clean 与 fintech-clean accent~
+  muted deuteranopia 4.7 / 3.9、deep-surf accent~muted protanopia 7.3，
+  dumbbell 第 20 页的前/后值是同一对 accent~muted；另有 8 种风格落在
+  10–15 的勉强带（含 fintech-clean，它两项都有）。调色板本身有个旧账：14 种风格的 accent2 与 ink 是同
+  一个色（无独立 accent2），无 highlight 的 4 份构成第 2 与第 4 份同色复
+  用（ΔE00=0.0，连正常视力也分不开）；consulting-navy 的 accent 与
+  accent2 只在 tritanopia 下撞到 3.1，红绿两档只到勉强。以上都是审计报
+  告、不是门禁：撞色的页要么已有直标兜底，要么加 highlight 即解。
+
 ## 图表选型表
 
 | 要表达的 | 用 | 不要用 |
@@ -611,6 +656,10 @@ lint 是确定性门禁，抓不住语义问题——论证跳跃、页面自相
 - **数字格式**：lint 的数字格式 P1（千分位、单位、小数位、负数、百分比写法
   混排）须清零再交——混排不是风格问题，是同一份 deck 里同一类数字两种
   写法，读者会以为是两个口径（见「数字格式」）。
+- **色盲检验**：多类别无 highlight 的图表页（waffle / composition / 多系列
+  bar·line）跑 `audit_color.py --cvd`，撞色（ΔE00 < 10）的页加 highlight
+  或换风格，直标兜底的页（slope / donut / scatter / dumbbell / waterfall）
+  可留（见「色盲检验」）。这是审计建议、不是门禁。
 - **对照破功条件**：每个风格在自己的 STYLE.md 末尾声明了「破功条件」
   （锚点式 Breaks if 写法）——底色温度、字体类别、
   accent 用法、排版系统里哪些一变就算跑偏本风格。评审任何一档都要拿

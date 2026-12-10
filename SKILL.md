@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.26.0
+version: 1.27.0
 license: MIT
 ---
 
@@ -75,6 +75,9 @@ license: MIT
       thorough 全量
       复核。评审意见用 METHOD「评审词汇」（critique/audit/polish/bolder/
       quieter/clarify/colorize/distill）+ 页码 + 元素落点，不许说空话。
+      多类别无 highlight 的图表页（waffle / composition / 多系列 bar·line）
+      另跑色盲检验（见「命令」），撞色（ΔE00 < 10）加 highlight 或换风格，
+      直标兜底的页可留（见 METHOD「色盲检验」）。
       评审不过不交付
 - [ ] 9. 交付：.pptx + 一句话说明（风格、页数、数字出处、还差什么素材）
 ```
@@ -467,6 +470,10 @@ python3 engine/build_pptx.py <project> --style <name> --motion on   # 动画版�
 python3 engine/build_pptx.py <project> --gallery       # 23 种风格各出一份，供挑风格
 python3 engine/audit_color.py <name> <slide-png-dir> --deck <project>/deck.json
                                                        # 60-30-10 像素实测（自检，非门禁）
+python3 engine/audit_color.py <name> --cvd --deck <project>/deck.json
+                                                       # 色盲检验：Machado 三档模拟 + CIEDE2000，
+                                                       # 查多类别图型的系列色可分性（自检，非门禁；
+                                                       # --page N / --deficiency <档> 可单查）
 ```
 
 ## 反 AI 味清单（交付前自问）
