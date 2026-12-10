@@ -818,6 +818,109 @@ def lint(project, style_name):
             p0.append(f"{tag}: agenda items > {cap['items']}")
         if lay in ('data', 'funnel'):
             ch = s.get('chart', {})
+            if ch.get('annotations') is not None:
+                # annotation layer (v1.40.0): band / bracket / callout —
+                # the pointing commentary beyond direct labels. Only on
+                # the categorical-x charts whose geometry the engine
+                # owns (bar/line/combo/waterfall); at most 3 per chart,
+                # at most 2 callouts, bands and brackets never overlap
+                # (two tints / two bracket rows read as a second chart),
+                # accent only via one "story" annotation. Text caps
+                # keep commentary a phrase, not a paragraph — the
+                # explanation belongs in side/takeaway. Numbers in
+                # annotation text are claims: the provenance probe
+                # below already sees them.
+                anns = ch['annotations']
+                ctype = ch.get('type', 'bar')
+                ncats = len(ch.get('categories', []))
+                if ctype not in ('bar', 'column', 'line', 'combo',
+                                 'waterfall'):
+                    p0.append(f"{tag}: annotations are not supported on "
+                              f"'{ctype}' charts — band/bracket/callout "
+                              f"need a categorical x axis (bar/line/"
+                              f"combo/waterfall); put the commentary in "
+                              f"side/takeaway instead")
+                if not isinstance(anns, list) or not anns:
+                    p0.append(f"{tag}: annotations must be a non-empty list")
+                    anns = []
+                if len(anns) > 3:
+                    p0.append(f"{tag}: {len(anns)} annotations > 3 — one "
+                              f"chart, one message; keep the pointing "
+                              f"that earns its place")
+                spans = {'band': [], 'bracket': []}
+                n_callout = n_story = 0
+                for ai, a in enumerate(anns):
+                    if not isinstance(a, dict):
+                        p0.append(f"{tag}: annotation {ai} is not an object")
+                        continue
+                    kind = a.get('kind')
+                    if kind not in ('band', 'bracket', 'callout'):
+                        p0.append(f"{tag}: annotation {ai} kind {kind!r} "
+                                  f"is not band/bracket/callout")
+                        continue
+                    allowed = {'kind', 'text', 'story'} | (
+                        {'at'} if kind == 'callout' else {'from', 'to'})
+                    for k in sorted(set(a) - allowed):
+                        p0.append(f"{tag}: annotation {ai} has unknown "
+                                  f"key '{k}' (a typo would silently "
+                                  f"not draw)")
+                    text = a.get('text')
+                    cap_text = 20 if kind == 'callout' else 12
+                    if not isinstance(text, str) or not text.strip():
+                        p0.append(f"{tag}: annotation {ai} ({kind}) needs "
+                                  f"text — an unlabelled band/bracket/"
+                                  f"leader points at nothing")
+                    elif len(text) > cap_text:
+                        p0.append(f"{tag}: annotation {ai} ({kind}) text "
+                                  f"{len(text)} chars > {cap_text} — "
+                                  f"commentary is a phrase; the sentence "
+                                  f"belongs in side/takeaway")
+                    if 'story' in a and not isinstance(a['story'], bool):
+                        p0.append(f"{tag}: annotation {ai} story must be "
+                                  f"true/false")
+                    elif a.get('story'):
+                        n_story += 1
+
+                    def _idx(v):
+                        return isinstance(v, int) and not isinstance(v, bool)
+                    if kind == 'callout':
+                        n_callout += 1
+                        at = a.get('at')
+                        if not _idx(at) or not 0 <= at < ncats:
+                            p0.append(f"{tag}: annotation {ai} callout at "
+                                      f"{at!r} outside the categories "
+                                      f"(0-{ncats - 1})")
+                    else:
+                        i, j = a.get('from'), a.get('to')
+                        if not _idx(i) or not _idx(j) or \
+                                not 0 <= i <= j < ncats:
+                            p0.append(f"{tag}: annotation {ai} {kind} "
+                                      f"from {i!r} to {j!r} is not a "
+                                      f"valid category span (0-{ncats - 1}, "
+                                      f"from <= to)")
+                        else:
+                            if kind == 'bracket' and i == j:
+                                p0.append(f"{tag}: annotation {ai} bracket "
+                                          f"covers one category — a "
+                                          f"bracket groups a span; point "
+                                          f"at one category with a callout")
+                            for (pi, pj) in spans[kind]:
+                                if i <= pj and pi <= j:
+                                    p0.append(f"{tag}: {kind} annotations "
+                                              f"overlap ({pi}-{pj} and "
+                                              f"{i}-{j}) — overlapping "
+                                              f"{kind}s read as a second "
+                                              f"chart; merge or drop one")
+                            spans[kind].append((i, j))
+                if n_callout > 2:
+                    p0.append(f"{tag}: {n_callout} callouts > 2 — leaders "
+                              f"everywhere is a diagram, not a chart; "
+                              f"keep the two points that carry the story")
+                if n_story > 1:
+                    p1.append(f"{tag}: {n_story} story annotations — "
+                              f"accent marks one story; the rest stay "
+                              f"muted or the accent stops meaning "
+                              f"anything")
             if ch.get('type') == 'waffle':
                 # waffle: one whole drawn as 100 cells — its own discipline:
                 # exactly 1 series, 1-5 categories, whole-number percents,

@@ -125,6 +125,22 @@ def add_rect(slide, x, y, w, h, fill, line=None):
     return sp
 
 
+def _no_shadow(shape):
+    """Kill the theme drop shadow LibreOffice puts on plain rectangles
+    (shadow.inherit=False is not enough there) — annotation knockout
+    chips must read as flat page-bg, never as floating cards."""
+    spPr = shape._element.spPr
+    for el in spPr.findall(qn('a:effectLst')):
+        spPr.remove(el)
+    spPr.append(parse_xml(f'<a:effectLst {nsdecls("a")}/>'))
+    style = shape._element.find(qn('p:style'))
+    if style is not None:
+        ref = style.find(qn('a:effectRef'))
+        if ref is not None:
+            ref.set('idx', '0')
+    return shape
+
+
 def set_fill_alpha(shape, opacity_pct):
     """Set a solid fill's opacity (0-100) via a:alpha — python-pptx has no API
     for fill transparency; used for image overlays / blended backgrounds."""
@@ -1201,6 +1217,160 @@ class Deck:
                          [{'text': f"↓ {pct}%", 'size': 11, 'color': self.s['muted'],
                            'font': self.s['body_font'], 'ea': self.s.get('ea_font')}])
 
+    def _annotations(self, slide, item, centers, slot, top, bottom,
+                     anchors, bracket_y, phase='front', alpha=False, min_y=None):
+        """Chart annotation layer (v1.40.0): the pointing layer a
+        commercial chart uses to say *why* — beyond direct value labels.
+        chart["annotations"] is a list of at most 3 (lint gates):
+          {"kind": "band",    "from": i, "to": j, "text": "暑期旺季"}
+          {"kind": "bracket", "from": i, "to": j, "text": "上半年"}
+          {"kind": "callout", "at": i, "text": "新店开业拉动"}
+        Indices are category indices in deck order. Supported on the
+        categorical-x charts whose geometry the engine owns — bar /
+        line (native chart, plot area pinned by manualLayout when
+        annotations are present), combo, waterfall. Discipline: open
+        composition (a band is a faint tint + side hairlines, never a
+        card; bracket and leader are hairlines), muted by default and
+        accent only on the one annotation marked "story": true — the
+        highlight rule applied to commentary. Bands draw in the 'band'
+        phase (behind shape-drawn bars; over a native chart they are
+        alpha tints so the bars read through), labels / brackets /
+        callouts in the 'front' phase. All geometry is float inches:
+        centers = category centers, slot = category pitch,
+        top/bottom = plot span, anchors = per-category callout target
+        points, bracket_y = the bracket line's y (text sits above it).
+        """
+        anns = item['chart'].get('annotations') or []
+        if not anns:
+            return
+        page_bg = self.page_bg(item)
+        drawn = []
+
+        def story_col(a):
+            return self.s['accent'] if a.get('story') else self.s['muted']
+
+        if phase == 'band':
+            for a in anns:
+                if a.get('kind') != 'band':
+                    continue
+                i, j = a['from'], a['to']
+                x1, x2 = centers[i] - slot / 2, centers[j] + slot / 2
+                if alpha:  # over a native chart: tint, bars read through
+                    rect = add_rect(slide, Inches(x1), Inches(top),
+                                    Inches(x2 - x1), Inches(bottom - top),
+                                    story_col(a))
+                    set_fill_alpha(rect, 13 if a.get('story') else 8)
+                else:  # behind shape-drawn bars: opaque faint tint
+                    rect = add_rect(
+                        slide, Inches(x1), Inches(top), Inches(x2 - x1),
+                        Inches(bottom - top),
+                        _mix(page_bg, story_col(a),
+                             0.12 if a.get('story') else 0.08))
+                drawn.append(rect)
+                edge = _mix(page_bg, story_col(a), 0.55)
+                for ex in (x1, x2):
+                    drawn.append(add_rect(slide, Inches(ex), Inches(top),
+                                          Pt(0.75), Inches(bottom - top),
+                                          edge))
+            self.anim_step(*drawn, effect='fade', dur=0.5, delay=0.15)
+            return
+        # front phase: band labels, brackets, callouts
+        placed = []  # callout text boxes, for overlap staggering
+        for a in anns:
+            kind = a.get('kind')
+            text = str(a.get('text', ''))
+            col = story_col(a)
+            if kind == 'band':
+                i, j = a['from'], a['to']
+                cx = (centers[i] + centers[j]) / 2
+                tw = min(2.6, max(1.1, 0.20 * len(text) + 0.24))
+                tx = min(max(cx - tw / 2, 0.92), 9.02 - tw)
+                knock = _no_shadow(add_rect(
+                    slide, Inches(tx), Inches(top + 0.06),
+                    Inches(tw), Inches(0.28), page_bg))
+                placed.append((tx, top + 0.06, tw, 0.28))
+                drawn.append(knock)
+                drawn.append(add_text(
+                    slide, Inches(tx), Inches(top + 0.06), Inches(tw),
+                    Inches(0.28),
+                    [{'text': text, 'size': 11, 'bold': True, 'color': col,
+                      'font': self.s['body_font'],
+                      'ea': self.s.get('ea_font'),
+                      'align': PP_ALIGN.CENTER}],
+                    align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE))
+            elif kind == 'bracket':
+                i, j = a['from'], a['to']
+                x1 = centers[i] - slot / 2 + 0.06
+                x2 = centers[j] + slot / 2 - 0.06
+                drawn.append(add_rect(slide, Inches(x1), Inches(bracket_y),
+                                      Inches(x2 - x1), Pt(0.75), col))
+                for ex in (x1, x2):  # end ticks drop toward the plot
+                    drawn.append(add_rect(slide, Inches(ex),
+                                          Inches(bracket_y), Pt(0.75),
+                                          Inches(0.09), col))
+                tw = max(1.7, x2 - x1)
+                tx = min(max((x1 + x2) / 2 - tw / 2, 0.92), 9.02 - tw)
+                drawn.append(add_text(
+                    slide, Inches(tx), Inches(bracket_y - 0.31), Inches(tw),
+                    Inches(0.28),
+                    [{'text': text, 'size': 11.5, 'bold': bool(a.get('story')),
+                      'color': self.s['accent'] if a.get('story')
+                      else self.s['ink'],
+                      'font': self.s['body_font'],
+                      'ea': self.s.get('ea_font'),
+                      'align': PP_ALIGN.CENTER}],
+                    align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE))
+            elif kind == 'callout':
+                ax, ay = anchors[a['at']]
+                tw = 2.35 if len(text) > 11 else 1.85
+                th = 0.54 if len(text) > 11 else 0.30
+                tx = min(max(ax - tw / 2, 0.92), 9.02 - tw)
+                # prefer above the anchor; drop below when the anchor
+                # already sits near the plot top (a peak callout would
+                # otherwise climb into the title / bracket row)
+                above = ay - 0.42 - th >= (top - 0.42 if min_y is None
+                                           else min_y)
+                ty = ay - 0.42 - th if above else ay + 0.46
+                if not above and ty + th > bottom + 0.30:
+                    ty = max(top - 0.42, bottom + 0.30 - th)
+                for (px, py, pw, ph) in placed:  # stagger off a sibling
+                    if tx < px + pw and px < tx + tw and \
+                            ty < py + ph + 0.06 and py < ty + th + 0.06:
+                        ty = py + ph + 0.14 if py + ph + 0.14 + th <= \
+                            bottom + 0.30 else py - th - 0.14
+                placed.append((tx, ty, tw, th))
+                lx = min(max(ax, tx + 0.18), tx + tw - 0.18)
+                ly = ty + th if ty + th <= ay else ty
+                conn = slide.shapes.add_connector(
+                    MSO_CONNECTOR.STRAIGHT, Inches(ax), Inches(ay),
+                    Inches(lx), Inches(ly))
+                conn.line.color.rgb = C(col)
+                conn.line.width = Pt(1.25 if a.get('story') else 1)
+                conn.shadow.inherit = False
+                drawn.append(conn)
+                dot = slide.shapes.add_shape(
+                    MSO_SHAPE.OVAL, Inches(ax - 0.045), Inches(ay - 0.045),
+                    Inches(0.09), Inches(0.09))
+                dot.fill.solid()
+                dot.fill.fore_color.rgb = C(col)
+                dot.line.fill.background()
+                dot.shadow.inherit = False
+                drawn.append(dot)
+                drawn.append(_no_shadow(add_rect(
+                    slide, Inches(tx - 0.05), Inches(ty - 0.03),
+                    Inches(tw + 0.10), Inches(th + 0.06), page_bg)))
+                drawn.append(add_text(
+                    slide, Inches(tx), Inches(ty), Inches(tw), Inches(th),
+                    [{'text': text, 'size': 11.5,
+                      'bold': bool(a.get('story')),
+                      'color': self.s['accent'] if a.get('story')
+                      else self.s['ink'],
+                      'font': self.s['body_font'],
+                      'ea': self.s.get('ea_font'),
+                      'align': PP_ALIGN.CENTER, 'line_spacing': 1.12}],
+                    align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE))
+        self.anim_step(*drawn, effect='fade', dur=0.5, delay=0.25)
+
     def _data_tail(self, slide, item):
         """Shared tail for shape-drawn data pages (funnel, waffle, slope, dumbbell,
         waterfall, composition, donut, lollipop, scatter, combo): side reading, source line, footer, notes."""
@@ -2029,7 +2199,12 @@ class Deck:
         # never re-wrap an EMU Length in Inches(), it multiplies twice)
         y0 = y / 914400.0
         px0, px1 = 1.30, 8.55
-        ptop, pbot = y0 + 0.55, y0 + 3.85
+        # a bracket annotation reserves its own row above the axis
+        # titles; the plot gives up the height, nothing overlaps
+        has_bracket = any(a.get('kind') == 'bracket'
+                          for a in ch.get('annotations') or [])
+        shift = 0.42 if has_bracket else 0.0
+        ptop, pbot = y0 + 0.55 + shift, y0 + 3.85
         slot = (px1 - px0) / n
         bar_w = slot * 0.55
 
@@ -2048,6 +2223,9 @@ class Deck:
             return m
 
         drawn, labels = [], []
+        centers = [px0 + slot * (i + 0.5) for i in range(n)]
+        self._annotations(slide, item, centers, slot, ptop, pbot, [],
+                          y0 + 0.36, phase='band')
         # axes: hairlines on the plot's left, right and bottom edges (no grid)
         add_rect(slide, Inches(px0), Inches(ptop), Pt(0.75),
                  Inches(pbot - ptop), line_col)
@@ -2072,12 +2250,12 @@ class Deck:
                      anchor=MSO_ANCHOR.MIDDLE)
         # axis titles: left title over the left axis, right title over
         # the right axis — placement alone says which axis is which
-        add_text(slide, Inches(px0 - 0.68), Inches(y0 + 0.08), Inches(3.5),
+        add_text(slide, Inches(px0 - 0.68), Inches(y0 + 0.08 + shift), Inches(3.5),
                  Inches(0.26),
                  [{'text': bar_lab, 'size': 11, 'color': self.s['muted'],
                    'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
                    'align': PP_ALIGN.LEFT}], align=PP_ALIGN.LEFT)
-        add_text(slide, Inches(px1 + 0.68 - 3.5), Inches(y0 + 0.08), Inches(3.5),
+        add_text(slide, Inches(px1 + 0.68 - 3.5), Inches(y0 + 0.08 + shift), Inches(3.5),
                  Inches(0.26),
                  [{'text': line_lab, 'size': 11, 'color': self.s['muted'],
                    'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
@@ -2190,6 +2368,9 @@ class Deck:
                 labels.append(lbox)
         self.anim_step(*drawn, effect='fade', dur=0.6, delay=0.1)
         self.anim_step(*labels, effect='fade', dur=0.4, delay=0.2)
+        # callouts anchor on the line points (the rate thread)
+        self._annotations(slide, item, centers, slot, ptop, pbot, pts,
+                          y0 + 0.36, phase='front', min_y=y0 + 0.48)
 
     def _waterfall(self, slide, item, y):
         """Waterfall / bridge chart: a start total bridged to an end total
@@ -2238,6 +2419,11 @@ class Deck:
         pitch = (x1 - x0) / n
         bar_w = pitch * 0.62
         drawn, labels = [], []
+        y0 = y / 914400.0
+        centers = [x0 + pitch * (i + 0.5) for i in range(n)]
+        anchors = []
+        self._annotations(slide, item, centers, pitch, y0 + 0.80,
+                          y0 + 4.10, [], y0 + 0.34, phase='band')
         for i, (c, v) in enumerate(zip(cats, vals)):
             cx = x0 + pitch * (i + 0.5)
             left = cx - bar_w / 2
@@ -2256,6 +2442,7 @@ class Deck:
                 vtxt = f"−{num(abs(v))}{unit}"
             if y_bot < y_top:
                 y_top, y_bot = y_bot, y_top
+            anchors.append((cx, y_top / 914400.0))
             story = hl is not None and i == hl
             fill = col if hl is None or story else gray_ctx
             rect = add_rect(slide, Inches(left), y_top, Inches(bar_w),
@@ -2298,6 +2485,10 @@ class Deck:
         # leaves from / returns to
         add_rect(slide, Inches(x0), Y(0.0), Inches(x1 - x0), Pt(0.75),
                  self.s.get('line', 'D9D9D9'))
+        # callouts anchor on the bar tops
+        self._annotations(slide, item, centers, pitch, y0 + 0.80,
+                          y0 + 4.10, anchors, y0 + 0.34, phase='front',
+                          min_y=y0 + 0.42)
 
     def _composition(self, slide, item, y):
         """100% composition bar: one bar per group, each bar one whole —
@@ -2677,6 +2868,102 @@ class Deck:
             chart.value_axis.has_major_gridlines = False  # Tufte: kill chartjunk
         except Exception:
             pass
+        if ch.get('annotations'):
+            # Annotation layer on a native chart: pin the plot area
+            # (manualLayout, inner target) and the value scale so the
+            # overlay geometry — category centers, anchor heights — is
+            # known exactly instead of guessed from the renderer's
+            # auto-layout. Only annotated charts pay this; unannotated
+            # bar/line pages keep the renderer's own layout.
+            vals_all = [float(v) for ser in ch['series']
+                        for v in ser['values']]
+            if is_line:
+                pad = (max(vals_all) - min(vals_all)) * 0.05 or 1.0
+                if min(vals_all) >= 0:
+                    lo = 0.0 if min(vals_all) - pad <= 0 else \
+                        self._nice_floor_pos(min(vals_all) - pad)
+                else:
+                    lo = self._nice_floor(min(vals_all) - pad)
+                hi = self._nice_ceil(max(vals_all) + pad)
+            else:
+                lo = 0.0 if min(vals_all) >= 0 else \
+                    self._nice_floor(min(vals_all) * 1.05)
+                hi = self._nice_ceil(max(vals_all)) if max(vals_all) > 0 \
+                    else 1.0
+            if hi <= lo:
+                hi = lo + 1.0
+            # a 1/2/2.5/5/10 major unit, hi rounded up to a whole
+            # number of units — ticks land on round numbers, never
+            # 77.5-style fractions of the range
+            import math
+            raw = (hi - lo) / 4
+            step = 10 ** math.floor(math.log10(raw)) if raw > 0 else 1.0
+            unit = next(m * step for m in (1, 2, 2.5, 5, 10)
+                        if m * step >= raw)
+            hi = lo + math.ceil((hi - lo) / unit - 1e-9) * unit
+            try:
+                chart.has_title = False
+                chart.value_axis.minimum_scale = lo
+                chart.value_axis.maximum_scale = hi
+                chart.value_axis.major_unit = unit
+            except Exception:
+                pass
+            fx, fy, fw, fh = 0.92, y / 914400.0 + 0.15, 8.1, 4.35
+            has_bracket = any(a.get('kind') == 'bracket'
+                              for a in ch['annotations'])
+            px, pw = fx + 0.62, fw - 0.85
+            ptop = fy + (0.62 if has_bracket else 0.28)
+            pbot = fy + 3.78
+            pa = chart._chartSpace.find(
+                './/{http://schemas.openxmlformats.org/drawingml/'
+                '2006/chart}plotArea')
+            if pa is not None:
+                layout = pa.find(qn('c:layout'))
+                if layout is None:
+                    layout = parse_xml(f'<c:layout {nsdecls("c")}/>')
+                    pa.insert(0, layout)
+                for child in list(layout):
+                    layout.remove(child)
+                ml = parse_xml(
+                    f'<c:manualLayout {nsdecls("c")}>'
+                    '<c:layoutTarget val="inner"/>'
+                    '<c:xMode val="edge"/><c:yMode val="edge"/>'
+                    f'<c:x val="{(px - fx) / fw:.4f}"/>'
+                    f'<c:y val="{(ptop - fy) / fh:.4f}"/>'
+                    f'<c:w val="{pw / fw:.4f}"/>'
+                    f'<c:h val="{(pbot - ptop) / fh:.4f}"/>'
+                    '</c:manualLayout>')
+                layout.append(ml)
+            n = len(ch['categories'])
+            slot = pw / n
+            centers = [px + slot * (i + 0.5) for i in range(n)]
+
+            def anchor_y(v):
+                return pbot - (v - lo) / (hi - lo) * (pbot - ptop)
+
+            anchors = []
+            for i in range(n):
+                if is_line:
+                    si = hl if hl is not None and hl < len(ch['series']) \
+                        else 0
+                    v = float(ch['series'][si]['values'][i])
+                elif hl is not None and hl < len(ch['series']):
+                    v = float(ch['series'][hl]['values'][i])
+                else:
+                    v = max(float(ser['values'][i]) for ser in ch['series'])
+                ax = centers[i]
+                if not is_line and len(ch['series']) > 1 and \
+                        hl is not None and hl < len(ch['series']):
+                    # grouped bars: offset to the story series' bar
+                    # (gap_width 70 -> group width ~ slot * n/(n+0.7))
+                    bw = slot / (len(ch['series']) + 0.7)
+                    ax += (hl - (len(ch['series']) - 1) / 2) * bw
+                anchors.append((ax, anchor_y(v)))
+            self._annotations(slide, item, centers, slot, ptop, pbot,
+                              anchors, fy + 0.34, phase='band', alpha=True)
+            self._annotations(slide, item, centers, slot, ptop, pbot,
+                              anchors, fy + 0.34, phase='front',
+                              min_y=ptop + 0.02 if has_bracket else fy + 0.02)
         side = item.get('side') or item.get('takeaway')
         if side:
             sbox = add_text(slide, Inches(9.35), y + Inches(0.3), Inches(3.05), Inches(3.6),

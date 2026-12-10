@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.39.0
+version: 1.40.0
 license: MIT
 ---
 
@@ -110,7 +110,7 @@ license: MIT
     {"layout": "timeline", "title": "结论句", "kicker": "路线图", "milestones": [{"date": "2026 Q4", "title": "供应链中台上线", "desc": "三城一仓"}, {"date": "2027 Q1", "title": "会员体系二期", "desc": "复购目标 45%"}], "highlight": 0, "takeaway": "…"},
     {"layout": "gantt", "title": "结论句", "kicker": "计划", "range": {"start": "2026-12-01", "end": "2027-12-31"}, "tasks": [{"name": "供应链中台上线", "start": "2026-12-01", "end": "2026-12-31"}, {"name": "进驻两个新城市", "start": "2027-04-01", "end": "2027-06-30"}], "dependencies": [{"from": 0, "to": 1}], "today": "2026-12-10", "highlight": 1, "takeaway": "…"},
     {"layout": "before-after", "title": "结论句", "kicker": "小店模型", "before": {"label": "改造前", "items": ["…"]}, "after": {"label": "改造后", "items": ["…"]}, "delta": "26 → 17 个月", "highlight": 1, "takeaway": "…"},
-    {"layout": "data",    "title": "结论句", "chart": {"type": "bar|line|hbar|waffle|slope|dumbbell|waterfall|composition|donut|lollipop|scatter|combo", "categories": [], "series": [{"name": "…", "values": []}], "highlight": 0, "labels": false}, "side": "侧栏解读", "source": "数据来源：…"},
+    {"layout": "data",    "title": "结论句", "chart": {"type": "bar|line|hbar|waffle|slope|dumbbell|waterfall|composition|donut|lollipop|scatter|combo", "categories": [], "series": [{"name": "…", "values": []}], "highlight": 0, "labels": false, "annotations": [{"kind": "band|bracket", "from": 0, "to": 2, "text": "…"}, {"kind": "callout", "at": 3, "text": "…", "story": true}]}, "side": "侧栏解读", "source": "数据来源：…"},
     {"layout": "data",    "title": "结论句", "chart": {"type": "bar", "data_ref": {"file": "sales", "sheet": "月度", "range": "A1:C7"}, "highlight": 0}, "side": "侧栏解读", "source": "数据来源：…"},
     {"layout": "table",   "title": "结论句", "table": {"headers": [], "rows": [[]], "heat": {"columns": [1], "scale": "column"}}, "highlight": 0, "source": "…"},
     {"layout": "table",   "title": "结论句", "table": {"data_ref": {"file": "sales", "sheet": "区域", "range": "A1:D6"}, "heat": true}, "highlight": 0, "source": "…"},
@@ -155,7 +155,9 @@ scatter 点（categories）3–12 个、系列就是两条轴（只许 2 条 = �
 combo 时点（categories）3–8 个、只许 2 个系列（series[0] 是柱 = 量、
 左轴从 0 起，series[1] 是线 = 率、右轴可不起 0）、柱值须 ≥0、线值
 须是数字、轴名（series 的 name、带单位）≤12 字且必填、类别名 ≤10 字、
-highlight 指时点序号（deck 顺序）；
+highlight 指时点序号（deck 顺序）；图表标注 annotations ≤3 条（只许
+bar/line/combo/waterfall，band/bracket 文字 ≤12 字、callout ≤20 字、
+callout ≤2 条、band 与 bracket 各自不许重叠、括号至少跨 2 类）；
 matrix 正好 4 个象限（顺序左上/右上/左下/右下）、每象限 ≤5 条、每条 ≤28 字、
 象限名 ≤12 字、轴签 ≤10 字、highlight 只许 0–3；
 timeline 节点（milestones）3–6 个、日期 ≤10 字、标题 ≤14 字、说明 ≤28 字、
@@ -251,6 +253,22 @@ series[0] 是柱 = 量、落左轴（从 0 起，柱子从 0 长出来），seri
 细线承接累计值，每柱直标值（增减带 +/− 号）；`"highlight": 步骤序号`
 把故事步骤留本色、其余柱退灰——账怎么从期初走到期末，一眼读完。
 少于 3 步是柱状图的活，多于 8 步进表格。
+图表要「指着讲」时加标注层 `chart.annotations`（bar / line / combo /
+waterfall 四种有类别横轴的图）：`{"kind": "band", "from": i, "to": j,
+"text": "三季度爬坡"}` 用一层淡底纹 + 两侧发丝线圈出一段时期；
+`{"kind": "bracket", "from": i, "to": j, "text": "四季度冲刺"}` 在图
+上方用一根带端 ticks 的发丝线把一段跨度组起来（引擎自动给括号让出
+一行，绘图区相应变矮）；`{"kind": "callout", "at": i, "text":
+"年底双双见顶"}` 用引线 + 锚点指着某个柱/点说一句话（combo 指线点、
+waterfall 指柱顶、bar 指高亮系列柱顶、line 指高亮系列的点）。序号都
+是 categories 的 deck 顺序。纪律：每图 ≤3 条、callout ≤2 条，band 与
+bracket 各自不许重叠（叠两层底纹/两行括号就成了第二张图），band/
+bracket 文字 ≤12 字、callout ≤20 字——标注只指不讲，句子仍归标题与
+侧栏；缺省 muted，只有标了 `"story": true` 的那一条留 accent（标两条
+lint 报 P1）；标注文字里的数字是主张，照常登记 facts。原生 bar/line
+带标注时引擎会钉住绘图区与数值轴刻度（manualLayout + 取整刻度），引线
+才指得准；无标注的页不受影响。其它图型（waffle/donut/scatter 等没有
+类别横轴）不许加标注，lint 直接拦——评论写进 side/takeaway。
 跨组比构成用 `"type": "composition"`：categories 是构成的份（2–5 份），
 series 一行一组（1–3 行，如今年/明年），每行的值是百分比、合计必须
 正好 100；一根条就是一组的一整个，条等长、只比构成不比总量；段按
@@ -444,6 +462,7 @@ Tabler 单线、单色随风格变。
 | 单组排名 / 座次（2–12 类，一组数排大小） | `data`（lollipop） | 细梗 + 圆点从零线长出，点旁直标值；行按值从大到小排，highlight 只讲领跑的那行；柱子太重时换它 |
 | 两轴定位 / 聚类与离群值（3–12 个点，两轴都是真数字） | `data`（scatter） | 点按两轴落位、点旁直标名，第三变量可做气泡大小（面积 ∝ 值）；象限线只画在有意义的阈值上，highlight 只讲右上象限的那点；一轴没意义时用 lollipop，象限定性归类时用 matrix |
 | 起止总量之间的增减桥（期初 → 增减 → 期末） | `data`（waterfall） | 首尾总量柱立在零基线上，中间步上浮/下挂，细线承接累计值；账必须平，highlight 只讲关键一步 |
+| 图表要指着讲（圈一段时期 / 组一段跨度 / 指一个点说为什么） | `data`（bar/line/combo/waterfall）+ `chart.annotations` | band 淡底纹圈时期、bracket 发丝线组跨度、callout 引线指点；每图 ≤3 条、缺省 muted、只有 story 一条留 accent；标注只指不讲，句子归标题与侧栏 |
 | 跨组比构成（2–5 份 × 1–3 组，如今年 vs 明年） | `data`（composition） | 一根条是一组的一整个，条等长只比构成；段内直标值、条下 0/50/100 刻度；highlight 只讲一份，其余退灰；不画饼图、不比总量 |
 | 单组构成 + 圆心要放故事数字（2–5 份、只讲一份） | `data`（donut） | 环形 + 圆心故事数字、份外直标名与 %；highlight 必填，其余退灰；实心饼图仍禁 |
 | 转化漏斗（分阶段递减） | `funnel` | 原生形状绘制；highlight 指故事阶段，其余灰化；数值只许递减 |

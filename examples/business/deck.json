@@ -362,7 +362,27 @@
       ]
      }
     ],
-    "highlight": 5
+    "highlight": 5,
+    "annotations": [
+     {
+      "kind": "band",
+      "from": 0,
+      "to": 2,
+      "text": "三季度爬坡"
+     },
+     {
+      "kind": "bracket",
+      "from": 3,
+      "to": 5,
+      "text": "四季度冲刺"
+     },
+     {
+      "kind": "callout",
+      "at": 5,
+      "text": "年底双双见顶",
+      "story": true
+     }
+    ]
    },
    "side": "门店从 96 家开到 128 家，复购率从 33% 爬到 45%：新店没有稀释老客，规模与黏性一起涨。",
    "source": "数据来源：门店系统年度台账",
