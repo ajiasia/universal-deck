@@ -10,5 +10,12 @@
   "body_font": "Arial",
   "ea_font": "Source Han Sans SC",
   "cover": "band",
-  "name": "riso-duotone"
+  "name": "riso-duotone",
+  "categorical": [
+    "DC5419",
+    "201E1D",
+    "740000",
+    "686868",
+    "B3ACA9"
+  ]
 }

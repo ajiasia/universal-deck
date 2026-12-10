@@ -10,5 +10,12 @@
   "body_font": "Georgia",
   "ea_font": "Source Han Serif SC",
   "cover": "plain",
-  "name": "journal-plate"
+  "name": "journal-plate",
+  "categorical": [
+    "8C2F1B",
+    "231D1B",
+    "717171",
+    "FF5A33",
+    "CBB5AE"
+  ]
 }

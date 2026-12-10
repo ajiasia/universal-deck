@@ -12,5 +12,12 @@
   "cover": "plain",
   "section_bg": "10243E",
   "section_ink": "EAF2FF",
-  "name": "blueprint"
+  "name": "blueprint",
+  "categorical": [
+    "4CC3FF",
+    "444647",
+    "00508F",
+    "818588",
+    "C9CACB"
+  ]
 }

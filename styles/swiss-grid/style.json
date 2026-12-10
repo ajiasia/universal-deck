@@ -10,5 +10,12 @@
   "body_font": "Arial",
   "ea_font": "Source Han Sans SC",
   "cover": "band",
-  "name": "swiss-grid"
+  "name": "swiss-grid",
+  "categorical": [
+    "E30613",
+    "1D1D1D",
+    "640000",
+    "7A7776",
+    "DECDC9"
+  ]
 }

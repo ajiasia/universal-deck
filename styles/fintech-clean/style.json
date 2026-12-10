@@ -11,5 +11,12 @@
   "ea_font": "Source Han Sans SC",
   "cover": "band",
   "title_bold": false,
-  "name": "fintech-clean"
+  "name": "fintech-clean",
+  "categorical": [
+    "00704A",
+    "003500",
+    "747574",
+    "2DD695",
+    "C6D7CD"
+  ]
 }

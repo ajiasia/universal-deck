@@ -10,5 +10,12 @@
   "body_font": "Segoe UI",
   "ea_font": "Source Han Sans SC",
   "cover": "band",
-  "name": "biz-office"
+  "name": "biz-office",
+  "categorical": [
+    "0F6CBD",
+    "001E3D",
+    "66676A",
+    "A1A1A4",
+    "7DD0FF"
+  ]
 }

@@ -144,8 +144,8 @@ deuteranopia | tritanopia` 只查一档），默认全册数据页 × 三档。
   校准——highlight 图型的 accent 与退灰（见下）三档下最低 19.6，留足余量；
   ink 与 muted 这对工作用中性色最低 10.9，刚好压线不误报。
 - **检验对象**：builder 真正用多色区分的图型——无 highlight 的 waffle /
-  slope / composition / 多系列 bar·hbar·line（调色板 accent/ink/muted/
-  accent2 轮用）；accent+灰的 highlight 图型（funnel/donut/scatter/combo/
+  slope / composition / 多系列 bar·hbar·line（分类色序 categorical 五色
+  轮用，见「分类配色」）；accent+灰的 highlight 图型（funnel/donut/scatter/combo/
   lollipop/dumbbell 与带 highlight 的上述图型）只比 accent 与退灰一对，
   按明度可分，三档全过。waterfall 的增/减/总量三色（accent/muted/ink）
   也进检验，但方向与直标另有编码。heat 表不在检验内：同色相单调刻度，
@@ -157,20 +157,56 @@ deuteranopia | tritanopia` 只查一档），默认全册数据页 × 三档。
   写「直标兜底」，修不修由人定）；waffle 与多系列 bar·line 的身份只靠
   图例色块、composition 的细段只靠图例，撞了必须改（报告写「须改色」）。
 - **替代建议**：首选给图加 highlight（故事类留 accent、其余退灰，本 skill
-  的标准做法）；其次减类别数（4 份以上才轮到调色板第 4 色）；或换风格。
-  同色相深浅刻度是 heat 表的路子，不套给分类图——分类靠色相区分，改走
-  深浅等于换一套编码。
-- **实测结论（示例 deck，2026-12-10）**：11 种风格全过；无 highlight 的
-  waffle 第 9 页在 5 种风格撞色——deep-teal accent~ink
-  protanopia 8.8（正常视力下也只有 9.6，深青与深墨本就难分）、emerald-
-  velvet accent~ink deuteranopia 6.6、doc-clean 与 fintech-clean accent~
-  muted deuteranopia 4.7 / 3.9、deep-surf accent~muted protanopia 7.3，
-  dumbbell 第 20 页的前/后值是同一对 accent~muted；另有 8 种风格落在
-  10–15 的勉强带（含 fintech-clean，它两项都有）。调色板本身有个旧账：14 种风格的 accent2 与 ink 是同
-  一个色（无独立 accent2），无 highlight 的 4 份构成第 2 与第 4 份同色复
-  用（ΔE00=0.0，连正常视力也分不开）；consulting-navy 的 accent 与
-  accent2 只在 tritanopia 下撞到 3.1，红绿两档只到勉强。以上都是审计报
-  告、不是门禁：撞色的页要么已有直标兜底，要么加 highlight 即解。
+  的标准做法）；其次减类别数（份数越少，出场的色越少，撞上的机会越小）；
+  或换风格。分类色序本身是同色相深浅刻度（v1.28.0 起），不要
+  再往图里加第二色相——想换色序是改风格 token 的事，不是 deck 作者
+  在页内调色的事。
+- **实测结论（示例 deck，2026-12-10，v1.28.0）**：分类色序上线后，无
+  highlight 的 waffle 第 9 页在 22 种风格下普通视觉与三档全过，只剩
+  doc-clean 一对勉强（accent ~ 深鼠尾草 ΔE00 13.1–13.7，见「分类配色」）；
+  v1.27.0 时同一页在 5 种风格撞色（deep-teal accent~ink protanopia 8.8、
+  emerald-velvet accent~ink deuteranopia 6.6、doc-clean 与 fintech-clean
+  accent~muted deuteranopia 4.7 / 3.9、deep-surf accent~muted protanopia
+  7.3）已全部消除。dumbbell 第 20 页的前/后值（muted ~ accent）不在分类
+  色序里，是另一对旧账——deep-surf protanopia 7.3、doc-clean deuteranopia
+  4.7、fintech-clean deuteranopia 3.9，另有 5 种风格落在勉强带；这对数与
+  v1.27.0 实测完全一致，本轮未动（每点直标值与变化量，前后位置另有区分，
+  直标兜底）。以上都是审计报告、不是门禁：撞色的页要么已有直标兜底，
+  要么加 highlight 即解。
+
+## 分类配色（多类别图的五色序，v1.28.0）
+
+无 highlight 的多类别图（waffle / composition / 多系列 bar·line / 多
+系列 slope）靠颜色认份，颜色必须两两可分。旧调色板是
+[accent, ink, muted, accent2] 轮用——14 种风格的 accent2 与 ink 是同一
+个色，第 2 与第 4 份同色复用（ΔE00=0.0），accent~ink、accent~muted 在
+色盲模拟下还另有撞色。v1.28.0 起改走每风格一条分类色序：
+
+- **位置**：`styles/<风格>/style.json` 的 `"categorical"`，5 个色，
+  第 0 个永远是 accent，其余按明度从深到浅排；builder（waffle / slope /
+  composition / 原生 bar·hbar·line 四处）与 audit_color 读同一份
+  `engine/palette.py` 的 `categorical_palette()`，两边不可能画一套、
+  验一套。`accent2` 不再进图表——它仍是风格 token（封面、章节、figure
+  的 `{{ACCENT2}}` 照常用），只是不再当分类色。
+- **做法**：5 色全落在 accent 的色相角上（CIELAB 里只动明度 L 与彩度
+  C，不引入新色相），深浅与灰阶交错排布：深色、近灰、accent 本色、
+  浅色、亮色各就其位。色序是拟合出来的，不是手排的——
+  `engine/gen_categorical.py` 用差分进化搜 L/C，目标是普通视觉 +
+  Machado 三档模拟下最差一对 ΔE00 最大，每色离页底 ≥12（格子在底色
+  上须看得见）。固定种子可复现；新风格蒸馏后跑一遍即有自己的色序，
+  没跑之前 builder 用同族的推导兜底（较弱，见 palette.py）。
+- **实测**：全 23 风格最差一对 ΔE00 在 13.1–24.9 之间，22 种 ≥15.2，
+  无一对撞色（<10）。普通视觉查 `--vision`、三档模拟查 `--cvd`，测试
+  deck 在 `~/workspace/goals/universal-deck-ppt-skill/hidden_files/
+  palette-test`（5 份构成 / 5 份华夫 / 3 系列柱线各一页 + highlight
+  对照）。
+- **已知勉强（只剩一处）**：doc-clean 的 accent ~ 第 3 色（深鼠尾草）
+  ΔE00 13.1–13.7（普通视觉 13.7、protanopia 13.1、tritanopia 13.2）。
+  7 个种子重拟合的最好成绩就是 13.2——它的 accent 本就是低彩度鼠尾
+  草绿（彩度 23、明度 46 居中），同色相 5 色在全色盲模拟下没有再宽的
+  排法；想清掉这一对须引入第二色相，风格定位不许。并排看仍可分（华夫
+  格子是挨着的）；2 份时这一对不出场，3 份以上仍在（示例 deck 第 9 页
+  就是 3 份）；介意就给那页加 highlight。
 
 ## 图表选型表
 

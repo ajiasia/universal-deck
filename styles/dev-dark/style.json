@@ -13,5 +13,12 @@
   "section_bg": "08090A",
   "section_ink": "F7F8F8",
   "title_bold": false,
-  "name": "dev-dark"
+  "name": "dev-dark",
+  "categorical": [
+    "4798AD",
+    "165B6B",
+    "7A7B7B",
+    "94E1F7",
+    "D9DADB"
+  ]
 }

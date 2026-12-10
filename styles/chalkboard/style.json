@@ -12,5 +12,12 @@
   "cover": "plain",
   "section_bg": "22392F",
   "section_ink": "F5F1E6",
-  "name": "chalkboard"
+  "name": "chalkboard",
+  "categorical": [
+    "F2C230",
+    "605E59",
+    "9B7300",
+    "989897",
+    "ECE7E0"
+  ]
 }

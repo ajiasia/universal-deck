@@ -10,5 +10,12 @@
   "body_font": "Roboto",
   "ea_font": "Source Han Sans SC",
   "cover": "plain",
-  "name": "vivid-color"
+  "name": "vivid-color",
+  "categorical": [
+    "6750A4",
+    "1E1A28",
+    "17117B",
+    "605F61",
+    "9E74FF"
+  ]
 }

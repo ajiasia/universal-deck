@@ -16,5 +16,12 @@
   "section_ink": "F5F5F7",
   "cover_size": 54,
   "title_size": 32,
-  "name": "stage-black"
+  "name": "stage-black",
+  "categorical": [
+    "2997FF",
+    "34363A",
+    "003CB1",
+    "868687",
+    "D7D8DD"
+  ]
 }

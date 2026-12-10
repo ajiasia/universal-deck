@@ -10,5 +10,12 @@
   "body_font": "Georgia",
   "ea_font": "Source Han Serif SC",
   "cover": "plain",
-  "name": "vintage-editorial"
+  "name": "vintage-editorial",
+  "categorical": [
+    "9A3B26",
+    "242323",
+    "686868",
+    "FF6B42",
+    "BFB6B4"
+  ]
 }

@@ -10,5 +10,12 @@
   "body_font": "Arial",
   "ea_font": "Source Han Sans SC",
   "cover": "plain",
-  "name": "doc-clean"
+  "name": "doc-clean",
+  "categorical": [
+    "5B7553",
+    "002500",
+    "265A1E",
+    "8C9A88",
+    "A9E199"
+  ]
 }

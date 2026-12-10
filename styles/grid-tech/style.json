@@ -10,5 +10,12 @@
   "body_font": "Arial",
   "ea_font": "Source Han Sans SC",
   "cover": "band",
-  "name": "grid-tech"
+  "name": "grid-tech",
+  "categorical": [
+    "0F62FE",
+    "001A74",
+    "272630",
+    "75738E",
+    "CAC9CC"
+  ]
 }

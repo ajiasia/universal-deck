@@ -19,6 +19,10 @@ Usage: python3 engine/audit_color.py <style_name> <png_dir_or_files...>
                              # on the chart colors the builder actually paints
                              # (no pixels involved); default all data pages
                              # and all three deficiencies.
+       python3 engine/audit_color.py <style_name> --vision --deck <deck.json>
+           [--page N]        # normal-vision audit: the same pairwise
+                             # CIEDE2000 check without any simulation, for the
+                             # categorical palette itself (v1.28.0).
 Exit code is always 0 — this is an audit report, not a gate.
 """
 import json, sys
@@ -26,15 +30,15 @@ from pathlib import Path
 
 from PIL import Image
 
+from palette import (CVD_MATRICES, CVD_THRESHOLD, CVD_WARN,  # noqa: E402
+                     categorical_palette, ciede2000, hexrgb,
+                     worst_pair_de, _rgb_to_lab, _simulate_cvd)
+
 ROOT = Path(__file__).resolve().parent.parent
 GROUPS = [('bg', '60 ground'), ('surface', '30 structure'),
           ('ink', '30 structure'), ('muted', '30 structure'),
           ('line', '30 structure'), ('accent', '10 accent'),
           ('accent2', '10 accent')]
-
-
-def hexrgb(h):
-    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 
 
 def audit(style_name, pngs, deck_path=None):
@@ -103,19 +107,8 @@ def audit(style_name, pngs, deck_path=None):
 # deficiency, the ink/muted neutral pair bottoms out at 10.9, so 10 keeps the
 # skill's working neutrals passing while catching real collisions. This is an
 # audit report, not a gate — exit code is always 0, same as the pixel audit.
-
-import math
-
-CVD_THRESHOLD = 10.0   # ΔE00 below this: 撞色 (indistinguishable)
-CVD_WARN = 15.0        # 10–15: 勉强 (tellable side by side, confusable at a glance)
-
-# Machado et al. 2009, "A Physiologically-based Model for Simulation of
-# Color Vision Deficiency", severity 1.0 (full dichromacy) matrices.
-CVD_MATRICES = {
-    'protanopia': [[0.567, 0.433, 0.0], [0.558, 0.442, 0.0], [0.0, 0.242, 0.758]],
-    'deuteranopia': [[0.625, 0.375, 0.0], [0.700, 0.300, 0.0], [0.0, 0.300, 0.700]],
-    'tritanopia': [[0.950, 0.050, 0.0], [0.0, 0.433, 0.567], [0.0, 0.475, 0.525]],
-}
+# The simulation math itself lives in engine/palette.py (shared with the
+# builder); --vision runs the same pair scoring with no simulation.
 CVD_ALIASES = {'protan': 'protanopia', 'deutan': 'deuteranopia',
                'tritan': 'tritanopia'}
 # How each chart type carries series/category identity when two colors
@@ -139,86 +132,6 @@ CVD_LABEL_COVER = {
 }
 
 
-def _srgb_to_lin(c):
-    c = c / 255.0
-    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-
-
-def _lin_to_srgb(c):
-    c = max(0.0, min(1.0, c))
-    return 255 * (12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055)
-
-
-def _simulate_cvd(rgb, matrix):
-    lin = [_srgb_to_lin(c) for c in rgb]
-    out = [sum(matrix[i][j] * lin[j] for j in range(3)) for i in range(3)]
-    return tuple(_lin_to_srgb(c) for c in out)
-
-
-def _rgb_to_lab(rgb):
-    r, g, b = (_srgb_to_lin(c) for c in rgb)
-    x = r * 0.4124 + g * 0.3576 + b * 0.1805
-    y = r * 0.2126 + g * 0.7152 + b * 0.0722
-    z = r * 0.0193 + g * 0.1192 + b * 0.9505
-    x, y, z = x / 0.95047, y / 1.0, z / 1.08883
-    f = lambda t: t ** (1 / 3) if t > 0.008856 else 7.787 * t + 16 / 116
-    fx, fy, fz = f(x), f(y), f(z)
-    return (116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz))
-
-
-def ciede2000(lab1, lab2):
-    """CIEDE2000 ΔE*00. Validated against Sharma's test data
-    (Lab (50, 2.6772, -79.7751) vs (50, 0, -82.7485) -> 2.0425)."""
-    L1, a1, b1 = lab1
-    L2, a2, b2 = lab2
-    C1, C2 = math.hypot(a1, b1), math.hypot(a2, b2)
-    Cb = (C1 + C2) / 2
-    G = 0.5 * (1 - math.sqrt(Cb ** 7 / (Cb ** 7 + 25 ** 7))) if Cb else 0.0
-    ap1, ap2 = (1 + G) * a1, (1 + G) * a2
-    Cp1, Cp2 = math.hypot(ap1, b1), math.hypot(ap2, b2)
-
-    def hp(ap, b):
-        if ap == 0 and b == 0:
-            return 0.0
-        h = math.degrees(math.atan2(b, ap))
-        return h + 360 if h < 0 else h
-
-    hp1, hp2 = hp(ap1, b1), hp(ap2, b2)
-    dLp, dCp = L2 - L1, Cp2 - Cp1
-    if Cp1 * Cp2 == 0:
-        dhp = 0.0
-    else:
-        dhp = hp2 - hp1
-        if dhp > 180:
-            dhp -= 360
-        elif dhp < -180:
-            dhp += 360
-    dHp = 2 * math.sqrt(Cp1 * Cp2) * math.sin(math.radians(dhp / 2))
-    Lbp, Cbp = (L1 + L2) / 2, (Cp1 + Cp2) / 2
-    if Cp1 * Cp2 == 0:
-        hbp = hp1 + hp2
-    else:
-        d = abs(hp1 - hp2)
-        if d <= 180:
-            hbp = (hp1 + hp2) / 2
-        elif hp1 + hp2 < 360:
-            hbp = (hp1 + hp2 + 360) / 2
-        else:
-            hbp = (hp1 + hp2 - 360) / 2
-    T = (1 - 0.17 * math.cos(math.radians(hbp - 30))
-         + 0.24 * math.cos(math.radians(2 * hbp))
-         + 0.32 * math.cos(math.radians(3 * hbp + 6))
-         - 0.20 * math.cos(math.radians(4 * hbp - 63)))
-    dtheta = 30 * math.exp(-((hbp - 275) / 25) ** 2)
-    Rc = 2 * math.sqrt(Cbp ** 7 / (Cbp ** 7 + 25 ** 7)) if Cbp else 0.0
-    Sl = 1 + 0.015 * (Lbp - 50) ** 2 / math.sqrt(20 + (Lbp - 50) ** 2)
-    Sc = 1 + 0.045 * Cbp
-    Sh = 1 + 0.015 * Cbp * T
-    Rt = -math.sin(math.radians(2 * dtheta)) * Rc
-    return math.sqrt((dLp / Sl) ** 2 + (dCp / Sc) ** 2 + (dHp / Sh) ** 2
-                     + Rt * (dCp / Sc) * (dHp / Sh))
-
-
 def _lum(hexstr):
     h = hexstr.replace('#', '')
     r, g, b = (int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
@@ -240,9 +153,9 @@ def _gray_ctx(style):
 
 
 def _palette(style):
-    # The builder's multi-category palette, in deck order, cycling.
-    return [style['accent'], style['ink'], style['muted'],
-            style.get('accent2', style['accent'])]
+    # The builder's multi-category palette, in deck order, cycling —
+    # the same list build_pptx.py paints with (engine/palette.py).
+    return categorical_palette(style)
 
 
 def _load_chart_csv(path):
@@ -347,16 +260,18 @@ def chart_colors(chart, style):
     return names, [pal[i % len(pal)] for i in range(len(names))]
 
 
-def cvd_audit(style_name, deck_path, page=None, deficiency=None):
+def cvd_audit(style_name, deck_path, page=None, deficiency=None, vision=False):
     """Simulate color-vision deficiency on every data page's real chart
-    colors and report pairs too close to tell apart. page is 1-based; 
+    colors and report pairs too close to tell apart. page is 1-based;
     deficiency is protanopia / deuteranopia / tritanopia (aliases protan /
-    deutan / tritan), default all three. Exit code is always 0 — audit,
+    deutan / tritan), default all three. With vision=True the same pairwise
+    CIEDE2000 scoring runs with no simulation (normal vision — the
+    categorical palette check, v1.28.0). Exit code is always 0 — audit,
     not a gate."""
     if deck_path is None:
         print("colorblind audit needs --deck <deck.json> (no pixels involved)")
         return
-    defs = list(CVD_MATRICES)
+    defs = ['normal'] if vision else list(CVD_MATRICES)
     if deficiency:
         defi = CVD_ALIASES.get(deficiency, deficiency)
         if defi not in CVD_MATRICES:
@@ -384,7 +299,9 @@ def cvd_audit(style_name, deck_path, page=None, deficiency=None):
             ch = dict(ch)
             ch['categories'], ch['series'] = cats, sers
         data_pages.append((i, s.get('title', ''), ch))
-    print(f"colorblind audit · {style_name} · {len(data_pages)} data page"
+    print((f"normal-vision audit · {style_name}" if vision else
+            f"colorblind audit · {style_name}")
+          + f" · {len(data_pages)} data page"
           + ("s" if len(data_pages) != 1 else "")
           + (f" · p{page}" if page else "")
           + f" · ΔE00 < {CVD_THRESHOLD:g} 撞色，{CVD_THRESHOLD:g}–{CVD_WARN:g} 勉强")
@@ -401,9 +318,13 @@ def cvd_audit(style_name, deck_path, page=None, deficiency=None):
                     continue
                 worst = None
                 for defi in defs:
-                    mat = CVD_MATRICES[defi]
-                    d = ciede2000(_rgb_to_lab(_simulate_cvd(hexrgb(colors[a]), mat)),
-                                  _rgb_to_lab(_simulate_cvd(hexrgb(colors[b]), mat)))
+                    if defi == 'normal':
+                        d = ciede2000(_rgb_to_lab(hexrgb(colors[a])),
+                                      _rgb_to_lab(hexrgb(colors[b])))
+                    else:
+                        mat = CVD_MATRICES[defi]
+                        d = ciede2000(_rgb_to_lab(_simulate_cvd(hexrgb(colors[a]), mat)),
+                                      _rgb_to_lab(_simulate_cvd(hexrgb(colors[b]), mat)))
                     if worst is None or d < worst[1]:
                         worst = (defi, d)
                 pairs.append((labels[a], labels[b], colors[a], worst[0], worst[1]))
@@ -422,12 +343,13 @@ def cvd_audit(style_name, deck_path, page=None, deficiency=None):
         for la, lb, defi, d in marg:
             print(f"    勉强 {la} ~ {lb} · {defi} ΔE00={d:.1f}（并排可分，小字号/小色块易混）")
         if not bad and not marg:
-            print(f"    OK（三档全过）")
+            print(f"    OK（{'普通视觉' if vision else '三档'}全过）")
     if n_fail or n_warn:
         print(f"  WARN 撞色 {n_fail} 对，勉强 {n_warn} 对——"
               f"直标兜底的页可读，标「须改色」的页加 highlight 或换风格")
     else:
-        print("  OK — 多类别图型在三档色盲模拟下全过")
+        print("  OK — 多类别图型在"
+              + ("普通视觉下全过" if vision else "三档色盲模拟下全过"))
 
 
 if __name__ == '__main__':
@@ -450,6 +372,15 @@ if __name__ == '__main__':
             defi = args[i + 1]
             del args[i:i + 2]
         cvd_audit(args[0], deck, page=page, deficiency=defi)
+        sys.exit(0)
+    if '--vision' in args:
+        args.remove('--vision')
+        page = None
+        if '--page' in args:
+            i = args.index('--page')
+            page = int(args[i + 1])
+            del args[i:i + 2]
+        cvd_audit(args[0], deck, page=page, vision=True)
         sys.exit(0)
     style = args[0]
     paths = []

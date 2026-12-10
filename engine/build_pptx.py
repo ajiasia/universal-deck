@@ -29,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from motion import resolve_config, transition_xml, timing_xml
 from lint import lum as _lum, mix as _mix, contrast as _contrast, \
     heat_num as _heat_num, heat_cap as _heat_cap  # single source for color math
+from palette import categorical_palette  # multi-category sequence (v1.28.0)
 
 ROOT = Path(__file__).resolve().parent.parent
 EMU_W, EMU_H = Inches(13.333), Inches(7.5)
@@ -1069,7 +1070,8 @@ class Deck:
         squares beats judging angles). Categories fill top-left row by row in
         deck order; non-integer shares are apportioned by largest remainder
         so the cells always sum to exactly 100. Colors reuse the chart
-        palette (accent/ink/muted/accent2); with "highlight": i the story
+        palette (the style's categorical sequence — five colors on the
+        accent hue, see engine/palette.py); with "highlight": i the story
         category keeps the accent and the rest go context gray — the same
         highlight rule as bar/funnel. One category = a single rate against
         the whole, the remainder stays gray. Optional "icon": name renders
@@ -1081,8 +1083,7 @@ class Deck:
         n = len(cats)
         gray_ctx = ('D9D9D9' if _lum(self.s['bg']) >= 0.25
                     else _mix(self.s['bg'], self.s['ink'], 0.38))
-        palette = [self.s['accent'], self.s['ink'], self.s['muted'],
-                   self.s.get('accent2', self.s['accent'])]
+        palette = categorical_palette(self.s)
         hl = ch.get('highlight')
         if hl is not None and 0 <= hl < n:
             colors = [gray_ctx] * n
@@ -1158,8 +1159,7 @@ class Deck:
         hl = ch.get('highlight')
         gray_ctx = ('D9D9D9' if _lum(self.s['bg']) >= 0.25
                     else _mix(self.s['bg'], self.s['ink'], 0.38))
-        palette = [self.s['accent'], self.s['ink'], self.s['muted'],
-                   self.s.get('accent2', self.s['accent'])]
+        palette = categorical_palette(self.s)
 
         def scol(i):
             if hl is not None:
@@ -2167,8 +2167,7 @@ class Deck:
         hl = ch.get('highlight')
         gray_ctx = ('D9D9D9' if _lum(self.s['bg']) >= 0.25
                     else _mix(self.s['bg'], self.s['ink'], 0.38))
-        palette = [self.s['accent'], self.s['ink'], self.s['muted'],
-                   self.s.get('accent2', self.s['accent'])]
+        palette = categorical_palette(self.s)
 
         def scol(i):
             if hl is not None:
@@ -2480,8 +2479,7 @@ class Deck:
         if chart.has_legend:
             chart.legend.position = XL_LEGEND_POSITION.BOTTOM
             chart.legend.font.size = Pt(11)
-        palette = [self.s['accent'], self.s['ink'], self.s['muted'],
-                   self.s.get('accent2', self.s['accent'])]
+        palette = categorical_palette(self.s)
         # Data storytelling (Knaflic): with "highlight": i set, every other
         # series goes neutral gray and only the story series keeps the accent.
         hl = ch.get('highlight')

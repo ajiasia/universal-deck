@@ -15,5 +15,12 @@
   "section_bg": "051C2C",
   "section_ink": "FFFFFF",
   "title_bold": false,
-  "name": "consulting-navy"
+  "name": "consulting-navy",
+  "categorical": [
+    "2251FF",
+    "1C1B22",
+    "181F61",
+    "727177",
+    "D5C8FF"
+  ]
 }

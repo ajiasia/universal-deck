@@ -11,5 +11,12 @@
   "ea_font": "Source Han Sans SC",
   "cover": "split",
   "cover_size": 48,
-  "name": "bold-editorial"
+  "name": "bold-editorial",
+  "categorical": [
+    "FF4D00",
+    "221F1E",
+    "710000",
+    "767474",
+    "C7C5C4"
+  ]
 }

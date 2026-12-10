@@ -1,1 +1,25 @@
-{"accent":"014D4E","accent2":"B4552D","bg":"F4F5F1","body_font":"Georgia","cover":"full","cover_bg":"014D4E","cover_ink":"F4F1E6","ea_font":"Source Han Serif SC","ink":"14332E","line":"C9D2C4","muted":"5C6B62","name":"deep-teal","section_bg":"014D4E","section_ink":"F4F1E6","surface":"E8EBE3","title_font":"Georgia"}
+{
+  "accent": "014D4E",
+  "accent2": "B4552D",
+  "bg": "F4F5F1",
+  "body_font": "Georgia",
+  "cover": "full",
+  "cover_bg": "014D4E",
+  "cover_ink": "F4F1E6",
+  "ea_font": "Source Han Serif SC",
+  "ink": "14332E",
+  "line": "C9D2C4",
+  "muted": "5C6B62",
+  "name": "deep-teal",
+  "section_bg": "014D4E",
+  "section_ink": "F4F1E6",
+  "surface": "E8EBE3",
+  "title_font": "Georgia",
+  "categorical": [
+    "014D4E",
+    "6D6F6F",
+    "009CAC",
+    "B2BDBD",
+    "00EDFC"
+  ]
+}
