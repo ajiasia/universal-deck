@@ -196,6 +196,7 @@ python3 engine/build_pptx.py <项目目录> --style klein-blue  # 构建单个�
 python3 engine/build_pptx.py <项目目录> --style klein-blue --motion on   # 动画版
 python3 engine/build_pptx.py <项目目录> --gallery           # 23 种风格各出一份
 python3 engine/lint.py  <项目目录> --style klein-blue       # 只跑自检
+python3 engine/render_regression.py                        # 全量渲染回归（示例 × 23 风格对基线）
 ```
 
 ## 常见问题

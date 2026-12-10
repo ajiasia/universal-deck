@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.33.0
+version: 1.34.0
 license: MIT
 ---
 
@@ -66,6 +66,10 @@ license: MIT
       静态还是动画在这一步定（见「静态还是动画」一节，默认静态）
 - [ ] 7. 门禁：engine/lint.py 全风格跑，P0 清零
 - [ ] 8. 看图自检：转 PDF/PNG 逐页看，溢出、压字、配色翻车就只重排那一页；
+      改的是引擎本身（版式/图型/token 逻辑）时另跑全量渲染回归
+      （engine/render_regression.py，示例 deck × 全 23 风格与基线逐页
+      像素比对），确认没顺手挪动其他风格的页面，报告里的变化页逐页
+      过目后才 --update-baseline；
       另拼一张整册缩略图做眯眼测试——每页主角是否一眼跳出、整册节奏是否
       有起伏，看不出主角的页回第 5 步换版式
       （deck.json 里给该页加 "locked": true 可锁住手改页不被重排覆盖）
@@ -623,6 +627,10 @@ python3 engine/audit_color.py <name> --cvd --deck <project>/deck.json
 python3 engine/audit_color.py <name> --vision --deck <project>/deck.json
                                                        # 普通视觉检验：同一套成对 CIEDE2000，
                                                        # 不做色盲模拟，查分类色序本身可不可分
+python3 engine/render_regression.py                    # 全量渲染回归：示例 deck × 全 23 风格
+                                                       # 渲染成图与基线逐页像素比对，出差异报告
+                                                       # （改引擎后一键复跑；审计工具，非门禁，
+                                                       # --update-baseline 升基线，见 METHOD「渲染回归」）
 ```
 
 ## 反 AI 味清单（交付前自问）

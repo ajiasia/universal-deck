@@ -48,6 +48,10 @@ python3 engine/build_pptx.py examples/business --gallery
 
 python3 engine/build_pptx.py examples/business --style swiss-grid --motion on
 # -> 动画版：页间转场 + MG 规则编排的元素入场动画（默认静态，两种模式可选）
+
+python3 engine/render_regression.py
+# -> 全量渲染回归：示例 deck × 全 23 风格渲染成图，与基线逐页像素比对出差异报告
+#    （改引擎后一键复跑，确认没顺手挪动其他风格；审计工具，非门禁）
 ```
 
 ## 做自己的 deck
@@ -67,7 +71,7 @@ python3 engine/build_pptx.py examples/business --style swiss-grid --motion on
 ```
 SKILL.md          agent 入口：铁律、工作流、选风格表
 METHOD.md         方法论：网格、字号下限、图表选型、色盲检验、逐页自检
-engine/           build_pptx.py（渲染）· motion.py（转场/动画注入）· lint.py（门禁）· plan.py（版式规划）· data_pipeline.py（Excel/CSV 绑定展开）· brand.py（客户 VI 层）
+engine/           build_pptx.py（渲染）· motion.py（转场/动画注入）· lint.py（门禁）· plan.py（版式规划）· data_pipeline.py（Excel/CSV 绑定展开）· brand.py（客户 VI 层）· render_regression.py（全量渲染回归）
 styles/<name>/    STYLE.md（纪律）+ style.json（token）
 examples/business/  样例：deck.json + facts.json + plan.json
 NOTICE.md         第三方许可说明

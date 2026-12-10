@@ -810,6 +810,44 @@ Analyst Academy《Build Slides Like a Graphic Designer》6,079 赞。
 不许直接入库；入库后的风格与内置风格同权同责（构图纪律要人工补，
 全册 lint 要全过）。
 
+## 渲染回归（引擎改动的全量自检，render_regression.py）
+
+lint 管的是规则，管不了「这次改动顺手挪了别的页」。改引擎（新版式、
+新图型、token 逻辑、共享的绘制函数）之后跑一键全量回归：
+
+```bash
+python3 engine/render_regression.py            # 示例 deck × 全 23 风格
+python3 engine/render_regression.py --styles swiss-grid,dev-dark   # 只跑子集
+python3 engine/render_regression.py --update-baseline   # 升基线（见下）
+```
+
+- **管线**：逐风格构建（静态模式）→ LibreOffice 批量转 PDF（分片并行、
+  独立 profile，不与用户开着的 LibreOffice 抢锁）→ pdftoppm 72dpi 出
+  页图 → 与基线逐页像素比对。状态目录默认
+  `<project>/out/render-regression/`（`--dir` 可指到别处，如记账
+  目录，让基线不进仓库）：`baseline/` 基线页图 + manifest、
+  `current/` 本次渲染、`diff/` 变化页的差值放大图、`report.md` /
+  `report.json` 差异报告（每风格未变/变化/新增/消失页数，变化页按
+  变化像素占比降序）。
+- **判变阈值**：像素的最大通道差 > 16/255 才算变——高于渲染器小版本
+  的抗锯齿噪声，远低于元素挪位或 token 换色。一页只要有这样的像素
+  就进变化清单，报告给变化像素占比、平均最大通道差与最大差；阈值
+  `--threshold` 可调，`--compare-only` 不重渲染、只拿现有 current
+  重新比对（调阈值、重出报告时用）。
+- **审计非门禁**：缺省退出码恒 0（与 audit_color 同契约）；要进 CI
+  式检查加 `--fail-on-diff`（有变化/新增/消失退出 1）。没有基线或
+  渲染失败退出 2 并说明修法，不出假报告。
+- **升基线纪律**：`--update-baseline` 只替换本轮跑过的风格（子集运行
+  不会误删其余基线）。先读报告、看 diff 图，确认每一页变化都是这次
+  改动有意造成的，再升——升基线等于宣布新长相是标准，盲升会把回归
+  本身废掉。
+- **耗时**：全量 23 风格 × 32 页在本机约 7 分钟（构建与转换分片并行，
+  `--jobs` 可调）；日常改动先跑受影响风格的子集，全量留给共享绘制函数
+  或 token 逻辑的改动。
+- **环境绑定**：基线是「这台机器的 LibreOffice + 字体」渲染出来的；
+  升级 LibreOffice 或换字体环境后全页都会「变」，那时先抽查几页确认
+  只是渲染环境差异，再整批升基线，manifest 里记着基线的 dpi 与时间。
+
 ## 交付前评审（分级评审 + 幽灵稿）
 
 lint 是确定性门禁，抓不住语义问题——论证跳跃、页面自相矛盾、图注与
@@ -838,6 +876,9 @@ lint 是确定性门禁，抓不住语义问题——论证跳跃、页面自相
   bar·line）跑 `audit_color.py --cvd`，撞色（ΔE00 < 10）的页加 highlight
   或换风格，直标兜底的页（slope / donut / scatter / dumbbell / waterfall）
   可留（见「色盲检验」）。这是审计建议、不是门禁。
+- **渲染回归**：改过引擎的交付另跑 `render_regression.py` 全量比对，
+  变化页逐页确认是有意变化后才升基线（见「渲染回归」）。审计建议、
+  不是门禁。
 - **附录**：正文页的 `see_appendix` 引用目标存在（lint P0）、附录目录
   与附录页数一致（lint P1）、backup 页带 source 行（附录 data/table 页
   缺 source 报 P0）；ghost 附录段与正文标题链分开，附录不进主链。
