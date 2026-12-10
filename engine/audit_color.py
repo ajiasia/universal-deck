@@ -37,14 +37,25 @@ from palette import (CVD_MATRICES, CVD_THRESHOLD, CVD_WARN,  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from data_pipeline import resolve_deck  # noqa: E402  (workbook bindings, v1.30.0)
+from brand import apply_brand, load_brand  # noqa: E402  (client VI, v1.31.0)
 GROUPS = [('bg', '60 ground'), ('surface', '30 structure'),
           ('ink', '30 structure'), ('muted', '30 structure'),
           ('line', '30 structure'), ('accent', '10 accent'),
           ('accent2', '10 accent')]
 
 
-def audit(style_name, pngs, deck_path=None):
+def _effective_style(style_name, deck_path=None):
     style = json.loads((ROOT / 'styles' / style_name / 'style.json').read_text())
+    if deck_path:  # brand.json sits beside deck.json (v1.31.0)
+        try:
+            style = apply_brand(style, load_brand(Path(deck_path).parent))
+        except Exception:
+            pass  # lint is the gate for a malformed brand file
+    return style
+
+
+def audit(style_name, pngs, deck_path=None):
+    style = _effective_style(style_name, deck_path)
     tokens = [(g, hexrgb(style[k])) for k, g in GROUPS if k in style]
     if deck_path:
         layouts = [s.get('layout', 'bullets')
@@ -285,7 +296,7 @@ def cvd_audit(style_name, deck_path, page=None, deficiency=None, vision=False):
     if not style_path.exists():
         print(f"unknown style {style_name!r} — see styles/ for the 23 names")
         return
-    style = json.loads(style_path.read_text())
+    style = _effective_style(style_name, deck_path)
     deck = json.loads(Path(deck_path).read_text(encoding='utf-8'))
     for e in resolve_deck(deck, Path(deck_path).parent):
         print(f'⚠ data pipeline: {e}')

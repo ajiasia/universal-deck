@@ -601,6 +601,35 @@ Excel 缓存值、无缓存报 P0 不填 0；④区间首行是表头（图表�
 给要绑的区域起 Excel 表名或命名区域，比写死 A1:C7 更抗插行——
 插行后表对象自动跟随，写死区间不会。
 
+## 品牌接入（客户 VI 进 brand.json，v1.31.0）
+
+客户有 VI 时，品牌不是「换个 accent」：logo、字体、禁用色、色值
+出处是一整套资产，散落在各页手调必然漂移。做法是项目目录一个
+`brand.json` 一处声明（schema 见 SKILL「品牌定制」），
+engine/brand.py 是单一来源：lint 的风格门禁跑在有效风格
+（style + brand）上，构建与 audit_color 读同一份——品牌色绕不过
+对比度门禁，禁用色在构建前就被拦。
+
+接入流程五步：①**取证**——色值与字体名从 VI 手册/官网/客户模板
+核实，来源写进 `source`（凭记忆写的品牌 hex 是错色的主要来源）；
+②**选风格**——先按内容信号选风格，再看底色与 VI 是否相配：品牌
+token 是相对底色的（深墨字只配浅底），配错底色 lint 对比度 P0
+会拦，这时换风格或连 bg/surface 一起覆盖，不要改门禁；
+③**落 token 与字体**——accent/ink 先行，muted/surface/line 只有
+VI 明示才覆盖（风格的灰阶是调过的，乱覆破坏层次）；品牌 accent
+与章节/封面底色（section_bg/cover_bg）撞色时连那两个一起覆盖，
+章节 kicker 用 accent 落在 section_bg 上；④**logo**——要主版 +
+反白版两个文件（深色底自动换反白），pages 按场合选（对外稿
+cover-closing 够，内部周报 all 认得出是谁的稿），高度全册一致、
+留白按 VI 的 clear space 填（内容页装不下就缩高度或只放封面，
+不要挤页眉）；⑤**禁用色**——VI 明示的禁用/竞品色登记
+forbidden_colors，lint 查 token、分类色序、deck 明文与 figure
+SVG，近似色（ΔE00 < 6）P1 提醒。
+
+与蒸馏的分工不变：有正式 VI 走 brand.json；只有参考稿/参考图、
+没有规范，才蒸馏草稿风格。品牌层不新增风格、不改版式——同一
+brand.json 换 --style 重建，品牌资产跟着走。
+
 ## 内容纪律（取证规则，推广到商业内容）
 
 - 每个引用外部的数字登记进 facts.json：value / display / source 三件套。

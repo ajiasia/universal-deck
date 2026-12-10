@@ -31,6 +31,8 @@ from lint import lum as _lum, mix as _mix, contrast as _contrast, \
     heat_num as _heat_num, heat_cap as _heat_cap  # single source for color math
 from palette import categorical_palette  # multi-category sequence (v1.28.0)
 from data_pipeline import resolve_deck  # workbook bindings (v1.30.0)
+from brand import (LOGO_MAX_WIDTH_IN, apply_brand, load_brand,  # noqa: E402
+                   logo_on_page, validate_brand)  # client VI (v1.31.0)
 
 ROOT = Path(__file__).resolve().parent.parent
 EMU_W, EMU_H = Inches(13.333), Inches(7.5)
@@ -309,9 +311,12 @@ def duotone_path(src, ink_hex, bg_hex):
 
 
 class Deck:
-    def __init__(self, deck, style, motion_cfg=None):
+    def __init__(self, deck, style, motion_cfg=None, brand=None, proj=None):
         self.d = deck
         self.s = style
+        self.brand = brand or {}
+        self.proj = Path(proj) if proj else Path(deck.get('_base', '.'))
+        self._logo_cache = {}
         self.meta = deck.get('meta', {})
         self.prs = Presentation()
         self.prs.slide_width = EMU_W
@@ -3230,6 +3235,82 @@ class Deck:
         self.footer(slide)
         self.notes(slide, item)
 
+    # ---------- client VI logo (brand.json, v1.31.0) ----------
+    def _logo_image(self, rel):
+        """(path to embed, aspect, svg bytes or None), cached per file.
+        SVG logos rasterize to a PNG fallback and embed the vector too,
+        same as figure SVGs."""
+        if rel in self._logo_cache:
+            return self._logo_cache[rel]
+        from PIL import Image as _Im
+        src = self.proj / rel
+        svg_blob = None
+        path = src
+        if src.suffix.lower() == '.svg':
+            import hashlib, tempfile
+            svg_blob = src.read_bytes()
+            key = hashlib.md5(svg_blob).hexdigest()[:12]
+            path = Path(tempfile.gettempdir()) / f'ud-logo-{key}.png'
+            if not path.exists():
+                import cairosvg
+                cairosvg.svg2png(bytestring=svg_blob, write_to=str(path),
+                                 output_width=1200)
+        with _Im.open(path) as im:
+            aspect = im.width / im.height
+        out = (path, aspect, svg_blob)
+        self._logo_cache[rel] = out
+        return out
+
+    def _brand_logo(self, item):
+        """Place the brand logo per brand.json rules (engine/brand.py):
+        one height everywhere, top corner on the content margin, clear
+        space by construction — content pages hang it above the header
+        rule row (bottom = 0.68" - clear space), cover/section/closing
+        sit it at max(clear space, 0.40") from the top. Dark grounds
+        take file_reversed when the VI provides one. Chrome, not
+        content: no entrance animation, like the footer."""
+        brand, logo = self.brand, (self.brand.get('logo') or {})
+        lay = item.get('layout', 'bullets')
+        if not logo_on_page(brand, lay):
+            return
+        st = self.s
+        if lay == 'cover':
+            mode = st.get('cover', 'band')
+            if mode == 'full':
+                ground = st.get('cover_bg', st['accent'])
+            elif mode == 'split' and logo.get('placement', 'top-right') == 'top-right':
+                ground = st['accent']  # logo sits on the accent panel
+            else:
+                ground = st['bg']
+        elif lay in ('section', 'closing'):
+            ground = st.get('section_bg', st['ink'])
+        elif item.get('tone') == 'surface':
+            ground = st.get('surface', st['bg'])
+        else:
+            ground = st['bg']
+        rel = logo['file']
+        if _lum(ground) < 0.20 and logo.get('file_reversed'):
+            rel = logo['file_reversed']
+        path, aspect, svg_blob = self._logo_image(rel)
+        h_in = float(logo.get('height_in', 0.30))
+        cs_in = float(logo.get('clear_space_in', 0.20))
+        w_in = min(aspect * h_in, LOGO_MAX_WIDTH_IN)
+        h_in = w_in / aspect
+        if logo.get('placement', 'top-right') == 'top-left':
+            x = MARGIN
+        else:
+            x = EMU_W - MARGIN - Inches(w_in)
+        if lay in ('cover', 'section', 'closing'):
+            y = Inches(max(cs_in, 0.40))
+        else:
+            y = Inches(0.68 - cs_in - h_in)
+        pic = self.cur_slide.shapes.add_picture(
+            str(path), x, y, Inches(w_in), Inches(h_in))
+        if svg_blob:
+            embed_svg(pic, self.cur_slide, svg_blob)
+        set_alt(pic, logo.get('alt')
+                or (f"{brand['name']} logo" if brand.get('name') else 'logo'))
+
     def build(self, out):
         dispatch = {'cover': self.lay_cover, 'section': self.lay_section,
                     'agenda': self.lay_agenda, 'bullets': self.lay_bullets,
@@ -3262,6 +3343,7 @@ class Deck:
             if fn is None:
                 raise SystemExit(f"unknown layout: {item.get('layout')}")
             fn(item)
+            self._brand_logo(item)
             if item.get('edge'):
                 self._edge_label(item['edge'])
         if self.motion_on:
@@ -3291,14 +3373,24 @@ def main():
     styles = [args.style]
     if args.gallery:
         styles = sorted(p.name for p in (ROOT / 'styles').iterdir() if (p / 'style.json').exists())
+    try:
+        brand = load_brand(proj)
+    except Exception as e:
+        raise SystemExit(f'brand.json: unreadable ({e})')
     for name in styles:
         style = load_json(ROOT / 'styles' / name / 'style.json')
-        brand_file = proj / 'brand.json'
-        if brand_file.exists():
-            style.update(load_json(brand_file).get('tokens', {}))
+        if brand:
+            # never build on a broken VI: a forbidden color or a missing
+            # logo shipping silently is worse than not building (the
+            # data-pipeline rule, applied to brand.json)
+            bp0, _bp1 = validate_brand(brand, proj, style, deck)
+            if bp0:
+                raise SystemExit(f'brand.json ({name}):\n  '
+                                 + '\n  '.join(bp0))
+            style = apply_brand(style, brand)
         out = args.out if (args.out and len(styles) == 1) else str(outdir / f"{name}.pptx")
         motion_cfg = resolve_config(style.get('motion'), deck.get('motion'), args.motion)
-        Deck(deck, style, motion_cfg).build(out)
+        Deck(deck, style, motion_cfg, brand=brand, proj=proj).build(out)
         print(f"built {out}" + (' [motion]' if motion_cfg.get('enabled') else ''))
 
 

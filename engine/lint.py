@@ -4,7 +4,9 @@
 P0 (fail): placeholder leak, contrast below WCAG floor, layout capacity overflow,
            unregistered numbers when facts.json is present, >3 font families in style,
            emoji in slide text (loudest AI tell), missing image file, image with an
-           unusable license in assets.json.
+           unusable license in assets.json, brand.json violations (forbidden color
+           used, missing/invalid logo, unknown token/key typos). Style gates run on
+           the effective style (style + brand.json) when a brand file is present.
 P1 (warn): generic (non-assertion) titles, anti-slop phrases, missing speaker notes,
            missing source on data/table/kpi slides, near-identical bullet lengths,
            same layout on consecutive slides (AI-flavor monotony), image not
@@ -22,6 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from data_pipeline import resolve_deck  # noqa: E402  (workbook bindings, v1.30.0)
+from brand import apply_brand, load_brand, validate_brand  # noqa: E402  (client VI, v1.31.0)
 
 CAPACITY = {  # layout -> hard limits (borrowed mechanism: capacity declared per layout)
     'cover':   {'title': 60},
@@ -272,7 +275,22 @@ def lint(project, style_name):
     # or empty numbers.
     p0.extend(resolve_deck(deck, proj))
 
-    # style-level gates
+    # client VI layer (brand.json, engine/brand.py): the gates below run
+    # on the EFFECTIVE style (style + brand tokens/fonts) — before
+    # v1.31.0 lint never read brand.json, so a brand accent/font sailed
+    # past the contrast and font-family gates the builder then shipped.
+    # Forbidden colors, logo rules and brand-file typos gate here too.
+    try:
+        brand = load_brand(proj)
+    except Exception as e:
+        brand = {}
+        p0.append(f"brand.json: unreadable ({e})")
+    bp0, bp1 = validate_brand(brand, proj, style, deck)
+    p0.extend(bp0)
+    p1.extend(bp1)
+    style = apply_brand(style, brand)
+
+    # style-level gates (on the effective style when brand.json present)
     fonts = {style.get('title_font'), style.get('body_font'), style.get('display_font')}
     fonts.discard(None)
     if len(fonts) > 3:

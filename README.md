@@ -56,7 +56,7 @@ python3 engine/build_pptx.py examples/business --style swiss-grid --motion on
    `engine/ghost.py` 出幽灵稿（标题序列 + 沟通契约 + 故事线检验）确认故事线再排版
 2. 把要上台面的数字登记进 `facts.json`（value / display / source）
 3. `plan.py` 预检容量 → `lint.py` 过门禁 → `build_pptx.py --style <风格>` 出稿
-4. 公司品牌色：放一个 `brand.json` 覆盖 token，不用改风格文件
+4. 公司 VI：放一个 `brand.json` 声明品牌色/字体/logo/禁用色，不用改风格文件（lint 按有效风格过门禁）
 
 作为 skill 使用：把本仓库放进 agent 的 skills 目录
 （如 `~/.claude/skills/universal-deck`），对 agent 说
@@ -67,7 +67,7 @@ python3 engine/build_pptx.py examples/business --style swiss-grid --motion on
 ```
 SKILL.md          agent 入口：铁律、工作流、选风格表
 METHOD.md         方法论：网格、字号下限、图表选型、色盲检验、逐页自检
-engine/           build_pptx.py（渲染）· motion.py（转场/动画注入）· lint.py（门禁）· plan.py（版式规划）· data_pipeline.py（Excel/CSV 绑定展开）
+engine/           build_pptx.py（渲染）· motion.py（转场/动画注入）· lint.py（门禁）· plan.py（版式规划）· data_pipeline.py（Excel/CSV 绑定展开）· brand.py（客户 VI 层）
 styles/<name>/    STYLE.md（纪律）+ style.json（token）
 examples/business/  样例：deck.json + facts.json + plan.json
 NOTICE.md         第三方许可说明

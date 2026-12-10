@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.30.0
+version: 1.31.0
 license: MIT
 ---
 
@@ -438,15 +438,45 @@ statement 巨字和 KPI 数字使用（缺省与 title_font 相同，多数风�
 Source Han Serif SC（OFL 开源许可）；打开的机器没装时，PowerPoint 会
 自动回退到系统黑体/宋体，不影响内容。
 
-## 品牌定制（brand.json）
+## 品牌定制（brand.json，客户 VI 资产层）
 
-用户给公司 VI / 模板时，不要改风格文件，在项目目录放 `brand.json`：
+用户给公司 VI / 模板时，不要改风格文件，在项目目录放 `brand.json`
+一处声明全册品牌（engine/brand.py 单一来源，lint / 构建 / audit_color
+读同一份有效风格）：
 
 ```json
-{"tokens": {"accent": "CF0A2C", "ink": "191919", "title_font": "Arial", "ea_font": "Source Han Sans SC"}}
+{"name": "Acme", "source": "Acme VI 手册 v3 p.12（2026-12-10 核对）",
+ "tokens": {"accent": "0B5563", "ink": "101828"},
+ "fonts": {"title": "Acme Sans", "body": "Acme Sans", "ea": "Source Han Sans SC"},
+ "logo": {"file": "assets/logo.png", "file_reversed": "assets/logo-white.png",
+          "placement": "top-right", "pages": "all",
+          "height_in": 0.30, "clear_space_in": 0.20},
+ "forbidden_colors": [{"hex": "7C3AED", "name": "竞品紫"}]}
 ```
 
-构建时自动覆盖所选风格的同名 token。品牌色不要凭记忆写：先查官网/VI 手册
+- **优先级**：style.json < `tokens` < `fonts`（title/body/display/ea
+  四键；与 tokens 字体键冲突报 P1、fonts 赢）。品牌字体仍守 ≤3 族。
+  改了 accent 或 bg，风格自带的分类色序作废、按品牌 accent 重导
+  （tokens 里自带 `categorical` 五色则用自带的）。
+- **门禁跑在有效风格上**：品牌色/字体覆盖后照过对比度与字体门禁
+  （品牌深墨字配深底风格会被拦——选底色与 VI 相配的风格，或连 bg
+  一起覆盖）。未知键/未知 token/坏 hex 报 P0（拼错的键静默不生效
+  是最难查的 bug）；没写 `source` 报 P1。
+- **logo**：`pages` 四档 cover / cover-closing（缺省）/ content / all，
+  image-full 页永不放；`placement` 只许 top-left / top-right，贴内容
+  边距、全册同一高度（0.16–0.60"），`clear_space_in` 留白由构造保证
+  （内容页 logo 底边在页眉规则行上方留足 clear space；height +
+  clear space 超过 0.60" 内容带报 P0）。深色底（章节/结尾/全幅封面/
+  split 封面强调面板）自动换 `file_reversed`，没给反白版报 P1。
+  PNG/JPG/SVG 均可（SVG 嵌矢量 + PNG 回退），宽幅 lockup 超 2.2"
+  宽自动缩并报 P1。
+- **禁用色**：`forbidden_colors` 里的 hex 出现在有效 token、分类
+  色序、deck.json 明文 hex 或 figure SVG 里报 P0；与禁用色 ΔE00 < 6
+  的近似色报 P1（不是那个 hex，但一眼分不开）。构建遇到 P0 直接
+  停，不出带禁用色的稿。
+- 品牌色不要凭记忆写：先查官网/VI 手册核实 hex 再落盘，来源写进
+  `source`。公司已有 .pptx 模板时，优先把模板的主题色和字体抄进
+  brand.json，而不是套内置风格。接入流程见 METHOD「品牌接入」。
 
 ## 参考稿蒸馏新风格（distill）
 
@@ -462,9 +492,6 @@ Source Han Serif SC（OFL 开源许可）；打开的机器没装时，PowerPoin
   入库后还要补写 STYLE.md 的构图纪律、并跑全册 lint 才算成品；
 - 图片只能提色不能提字体（草稿里会注明占位），字体人工指定；
 - 蒸馏不覆盖品牌场景：有正式 VI 仍走 brand.json。
-
-核实 hex 再落盘（按品牌资产协议核对来源）。公司已有 .pptx 模板时，
-优先把模板的主题色和字体抄进 brand.json，而不是套内置风格。
 
 ## 数据管道（Excel/多表，整本 deck 级）
 
