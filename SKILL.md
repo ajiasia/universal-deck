@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.41.0
+version: 1.42.0
 license: MIT
 ---
 
@@ -59,10 +59,11 @@ license: MIT
       把沟通契约写进 plan.json 的 `contract`（受众/意图/预期结果/核心信息/
       使用场景——场景决定密度与备注策略）
 - [ ] 2. 内容层：把素材整理成 deck.json（先标题后内容，标题先给用户确认 = 幽灵稿，
-      用 engine/ghost.py 输出标题序列 + 「故事线检验」：横向读标题链（只读标题
+      用 engine/ghost.py 输出标题序列 + 「故事线检验」+「页面密度节奏」：横向读标题链（只读标题
       要能读出完整论证，相邻标题不重复不跳跃），纵向对标题与内容（每页的结论条/
       首条要点/高亮目标要撑得起本页标题），链读不通先改标题再排版；附录页不进
-      主标题链（ghost 另列「附录」一段）；每页 note
+      主标题链（ghost 另列「附录」一段）；密度曲线看节奏（连续 3 页以上高密度、
+      正文无呼吸页先调整，见 METHOD「页面密度节奏」）；每页 note
       尽量写结构化对象 {purpose, points≤5, transition, seconds}，seconds
       汇总就是全场时长预算，超预算先砍页再砍字
 - [ ] 3. 登记 facts.json：引用的外部数字写清 value / display / source；用户提供的数据标 user_data 豁免，不登记不标注。数据在 Excel/CSV 里时走数据管道（见下「数据管道」）：deck 顶层 `data.files` 登记工作簿，图表/表格/KPI 用 data_ref/value_ref 绑单元格，不手抄数字进 JSON
@@ -83,7 +84,8 @@ license: MIT
 - [ ] 8b. 评审：plan.json 的 `review` 定档（fast/standard/thorough）：fast
       只复核约 5 条关键论断；standard 起加盲读（只看渲染图、不看源文件，
       页面自己讲不讲得通）+ 约 10 条论断抽查回 facts 核对 + 纵向检验
-      （逐页对照标题与内容：内容撑不起标题的页打回，见 METHOD「交付前评审」）；
+      （逐页对照标题与内容：内容撑不起标题的页打回，见 METHOD「交付前评审」）
+      + 密度节奏（ghost 曲线的连续高密度/无呼吸页提示逐条处理）；
       thorough 全量
       复核。评审意见用 METHOD「评审词汇」（critique/audit/polish/bolder/
       quieter/clarify/colorize/distill）+ 页码 + 元素落点，不许说空话。

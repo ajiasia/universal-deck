@@ -19,6 +19,11 @@ signals (duplicate adjacent titles, topic-style titles, missing
 evidence anchor) are flagged as 提示; the leap / support judgements
 stay human, in the checklist at the end.
 
+v1.42.0 adds the density-rhythm check (页面密度节奏): a per-page
+density curve estimated from visible text + element count, flagging
+runs of 3+ high-density pages and decks with no breathing page.
+Advisory like the rest of ghost — rhythm is a judgement, not a gate.
+
 Usage: python engine/ghost.py <project-dir>
 """
 import json, re, sys
@@ -164,6 +169,57 @@ def evidence_anchor(s):
     return ''
 
 
+# --- 页面密度节奏（v1.42.0）-------------------------------------------
+# 密度分 = 可见字数 + 8×元素数 + 3×数值个数（数值封顶 12 个：一张图
+# 12 个点不比 6 个点密一倍，点是扫的、字是读的）。不计讲稿备注、出处行
+# 与机器字段；gantt 的 start/end 是排期元数据、页面上只印月份轴，不计。
+# figure / image 的图内元素不在 deck.json 里，这类页的密度分是下限。
+# 档位按示例 deck 与各版式容量上限校准：呼吸 <100（封面/章节/巨字/引言/
+# 全幅图天然是呼吸页）、中 100–260、高 >260（接近容量上限的满页）。
+# 附录页密度高是本职（台账备查），列进曲线但不进节奏判断。
+DENSITY_SKIP = {'note', 'source', 'image', 'photo', 'icon', 'layout',
+                'kicker', 'see_appendix', 'user_data', 'appendix',
+                'locked', 'tone', 'highlight', 'type', 'kind', 'pct',
+                'value_ref', 'data_ref', 'story', 'start', 'end', 'today'}
+BREATHING_LAYOUTS = {'cover', 'section', 'statement', 'quote', 'image-full'}
+
+
+def _density_walk(o):
+    chars = items = nums = 0
+    if isinstance(o, dict):
+        for k, v in o.items():
+            if k in DENSITY_SKIP:
+                continue
+            c, i, n = _density_walk(v)
+            chars += c
+            items += i
+            nums += n
+    elif isinstance(o, list):
+        # 纯数值列只按数值计（不与元素数重复计）；其余列表每项一个元素。
+        if not all(isinstance(v, (int, float)) and not isinstance(v, bool)
+                   for v in o):
+            items += min(len(o), 12)
+        for v in o:
+            c, i, n = _density_walk(v)
+            chars += c
+            items += i
+            nums += n
+    elif isinstance(o, str):
+        chars += len(o.replace('**', ''))
+    elif isinstance(o, (int, float)) and not isinstance(o, bool):
+        nums += 1
+    return chars, items, nums
+
+
+def slide_density(s):
+    """(score, tier) with tier in 呼吸 / 中 / 高."""
+    chars, items, nums = _density_walk(s)
+    score = chars + 8 * items + 3 * min(nums, 12)
+    if s.get('layout', 'bullets') in BREATHING_LAYOUTS or score < 100:
+        return score, '呼吸'
+    return score, ('高' if score > 260 else '中')
+
+
 def main():
     proj = Path(sys.argv[1] if len(sys.argv) > 1 else '.')
     deck = json.loads((proj / 'deck.json').read_text(encoding='utf-8'))
@@ -258,6 +314,58 @@ def main():
     if missing:
         out.append(f"提示：第 {', '.join(str(i) for i in missing)} 页无证据锚点"
                    f"——先补结论条或首条要点，再谈标题站不站得住")
+    # --- 页面密度节奏（v1.42.0）：密度曲线 + 节奏提示，建议级非门禁 ---
+    out += ['', '## 页面密度节奏（密度曲线）',
+            '每页密度分 = 可见字数 + 元素量估算，分呼吸 / 中 / 高三档：',
+            '呼吸页（封面/章节/巨字/引言/全幅图，或分 <100）是听众喘气与',
+            '转场的地方，高密度页（>260，接近容量上限）是费脑子的地方。',
+            '附录页列出但不进节奏判断（台账密是本职）；figure / image 的',
+            '图内元素不在 deck.json 里，其密度分只是下限。']
+    tiers = []
+    for i, s in enumerate(slides, 1):
+        score, tier = slide_density(s)
+        is_app = (i - 1) in appendix_labels or s.get('layout') == 'appendix'
+        tiers.append((i, tier, is_app))
+        bar = '█' * max(1, min(20, round(score / 20)))
+        out.append(f"{i:02d} [{s.get('layout', 'bullets')}] {bar} {score} {tier}"
+                   + ('（附录，不计节奏）' if is_app else ''))
+    body = [(i, t) for i, t, a in tiers if not a]
+    rhythm = []
+    # 连续高密度：3 页以上费脑子页连排，中间没有喘气的地方
+    run = []
+    for i, t in body + [(None, None)]:
+        if t == '高':
+            run.append(i)
+        else:
+            if len(run) >= 3:
+                rhythm.append(f"提示：第 {run[0]}–{run[-1]} 页连续 {len(run)} 页"
+                              f"高密度——拆一页、砍一页，或在中间插呼吸页"
+                              f"（巨字/引言/章节）让听众喘口气")
+            run = []
+    # 无呼吸页：封面不算（开场不算喘气），正文 8 页以上一页呼吸都没有
+    content = [(i, t) for i, t in body
+               if slides[i - 1].get('layout', 'bullets') != 'cover']
+    if len(content) >= 8 and not any(t == '呼吸' for _, t in content):
+        rhythm.append(f"提示：正文 {len(content)} 页没有一页呼吸页——全程一个"
+                      f"密度讲到底，听众没有转场与消化的地方；把最重要"
+                      f"的结论抽一页巨字，或按章节插入章节页")
+    else:
+        # 长段无呼吸：有呼吸页但间隔太远，同样累人
+        stretch = []
+        for i, t in content + [(None, '呼吸')]:
+            if t != '呼吸':
+                stretch.append(i)
+            else:
+                if len(stretch) >= 13:
+                    rhythm.append(f"提示：第 {stretch[0]}–{stretch[-1]} 页连续 "
+                                  f"{len(stretch)} 页无呼吸页——中段插一页"
+                                  f"巨字/引言/章节，或把一页内容页做轻")
+                stretch = []
+    counts = {t: sum(1 for _, x in body if x == t) for t in ('呼吸', '中', '高')}
+    out.append(f"正文 {len(body)} 页：呼吸 {counts['呼吸']} / 中 {counts['中']} / "
+               f"高 {counts['高']}。节奏一问（人来判断）：高密度页是不是都"
+               f"值得费脑子，呼吸页是不是落在转折处而不是凑数？")
+    out += rhythm if rhythm else ['（机器未发现连续高密度或无呼吸页）']
     if app_chain:
         out += ['', '## 附录（不进主标题链：备查，不是论证）',
                 '附录页的标题是查阅标签，不是论证环节：只列标题与证据锚点，',
