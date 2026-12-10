@@ -72,6 +72,14 @@ def audit(style_name, pngs, deck_path=None):
         print(f"(excluding {len(pngs) - len(kept)} full-bleed/photo pages: "
               f"cover/section/closing/image-full)")
         pngs = kept
+    if not pngs:
+        print(f"color audit · {style_name} · 0 slides")
+        print("  no slide PNGs to audit — the input held no .png files"
+              + (" left after excluding cover/section/closing/image-full"
+                 if deck_path else "")
+              + "; render the deck first (LibreOffice PDF + pdftoppm), "
+                "then point this at the PNG directory")
+        return
     counts = {'60 ground': 0, '30 structure': 0, '10 accent': 0, 'image/other': 0}
     total = 0
     for p in pngs:
@@ -89,6 +97,9 @@ def audit(style_name, pngs, deck_path=None):
             counts[best if bd < 3600 else 'image/other'] += 1  # ~60/255 per channel
     non_img = total - counts['image/other']
     print(f"color audit · {style_name} · {len(pngs)} slides")
+    if not total:
+        print("  slide PNGs held no pixels — re-render them, then re-run")
+        return
     for k in ('60 ground', '30 structure', '10 accent', 'image/other'):
         share = counts[k] / total * 100
         base = counts[k] / non_img * 100 if non_img and k != 'image/other' else share

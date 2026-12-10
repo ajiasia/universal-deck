@@ -230,6 +230,12 @@ def _num(cell, where):
         raise _RefError(f"{where}: {v!r} is not a number")
 
 
+def _minus(text):
+    """Bound numbers print with the deck-wide full-width minus − (METHOD
+    「数字格式」), not the ASCII hyphen Python formatting emits."""
+    return re.sub(r'(?<!\d)-(?=\d)', '−', text)
+
+
 def _label(cell):
     v, _ = cell
     if v is None:
@@ -240,7 +246,9 @@ def _label(cell):
     if isinstance(v, date):
         return v.isoformat()
     if isinstance(v, float) and v.is_integer():
-        return str(int(v))
+        return _minus(str(int(v)))
+    if isinstance(v, float):
+        return _minus(str(v).strip())
     return str(v).strip()
 
 
@@ -256,14 +264,14 @@ def _display(cell):
         if _is_percent(fmt):
             dec = len(fmt.split('%')[0].split('.')[-1].rstrip('0')) \
                 if '.' in fmt.split('%')[0] else 0
-            return f"{v * 100:.{dec}f}%"
+            return _minus(f"{v * 100:.{dec}f}%")
         if fmt and '#,##0' in fmt:
             dec = sum(ch in '0#' for ch in fmt.split('.')[-1]) \
                 if '.' in fmt else 0
-            return f"{v:,.{dec}f}"
+            return _minus(f"{v:,.{dec}f}")
         if fmt and re.fullmatch(r'0\.0+', fmt.strip()):
-            return f"{v:.{len(fmt.strip()) - 2}f}"
-        return f"{v:g}"
+            return _minus(f"{v:.{len(fmt.strip()) - 2}f}")
+        return _minus(f"{v:g}")
     return _label(cell)
 
 
@@ -410,7 +418,7 @@ def resolve_deck(deck, base):
                         v = _num(cell, where) \
                             if not isinstance(cell[0], str) else cell[0]
                         try:
-                            k['value'] = str(fmt).format(v)
+                            k['value'] = _minus(str(fmt).format(v))
                         except (ValueError, IndexError, KeyError) as e:
                             raise _RefError(
                                 f"{where}: format {fmt!r} does not fit "

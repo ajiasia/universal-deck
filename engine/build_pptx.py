@@ -47,6 +47,14 @@ def load_json(p):
     return json.loads(Path(p).read_text(encoding='utf-8'))
 
 
+def num(v):
+    """Chart number as the reader sees it: :g compactness, but the minus
+    is the full-width − — the deck-wide canonical form (METHOD「数字格式」,
+    lint check_number_format). Bare :g emits an ASCII hyphen, which used
+    to mix with the dumbbell/waterfall delta labels' − on one page."""
+    return f"{v:g}".replace('-', '−')
+
+
 def _next_month(d):
     """First day of the month after d (month-aligned gantt scale)."""
     return date(d.year + (d.month == 12), d.month % 12 + 1, 1)
@@ -1182,7 +1190,7 @@ class Deck:
             self.anim_step(rect, effect='wipe', dur=0.5, delay=0.1)
             add_text(slide, Inches(0.92), sy + Inches(rh / 2 - 0.17), Inches(2.25),
                      Inches(0.34),
-                     [{'text': f"{c}  {v:g}{unit}", 'size': 12.5, 'bold': True,
+                     [{'text': f"{c}  {num(v)}{unit}", 'size': 12.5, 'bold': True,
                        'color': self.s['ink'], 'font': self.s['body_font'],
                        'ea': self.s.get('ea_font'), 'align': PP_ALIGN.RIGHT}],
                      align=PP_ALIGN.RIGHT)
@@ -1278,7 +1286,7 @@ class Deck:
             add_rect(slide, Inches(5.35), ly + Inches(0.03),
                      Inches(0.24), Inches(0.24), col)
             lbox = add_text(slide, Inches(5.75), ly, Inches(3.4), Inches(0.34),
-                            [{'text': f"{name}  {v:g}%", 'size': 13.5,
+                            [{'text': f"{name}  {num(v)}%", 'size': 13.5,
                               'color': self.s['ink'], 'font': self.s['body_font'],
                               'ea': self.s.get('ea_font')}])
             self.anim_step(lbox, effect='fade', dur=0.4, delay=0.15)
@@ -1387,7 +1395,7 @@ class Deck:
             pos = stack(ideal, Inches(0.34 if j in (0, ncols - 1) else 0.27))
             for k, (i, name, vals) in enumerate(rows):
                 story = hl is not None and i == hl
-                vtxt = f"{vals[j]:g}{unit}"
+                vtxt = f"{num(vals[j])}{unit}"
                 if j == 0:
                     bx, bw, al = MARGIN, Inches(x_first - 0.22) - MARGIN, PP_ALIGN.RIGHT
                     txt, bold = f"{name}  {vtxt}", story
@@ -1558,10 +1566,10 @@ class Deck:
             # the left dot, right value + delta right of the right dot
             lv, rv = min(a, b), max(a, b)
             d = b - a
-            dstr = f"+{d:g}" if d > 0 else (f"−{abs(d):g}" if d < 0 else "0")
+            dstr = f"+{num(d)}" if d > 0 else (f"−{num(abs(d))}" if d < 0 else "0")
             lbox = add_text(slide, X(lv) - Inches(0.69), cy - Inches(0.15),
                             Inches(0.62), Inches(0.3),
-                            [{'text': f"{lv:g}{unit}", 'size': 11.5,
+                            [{'text': f"{num(lv)}{unit}", 'size': 11.5,
                               'bold': story, 'color': lab_col,
                               'font': self.s['body_font'],
                               'ea': self.s.get('ea_font'), 'align': PP_ALIGN.RIGHT}],
@@ -1569,7 +1577,7 @@ class Deck:
             labels.append(lbox)
             rbox = add_text(slide, X(rv) + Inches(0.07), cy - Inches(0.15),
                             Inches(1.05), Inches(0.3),
-                            [{'text': f"{rv:g}{unit} ({dstr})", 'size': 11.5,
+                            [{'text': f"{num(rv)}{unit} ({dstr})", 'size': 11.5,
                               'bold': story, 'color': lab_col,
                               'font': self.s['body_font'],
                               'ea': self.s.get('ea_font'), 'align': PP_ALIGN.LEFT}],
@@ -1585,7 +1593,7 @@ class Deck:
             ax = x0 if al == PP_ALIGN.LEFT else (x1 - 1.0 if al == PP_ALIGN.RIGHT
                                                  else (x0 + x1) / 2 - 0.5)
             add_text(slide, Inches(ax), bot + Inches(0.20), Inches(1.0), Inches(0.3),
-                     [{'text': f"{v:g}{unit}", 'size': 10, 'color': self.s['muted'],
+                     [{'text': f"{num(v)}{unit}", 'size': 10, 'color': self.s['muted'],
                        'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
                        'align': al}], align=al)
 
@@ -1683,7 +1691,7 @@ class Deck:
             # label always sits on its own stem, so it gets a page-bg
             # knockout behind the text — otherwise the stem shows through
             # the glyphs
-            vtxt = f"{v:g}{unit}"
+            vtxt = f"{num(v)}{unit}"
             if v >= 0:
                 lx, al = X(v) + Inches(0.07), PP_ALIGN.LEFT
             elif X(v) - Inches(1.02) < Inches(2.78):
@@ -1711,7 +1719,7 @@ class Deck:
             ax = x0 if al == PP_ALIGN.LEFT else (x1 - 1.0 if al == PP_ALIGN.RIGHT
                                                  else (x0 + x1) / 2 - 0.5)
             add_text(slide, Inches(ax), bot + Inches(0.20), Inches(1.0), Inches(0.3),
-                     [{'text': f"{v:g}{unit}", 'size': 10, 'color': self.s['muted'],
+                     [{'text': f"{num(v)}{unit}", 'size': 10, 'color': self.s['muted'],
                        'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
                        'align': al}], align=al)
 
@@ -1829,13 +1837,13 @@ class Deck:
                 px1 - 1.0 if al == PP_ALIGN.RIGHT else (px0 + px1) / 2 - 0.5)
             add_text(slide, Inches(ax), Inches(pbot + 0.06), Inches(1.0),
                      Inches(0.26),
-                     [{'text': f"{v:g}", 'size': 10, 'color': self.s['muted'],
+                     [{'text': f"{num(v)}", 'size': 10, 'color': self.s['muted'],
                        'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
                        'align': al}], align=al)
         for v in (ylo, ymid, yhi):
             add_text(slide, Inches(px0 - 0.68), Inches(Y(v) - 0.13),
                      Inches(0.6), Inches(0.26),
-                     [{'text': f"{v:g}", 'size': 10, 'color': self.s['muted'],
+                     [{'text': f"{num(v)}", 'size': 10, 'color': self.s['muted'],
                        'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
                        'align': PP_ALIGN.RIGHT}], align=PP_ALIGN.RIGHT,
                      anchor=MSO_ANCHOR.MIDDLE)
@@ -2051,14 +2059,14 @@ class Deck:
         for v in (0.0, mid_tick(0.0, hi_b), hi_b):
             add_text(slide, Inches(px0 - 0.68), Inches(YB(v) - 0.13),
                      Inches(0.6), Inches(0.26),
-                     [{'text': f"{v:g}", 'size': 10, 'color': self.s['muted'],
+                     [{'text': f"{num(v)}", 'size': 10, 'color': self.s['muted'],
                        'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
                        'align': PP_ALIGN.RIGHT}], align=PP_ALIGN.RIGHT,
                      anchor=MSO_ANCHOR.MIDDLE)
         for v in (lo_l, mid_tick(lo_l, hi_l), hi_l):
             add_text(slide, Inches(px1 + 0.08), Inches(YL(v) - 0.13),
                      Inches(0.6), Inches(0.26),
-                     [{'text': f"{v:g}", 'size': 10, 'color': self.s['muted'],
+                     [{'text': f"{num(v)}", 'size': 10, 'color': self.s['muted'],
                        'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
                        'align': PP_ALIGN.LEFT}], align=PP_ALIGN.LEFT,
                      anchor=MSO_ANCHOR.MIDDLE)
@@ -2146,7 +2154,7 @@ class Deck:
         for i, v in enumerate(line):
             cx, cy = pts[i]
             story = hl is not None and i == hl
-            vtxt = f"{v:g}"
+            vtxt = f"{num(v)}"
             ly = line_ly[i]
             # knockout: the label sits on a bar body whenever its box
             # dips below the bar top — a chip of page bg behind the text
@@ -2166,7 +2174,7 @@ class Deck:
             for i, v in enumerate(bars):
                 cx = px0 + slot * (i + 0.5)
                 story = hl is not None and i == hl
-                vtxt = f"{v:g}"
+                vtxt = f"{num(v)}"
                 ly = bar_ly[i]
                 if bar_inside[i]:
                     kw = min(0.95, 0.16 + 0.11 * len(vtxt))
@@ -2237,15 +2245,15 @@ class Deck:
             if total:
                 y_top, y_bot = Y(v), Y(0.0)
                 col = self.s['ink']
-                vtxt = f"{v:g}{unit}"
+                vtxt = f"{num(v)}{unit}"
             elif v > 0:
                 y_top, y_bot = Y(run[i]), Y(run[i - 1])
                 col = self.s['accent']
-                vtxt = f"+{v:g}{unit}"
+                vtxt = f"+{num(v)}{unit}"
             else:
                 y_top, y_bot = Y(run[i - 1]), Y(run[i])
                 col = self.s['muted']
-                vtxt = f"−{abs(v):g}{unit}"
+                vtxt = f"−{num(abs(v))}{unit}"
             if y_bot < y_top:
                 y_top, y_bot = y_bot, y_top
             story = hl is not None and i == hl
@@ -2358,9 +2366,9 @@ class Deck:
                 tcol = (self.s['bg'] if _contrast(col, self.s['bg']) >= 3.0
                         else self.s['ink'])
                 if w >= 1.00:
-                    txt = f"{c}  {v:g}%"
+                    txt = f"{c}  {num(v)}%"
                 elif w >= 0.40:
-                    txt = f"{v:g}%"
+                    txt = f"{num(v)}%"
                 else:
                     txt = ''
                 if txt:
@@ -2493,7 +2501,7 @@ class Deck:
         # chart is a donut and not a waffle
         cbox = add_text(slide, Inches(cx - 0.95), Inches(cy - 0.55),
                         Inches(1.9), Inches(1.1),
-                        [{'text': f"{vals[hl]:g}%", 'size': 30, 'bold': True,
+                        [{'text': f"{num(vals[hl])}%", 'size': 30, 'bold': True,
                           'color': self.s['accent'], 'font': self.s['title_font'],
                           'ea': self.s.get('ea_font'), 'align': PP_ALIGN.CENTER,
                           'space_after': 2},
@@ -2523,7 +2531,7 @@ class Deck:
             rad = math.radians(m % 360)
             cos, sin = math.cos(rad), math.sin(rad)
             story = hl is not None and i == hl
-            txt = f"{cats[i]}  {vals[i]:g}%"
+            txt = f"{cats[i]}  {num(vals[i])}%"
             # ring-edge point the leader starts from
             ax = cx + (d / 2 + 0.03) * cos
             ay = cy + (d / 2 + 0.03) * sin
@@ -2657,11 +2665,13 @@ class Deck:
                 dl.font.size = Pt(10.5)
                 dl.font.name = self.s['body_font']
                 dl.font.color.rgb = C(self.s['ink'])
-                dl.number_format = '0'
+                dl.number_format = '0;"−"0'
                 dl.number_format_is_linked = False
         except Exception:
             pass
         try:
+            chart.value_axis.tick_labels.number_format = 'General;"−"General'
+            chart.value_axis.tick_labels.number_format_is_linked = False
             chart.value_axis.tick_labels.font.size = Pt(11)
             chart.category_axis.tick_labels.font.size = Pt(11)
             chart.value_axis.has_major_gridlines = False  # Tufte: kill chartjunk
