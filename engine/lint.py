@@ -43,7 +43,19 @@ CAPACITY = {  # layout -> hard limits (borrowed mechanism: capacity declared per
     'image-full': {'title': 44, 'subtitle': 90},
     'figure':  {'title': 56, 'caption': 90},
     'statement': {'title': 40, 'big': 8, 'body': 110},
+    'exec-summary': {'title': 28, 'supports': 4, 'heading': 12,
+                     'evidence': 28, 'actions': 2, 'action': 28},
+    'appendix': {'title': 56, 'items': 8, 'item': 28, 'desc': 40},
     'closing': {'title': 50, 'points': 4, 'point': 50},
+}
+APPENDIX_CAPACITY = {  # backup pages only: the appendix is reference, not
+    # the talk — a dense backup table / list may run past the body caps,
+    # but it still has a cap (an appendix without one is a data dump).
+    # This is a separate per-page rule, not a relaxation of the body
+    # thresholds above: body pages keep their own numbers.
+    'table': {'rows': 12},
+    'bullets': {'bullets': 8},
+    'two-col': {'bullets_per_col': 7},
 }
 GENERIC_TITLES = {'概述', '介绍', '总结', '背景', '现状', '问题', '方案', '结论', '目录',
                   'introduction', 'overview', 'summary', 'background', 'conclusion', 'agenda'}
@@ -275,25 +287,47 @@ def lint(project, style_name):
     prev_lay = None
     content_lays = []
     tilted = []
+    # appendix numbering (A-1, A-2… in deck order) — the same rule as the
+    # builder: the divider (layout 'appendix') carries no label and is
+    # not counted; see_appendix targets are checked against these labels
+    appendix_labels = {}
+    _n = 0
+    for _i, _s in enumerate(deck.get('slides', [])):
+        if _s.get('appendix') and _s.get('layout') != 'appendix':
+            _n += 1
+            appendix_labels[_i] = f"A-{_n}"
+    n_exec_summary = 0
+    n_appendix_dividers = 0
     for idx, s in enumerate(deck.get('slides', []), 1):
         lay = s.get('layout', 'bullets')
-        if lay not in ('cover', 'section', 'agenda', 'closing', 'image-full'):
+        is_app = (idx - 1) in appendix_labels  # an appendix content page
+        is_app_divider = lay == 'appendix'
+        if lay not in ('cover', 'section', 'agenda', 'closing', 'image-full') \
+                and not is_app and not is_app_divider:
             content_lays.append(lay)
-        if prev_lay is not None and lay == prev_lay and lay != 'section':
+        if prev_lay is not None and lay == prev_lay and lay != 'section' \
+                and not is_app and not is_app_divider \
+                and prev_lay not in ('appendix',) \
+                and (idx - 2) not in appendix_labels:
+            # backup pages repeat layouts by design (a run of tables is a
+            # ledger, not monotony); the body rhythm rule skips them
             p1.append(f"slide {idx} ({lay}): same layout as previous slide — "
                       f"monotone rhythm reads as AI-templated; vary the layout")
         prev_lay = lay
-        cap = CAPACITY.get(lay)
         tag = f"slide {idx} ({lay})"
+        cap0 = CAPACITY.get(lay)
+        if cap0 is None:
+            p0.append(f"{tag}: unknown layout")
+            continue
+        cap = dict(cap0)
+        if is_app and lay in APPENDIX_CAPACITY:
+            cap.update(APPENDIX_CAPACITY[lay])
         if lay in ('data', 'funnel') and s.get('chart', {}).get('data_file'):
             try:
                 cats, sers = load_chart_csv(proj / s['chart']['data_file'])
                 s = dict(s, chart=dict(s['chart'], categories=cats, series=sers))
             except Exception as e:
                 p0.append(f"{tag}: data_file unreadable ({e})")
-        if cap is None:
-            p0.append(f"{tag}: unknown layout")
-            continue
         title = s.get('title', '')
         if 'title' in cap and len(title) > cap['title']:
             p0.append(f"{tag}: title {len(title)} chars > capacity {cap['title']}")
@@ -1103,6 +1137,102 @@ def lint(project, style_name):
                 p0.append(f"{tag}: big {len(s.get('big',''))} chars > capacity {cap['big']}")
             if len(s.get('body', '')) > cap['body']:
                 p0.append(f"{tag}: body {len(s.get('body',''))} chars > capacity {cap['body']}")
+        if lay == 'exec-summary':
+            # exec-summary: one governing thought + grouped support + the
+            # ask — the McKinsey synthesis page. The conclusion is the
+            # title (≤28 chars, one assertion); supports are 2-4 headed
+            # evidence lines (3 is the standard — two is thin, four is a
+            # list, five is a dump); actions are 1-2 ask lines. The page
+            # is the deck's front door: a second one is a second front
+            # door (deck-level P1, below), not a capacity failure here.
+            n_exec_summary += 1
+            sups = s.get('supports', [])
+            if len(sups) < 2:
+                p0.append(f"{tag}: exec-summary needs 2-4 supporting points, "
+                          f"got {len(sups)} — one point is a statement page, "
+                          f"not a summary")
+            elif len(sups) > cap['supports']:
+                p0.append(f"{tag}: exec-summary has {len(sups)} supporting "
+                          f"points > capacity {cap['supports']} — past four "
+                          f"the synthesis is a list; cut or move points to "
+                          f"the body")
+            elif len(sups) != 3:
+                p1.append(f"{tag}: exec-summary has {len(sups)} supporting "
+                          f"points, standard is 3 — two is thin, four is a "
+                          f"list; check the grouping is MECE before keeping it")
+            for si, sup in enumerate(sups):
+                if len(str(sup.get('heading', ''))) > cap['heading']:
+                    p0.append(f"{tag}: support {si} heading "
+                              f"{len(str(sup.get('heading', '')))} chars > "
+                              f"capacity {cap['heading']}")
+                if len(str(sup.get('evidence', ''))) > cap['evidence']:
+                    p0.append(f"{tag}: support {si} evidence "
+                              f"{len(str(sup.get('evidence', '')))} chars > "
+                              f"capacity {cap['evidence']}: "
+                              f"{str(sup.get('evidence', ''))[:20]}…")
+            acts = s.get('actions', [])
+            if not acts:
+                p0.append(f"{tag}: exec-summary without actions — a summary "
+                          f"that asks for nothing is a cover page; write the "
+                          f"one or two things the reader should do")
+            elif len(acts) > cap['actions']:
+                p0.append(f"{tag}: exec-summary has {len(acts)} actions > "
+                          f"capacity {cap['actions']} — the ask is one or "
+                          f"two lines, the rest belongs in the closing page")
+            for ai, a in enumerate(acts):
+                if len(str(a)) > cap['action']:
+                    p0.append(f"{tag}: action {ai} "
+                              f"{len(str(a))} chars > capacity {cap['action']}: "
+                              f"{str(a)[:20]}…")
+        if lay == 'appendix':
+            # appendix divider: the door into the back matter — it lists
+            # the appendix contents (auto-numbered A-1… by the builder, in
+            # listed order, matching the appendix pages' own numbering).
+            # An empty directory is a door to nowhere.
+            n_appendix_dividers += 1
+            items = s.get('items', [])
+            if not items:
+                p0.append(f"{tag}: appendix divider with no items — the "
+                          f"divider lists the appendix contents; a bare "
+                          f"divider is a section page, use that layout")
+            if len(items) > cap['items']:
+                p0.append(f"{tag}: appendix divider lists {len(items)} items "
+                          f"> capacity {cap['items']} — past eight the "
+                          f"directory is a table of contents, split the "
+                          f"appendix or drop the minor exhibits")
+            for ii, it in enumerate(items):
+                if len(str(it.get('title', ''))) > cap['item']:
+                    p0.append(f"{tag}: appendix item {ii} title "
+                              f"{len(str(it.get('title', '')))} chars > "
+                              f"capacity {cap['item']}")
+                if len(str(it.get('desc', ''))) > cap['desc']:
+                    p0.append(f"{tag}: appendix item {ii} desc "
+                              f"{len(str(it.get('desc', '')))} chars > "
+                              f"capacity {cap['desc']}")
+        # body → appendix reference: "see_appendix": "A-2" renders as a
+        # footer pointer ("详见附录 A-2"). The target must exist — a
+        # pointer to a missing appendix is a broken cross-reference, and
+        # a malformed label ("附录 2", "A2", a page number) never resolves.
+        ref = s.get('see_appendix')
+        if ref is not None:
+            if not isinstance(ref, str) or not re.fullmatch(r'A-\d+', ref):
+                p0.append(f"{tag}: see_appendix {ref!r} is not an appendix "
+                          f"label — write it as 'A-1', 'A-2'… (the label "
+                          f"the appendix page itself carries)")
+            elif ref not in set(appendix_labels.values()):
+                p0.append(f"{tag}: see_appendix {ref!r} points at an "
+                          f"appendix page that does not exist — the deck "
+                          f"has {len(appendix_labels)} appendix page(s): "
+                          f"{', '.join(sorted(appendix_labels.values())) or 'none'}")
+        # appendix pages must carry their provenance on the page: a backup
+        # exhibit without a source line is a number with no home (the body
+        # rule is only a P1; in the appendix the source IS the page's
+        # reason to exist, so it is a P0 here)
+        if is_app and lay in ('data', 'funnel', 'table') and not s.get('source') \
+                and not s.get('user_data'):
+            p0.append(f"{tag}: appendix page without source line — a backup "
+                      f"exhibit exists to be checked; cite the ledger or "
+                      f"table it came from")
         tilt = s.get('tilt')
         if tilt:
             tilted.append(idx)
@@ -1189,7 +1319,7 @@ def lint(project, style_name):
             if title.strip().lower() in GENERIC_TITLES or len(title.strip()) < 6:
                 p1.append(f"{tag}: title is generic, use a full assertion sentence: '{title}'")
             if lay in ('data', 'funnel', 'table', 'kpi') and not s.get('source') and lay != 'kpi' \
-                    and not s.get('user_data'):
+                    and not s.get('user_data') and not is_app:
                 p1.append(f"{tag}: data slide without source line")
             if lay == 'kpi':
                 for k in s.get('kpis', []):
@@ -1204,6 +1334,7 @@ def lint(project, style_name):
         if facts and not s.get('user_data'):
             probe = dict(s)
             probe.pop('kicker', None)
+            probe.pop('see_appendix', None)  # "A-2" is a label, not a claim
             if lay == 'data' and 'chart' in probe:
                 ch2 = dict(probe['chart'])
                 ch2.pop('categories', None)
@@ -1246,15 +1377,33 @@ def lint(project, style_name):
         p1.append(f"deck: {len(tilted)}/{n_slides} slides carry a tilt — a break "
                   f"on every page is not a break, it is noise; keep one tilted "
                   f"element on at most a third of the pages")
+    # one executive summary per deck: the synthesis is the deck's front
+    # door — a second one is a second front door, not a second argument
+    if n_exec_summary > 1:
+        p1.append(f"deck: {n_exec_summary} exec-summary pages — one per deck, "
+                  f"at the front; a second summary is a second front door, "
+                  f"fold it into the closing page or cut it")
+    # appendix directory vs appendix pages: the divider lists what exists
+    if n_appendix_dividers:
+        n_listed = sum(len(s.get('items', [])) for s in deck.get('slides', [])
+                       if s.get('layout') == 'appendix')
+        if n_listed != len(appendix_labels):
+            p1.append(f"deck: appendix divider lists {n_listed} item(s) but the "
+                      f"deck has {len(appendix_labels)} appendix page(s) — "
+                      f"the directory and the back matter must agree, or "
+                      f"the reader flips to a page that is not listed")
     # number-format consistency (P1 only, never P0): one deck, one way of
     # writing each kind of number — thousands separators, units, decimal
     # places, minus signs and percent writing must not mix. Dates and years
     # are stripped first (a plan date is metadata, not a number).
     p1.extend(check_number_format(deck))
     # eyebrow discipline: a kicker above every heading
-    # is a template reflex — kickers mark real chapters, not every page
+    # is a template reflex — kickers mark real chapters, not every page.
+    # Appendix pages are reference, not the talk — their kickers (usually
+    # just "附录") do not count toward the body ratio.
     content = [s for s in deck.get('slides', [])
-               if s.get('layout') not in ('cover', 'closing', 'image-full')]
+               if s.get('layout') not in ('cover', 'closing', 'image-full', 'appendix')
+               and not s.get('appendix')]
     kicked = [s for s in content if s.get('kicker')]
     if len(content) >= 5 and len(kicked) / len(content) > 0.7:
         p1.append(f"deck: kickers on {len(kicked)}/{len(content)} content slides — "

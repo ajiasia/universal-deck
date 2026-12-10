@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.28.0
+version: 1.29.0
 license: MIT
 ---
 
@@ -54,7 +54,8 @@ license: MIT
 - [ ] 2. 内容层：把素材整理成 deck.json（先标题后内容，标题先给用户确认 = 幽灵稿，
       用 engine/ghost.py 输出标题序列 + 「故事线检验」：横向读标题链（只读标题
       要能读出完整论证，相邻标题不重复不跳跃），纵向对标题与内容（每页的结论条/
-      首条要点/高亮目标要撑得起本页标题），链读不通先改标题再排版）；每页 note
+      首条要点/高亮目标要撑得起本页标题），链读不通先改标题再排版；附录页不进
+      主标题链（ghost 另列「附录」一段）；每页 note
       尽量写结构化对象 {purpose, points≤5, transition, seconds}，seconds
       汇总就是全场时长预算，超预算先砍页再砍字
 - [ ] 3. 登记 facts.json：引用的外部数字写清 value / display / source；用户提供的数据标 user_data 豁免，不登记不标注
@@ -106,10 +107,17 @@ license: MIT
     {"layout": "image",   "title": "结论句", "image": "assets/x.png", "bullets": [], "caption": "图注"},
     {"layout": "image-full", "title": "大字短句", "image": "assets/x.jpg", "kicker": "章节", "subtitle": "", "overlay": 55, "duotone": false},
     {"layout": "figure",  "title": "结论句", "svg": "assets/x.svg", "caption": "图注", "source": ""},
+    {"layout": "exec-summary", "title": "结论句", "kicker": "执行摘要", "supports": [{"heading": "…", "evidence": "…"}], "actions": ["…"], "source": "…"},
+    {"layout": "appendix", "title": "附录：…", "kicker": "附录", "subtitle": "…", "items": [{"title": "…", "desc": "…"}]},
     {"layout": "closing", "title": "…", "points": ["…", "…", "…"]}
   ]
 }
 ```
+
+附录约定：附录内容页在该页加 `"appendix": true`（任何版式都能标，常用
+`table`/`bullets` 做 backup 页），页脚自动编号 A-1、A-2…（按出现顺序）；
+正文页用 `"see_appendix": "A-1"` 指向附录页，渲染为页脚小字「详见附录 A-1」，
+lint 校验引用目标存在（不存在报 P0）。
 
 版式容量（超限 lint 报 P0）：bullets ≤6 条/条 ≤68 字；two-col 每栏 ≤5 条；
 data 类别 ≤8、系列 ≤3；waffle 类别 ≤5、只许 1 个系列、值须是整数百分比、
@@ -145,6 +153,12 @@ gantt 任务（tasks）3–8 个、任务名 ≤14 字、日期须是 YYYY-MM-DD
 highlight 只许 0–（任务数−1）；range 跨 14 个月以上报 P1；
 before-after 两侧（before/after）都必须有、每侧 1–5 条、每条 ≤28 字、
 侧标签 ≤10 字、delta ≤12 字、highlight 只许 0 或 1（缺省=1，高亮 after）；
+exec-summary 结论（title）≤28 字、支撑 2–4 条（3 条为标准，2 或 4 条报 P1）、
+支撑标题 ≤12 字、支撑证据 ≤28 字、动作 1–2 条、每条 ≤28 字，每本 deck
+至多 1 页 exec-summary（多一页报 P1）；appendix 分节页目录 1–8 项、项标题
+≤28 字、说明 ≤40 字；附录页（`"appendix": true`）容量分流：table ≤12 行、
+bullets ≤8 条、two-col 每栏 ≤7 条（正文页仍是 7 行 / 6 条 / 5 条，分流只针
+对附录页，正文阈值不动），附录 data/table 页缺 source 报 P0；
 table ≤7 行 × 6 列；heat 列只许数字（可带 % 与千分位逗号）、不许含第 0 列
 （行标签列）、`scale` 只许 `column`（缺省，每列各按自己的最小/最大值归一）
 或 `table`（全表共用一把刻度，只用于同单位列）、无变化的列报 P1、
@@ -297,6 +311,27 @@ before（讲"旧状态才是问题"时）；`"delta"` 是分隔线中部的变�
 方向）；before-after 专指同一事物改造前后的时间向对比，带中央
 变化标记与 before 退灰。数值型的两期位移仍用 dumbbell/slope，不用
 before-after（这里只比状态，不比位移大小）。
+整本总览用 `"layout": "exec-summary"`：结论句（`title`，≤28 字、30pt
+加粗置顶）+ 支撑 3 条（`supports`，每条 `{heading ≤12 字, evidence ≤28 字}`，
+编号 01/02/03 accent 引导、标题 16pt 加粗 + 证据 13.5pt muted 各一行）+
+动作 1–2 条（`actions`，每条 ≤28 字，accent 短横引导、"建议动作"小标签在
+上）。结论与支撑之间一根发丝线；开放构图——不填底色、不描边框、不做
+卡片阵列，支撑不用圆点墙（编号就是秩序）。支撑 2–4 条容差（2 或 4 条报
+P1，3 条是标准）；每本 deck 至多 1 页，只放 deck 开头（封面之后）。与
+statement/kpi 的分工：statement 是一句宣言（巨字 + 一句话，没有支撑与
+动作）；kpi 是数字阵（几个数字并排、没有论证）；exec-summary 是结论 +
+支撑 + 动作的一页总览——三者都是"一页讲清"，讲清的东西不一样。
+附录用 `"layout": "appendix"` 分节页 + 内容页 `"appendix": true` 标记：
+分节页是标题 + 一句说明 + 附录目录列表（`items`，每项 `{title ≤28 字,
+desc? ≤40 字}`，builder 自动编号 A-1、A-2…，与附录页自身的编号一致）；
+内容页标 `"appendix": true` 后页脚自动标 A-N（不用阿拉伯数字页码），
+任何版式都能标、常用 table/bullets 做 backup 页；正文页用
+`"see_appendix": "A-1"` 指向附录页，渲染为页脚小字「详见附录 A-1」，
+lint 校验引用目标存在（不存在或格式不对报 P0）。附录容量分流：table
+≤12 行、bullets ≤8 条、two-col 每栏 ≤7 条（正文阈值不动）；附录 table
+行高自适应收紧，12 行仍落在 source 行之上。附录 data/table 页必须带
+source 行（缺 source 报 P0——附录页存在的理由就是可核查，facts 登记照常）；
+ghost 里附录页不进主标题链，另列「附录」一段。
 复杂图（流程、架构、多轨道时间轴）用 `figure` 版式：SVG 里颜色写 token 占位符
 （`{{ACCENT}}` `{{INK}}` `{{MUTED}}` `{{SURFACE}}` `{{BG}}` `{{LINE}}`
 `{{ACCENT2}}`、字体 `{{FONT}}`/`{{TITLE_FONT}}`），引擎按当前风格替换后
@@ -361,6 +396,8 @@ Tabler 单线、单色随风格变。
 | 行×列都是数字、要一眼看到哪格高哪格低（区域×指标、季度×渠道） | `table` + `heat` | 底色深浅 ∝ 数值、同色相单调刻度、数字仍是墨字；每列单位不同时逐列归一（缺省），同单位列才共用一把刻度；highlight 只讲故事行，其余行不动 |
 | 一张图 + 解读 | `image` | 图是证据，文字只做解读；可 mask 成自由形状 |
 | 一个词 / 数字 / 年份就是全部主张 | `statement` | 巨字承重页：转折、宣言、目标页专用 |
+| 整本 deck 的结论 + 支撑 + 动作（一页总览，放最前面） | `exec-summary` | 结论句 30pt 置顶、三条支撑（短标题 + 一句证据）编号排开、底部 accent 短杠引出 1–2 条动作；每本 deck 至多 1 页；不是目录、不是 statement（statement 是一句宣言，exec-summary 是结论 + 证据 + 动作） |
+| 附录分节 / 备份数据（备查，不进演讲） | `appendix` 分节页 + `"appendix": true` | 分节页列附录目录（自动编号 A-1…）；附录页脚标 A-N、正文页脚写「详见附录 A-N」；附录 table 可到 12 行、bullets 可到 8 条，但仍须带 source；附录不进 ghost 主标题链 |
 | 章节转场 / 情绪页 | `image-full` / `section` | 全幅图或色场，给观众换气 |
 | 路线图 / 收束 | `closing` | 只留结论与行动项 |
 
@@ -488,7 +525,7 @@ python3 engine/audit_color.py <name> --vision --deck <project>/deck.json
 - 有没有标题上方的全大写小标签、超大装饰数字？lint 的精神就是拦这些，绕过去 = 翻车。
 - 有没有「赋能 / 颠覆 / 综上所述 / 值得一提的是」？lint P1 有词表，逐条改掉。
 - 数字格式有没有混排：百分比小数位、金额单位（万 / 万元）、千分位、负数写法，同一类数字两种写法会被 lint P1 报出（见 METHOD「数字格式」），统一其中一种再交。
-- 图表选型对不对：类别比较用柱状、时序用折线、占比构成用 waffle（一格=1%，2–5 份）、前后对比与排名易位用 slope、两期位移大小用 dumbbell、单组排名座次用 lollipop（2–12 类、细梗 + 圆点、行按值排）、两轴定位与聚类用 scatter（3–12 个点、系列就是两条轴、第 3 条做气泡大小、象限线只画在有意义的阈值上）、量与率同页用 combo（柱 = 量左轴从 0 起、线 = 率右轴可不起 0、两轴都标名带单位、线点逐点直标、highlight 只讲一个时点）、起止总量之间的增减桥用 waterfall（账必须平）、跨组比构成用 composition（一根条一组、每行合计 100，2–5 份 × 1–3 行）、单组构成 + 圆心故事数字用 donut（2–5 份、highlight 必填）、KPI 进度用 kpi 的 progress（bar 并排比、ring 单项强调，环不是仪表盘）、同一事物改造前后对比用 before-after（发丝竖线分两半、before 退灰、中央可放变化标记）、两轴四象限用 matrix（禁卡片阵列）、里程碑时间轴用 timeline（3–6 个节点，单轴 + 上下交错标签，不画卡片）、项目排期用 gantt（3–8 个任务、条长 ∝ 工期、依赖只许 finish-to-start、今日线 muted 虚线、开始 = 结束是里程碑菱形）、行列都是数字、要一眼看到高低时用 table + heat（同色相单调刻度、数字墨字、逐列归一、红绿双色禁）、KPI 用 kpi 版式不用仪表盘；实心饼图仍禁。
+- 图表选型对不对：类别比较用柱状、时序用折线、占比构成用 waffle（一格=1%，2–5 份）、前后对比与排名易位用 slope、两期位移大小用 dumbbell、单组排名座次用 lollipop（2–12 类、细梗 + 圆点、行按值排）、两轴定位与聚类用 scatter（3–12 个点、系列就是两条轴、第 3 条做气泡大小、象限线只画在有意义的阈值上）、量与率同页用 combo（柱 = 量左轴从 0 起、线 = 率右轴可不起 0、两轴都标名带单位、线点逐点直标、highlight 只讲一个时点）、起止总量之间的增减桥用 waterfall（账必须平）、跨组比构成用 composition（一根条一组、每行合计 100，2–5 份 × 1–3 行）、单组构成 + 圆心故事数字用 donut（2–5 份、highlight 必填）、KPI 进度用 kpi 的 progress（bar 并排比、ring 单项强调，环不是仪表盘）、同一事物改造前后对比用 before-after（发丝竖线分两半、before 退灰、中央可放变化标记）、两轴四象限用 matrix（禁卡片阵列）、里程碑时间轴用 timeline（3–6 个节点，单轴 + 上下交错标签，不画卡片）、项目排期用 gantt（3–8 个任务、条长 ∝ 工期、依赖只许 finish-to-start、今日线 muted 虚线、开始 = 结束是里程碑菱形）、行列都是数字、要一眼看到高低时用 table + heat（同色相单调刻度、数字墨字、逐列归一、红绿双色禁）、KPI 用 kpi 版式不用仪表盘；整本总览用 exec-summary（结论 + 三条支撑 + 动作，只放 deck 开头、至多 1 页），备查数据进附录（分节页 + `"appendix": true`，正文用 `see_appendix` 指过去）；实心饼图仍禁。
 - 每页有没有讲稿备注？没有的页，讲的人会卡住 — 补上（目的/要点/转场各一句）。
 
 方法论细节（网格、字号下限、图表选型表、逐页自检表）在 METHOD.md。

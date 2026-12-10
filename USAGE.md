@@ -50,7 +50,9 @@ Muse 会自动走完：问清场景 → 登记数字 → 选风格 → 排版 �
 | `gantt` | 项目排期（任务计划、扩张排期） | tasks（3–8 个，每任务 name + start/end（YYYY-MM-DD），任务名 ≤14 字）, range{start, end}（可省，缺省按任务首末月取）, dependencies[{from, to}]（只许 finish-to-start）, today（可省，muted 虚线 + `今日`）, highlight, takeaway |
 | `before-after` | 同一事物改造前后对比（同一门店/流程/产品改版前后） | before{label, items ≤5 条}, after{label, items ≤5 条}（每条 ≤28 字）, delta（≤12 字，分隔线中部的变化标记）, highlight（0=before、1=after，缺省 1）, takeaway |
 | `data` | 图表页 | chart{type（bar/line/hbar/waffle/slope/dumbbell/waterfall/composition/donut/lollipop/scatter/combo）, categories, series, highlight, labels, icon（waffle 点阵图标）, quadrants（scatter 象限线：true 或 {x, y}）}, side, source |
-| `table` | 表格页 | table{headers, rows}（≤7 行 × 6 列）, source；加 `heat: {columns, scale}` 变热力表（数值列上同色相深浅刻度，缺省逐列归一）, highlight 指故事行 |
+| `exec-summary` | 执行摘要（一页总览，放 deck 开头） | title（结论句 ≤28 字）, supports（2–4 条、3 条为标准，每条 heading ≤12 字 + evidence ≤28 字）, actions（1–2 条，每条 ≤28 字）, source；每本 deck 至多 1 页 |
+| `appendix` | 附录分节页 | title, subtitle, items（1–8 项，每项 title ≤28 字 + desc ≤40 字）；内容页在该页加 `"appendix": true`（页脚自动编号 A-1…），正文页用 `"see_appendix": "A-1"` 指向附录页 |
+| `table` | 表格页 | table{headers, rows}（≤7 行 × 6 列，附录页 ≤12 行）, source；加 `heat: {columns, scale}` 变热力表（数值列上同色相深浅刻度，缺省逐列归一）, highlight 指故事行 |
 | `kpi` | 关键数字页 | kpis（≤4 个，每个带 source）, takeaway；kpi 项可加 `progress: {pct, kind: bar\|ring, target}` 讲距目标的进度 |
 | `quote` | 引用页 | quote（≤90 字）, attribution |
 | `image` | 图文页 | image, bullets, caption |
@@ -158,6 +160,12 @@ Muse 会自动走完：问清场景 → 登记数字 → 选风格 → 排版 �
   `highlight: 0` 可把 accent 让给 before；两侧要写同一维度的对应条目。
   无时间方向的两组对照（我们 vs 对手）用 `two-col`，数值型两期位移用
   `dumbbell`/`slope`，不用 before-after）
+- **执行摘要与附录**：整本总览用 `layout: "exec-summary"`（结论句置顶、三条
+  支撑编号排开、底部 accent 短杠引出 1–2 条动作，每本 deck 至多 1 页、放开头）；
+  备查数据进附录：分节页 `layout: "appendix"` 列目录，内容页加
+  `"appendix": true`（页脚自动编号 A-1…，table 可到 12 行、bullets 可到 8 条，
+  但仍须带 source），正文页用 `"see_appendix": "A-1"` 在页脚写「详见附录 A-1」，
+  引用目标不存在 lint 报 P0；附录不进 ghost 主标题链
 - **全幅图**：`image-full` 的图会自动裁切铺满不拉伸；`overlay` 调暗部浓度；
   `duotone: true` 把照片按当前风格的墨色→底色双色调重着色，让图和配色长成一体
 - **锁定页面**：某页不想被重排，在 deck.json 该页加 `"locked": true`

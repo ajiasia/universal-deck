@@ -1,4 +1,14 @@
 {
+ "backup_stores_202602": {
+  "display": "95",
+  "source": "门店系统月度台账，2026 年 2 月月末门店数，家",
+  "value": 95
+ },
+ "backup_stores_202603": {
+  "display": "97",
+  "source": "门店系统月度台账，2026 年 3 月月末门店数，家",
+  "value": 97
+ },
  "budget_shift": {
   "display": "13",
   "source": "预算评审会决议稿，百分点",

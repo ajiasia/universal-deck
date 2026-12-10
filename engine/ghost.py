@@ -28,8 +28,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lint import GENERIC_TITLES  # noqa: E402  (same topic-title set as the lint P1)
 
 # Structural pages carry no claim: their titles are labels, not links
-# in the argument chain.
-CHAIN_SKIP = {'cover', 'agenda', 'section', 'image-full'}
+# in the argument chain. The appendix divider is a door, not a claim;
+# appendix pages are reference, listed separately below.
+CHAIN_SKIP = {'cover', 'agenda', 'section', 'image-full', 'appendix'}
 
 
 def slide_title(s):
@@ -120,6 +121,15 @@ def evidence_anchor(s):
         return f"出处：{_short(s.get('attribution', ''))}" if s.get('attribution') else ''
     if lay == 'statement':
         return f"巨字：{_short(s.get('big', ''), 12)}" if s.get('big') else ''
+    if lay == 'exec-summary':
+        sups = s.get('supports', [])
+        first = sups[0].get('heading', '') if sups else ''
+        return (f"结论：{_short(s.get('title', ''), 24)}"
+                + (f" → 首条支撑「{_short(first, 12)}」" if first else ''))
+    if lay == 'appendix':
+        items = s.get('items', [])
+        return ('附录目录：' + '、'.join(_short(i.get('title', ''), 12)
+                                      for i in items[:3])) if items else ''
     if lay == 'image':
         if s.get('bullets'):
             return f"首条要点：{_short(_first_text(s.get('bullets')))}"
@@ -161,11 +171,22 @@ def main():
 
     # --- 故事线检验（v1.22.0）：横向标题链 + 纵向标题-内容对照 ---
     # 提示是机器能看见的疑点，不是门禁：ghost 从不拦 deck，只指给人看。
+    # 附录页不进主标题链（v1.29.0）：附录是备查不是论证，另列一段。
+    appendix_labels = {}
+    _n = 0
+    for _i, _s in enumerate(slides):
+        if _s.get('appendix') and _s.get('layout') != 'appendix':
+            _n += 1
+            appendix_labels[_i] = f"A-{_n}"
     chain = [(i, s) for i, s in enumerate(slides, 1)
-             if s.get('layout', 'bullets') not in CHAIN_SKIP]
+             if s.get('layout', 'bullets') not in CHAIN_SKIP
+             and (i - 1) not in appendix_labels]
+    app_chain = [(i, s) for i, s in enumerate(slides, 1)
+                 if (i - 1) in appendix_labels]
     out += ['', '## 故事线检验（横向：标题链）',
             '只读下面这串标题，它应当是一句接一句的完整论证：每页标题是',
-            '结论句，相邻两页不重复、不跳跃。封面/目录/章节/全幅图页不进链。']
+            '结论句，相邻两页不重复、不跳跃。封面/目录/章节/全幅图页与附录',
+            '（分节页与附录页）不进链，附录另列在下面一节。']
     for i, s in chain:
         out.append(f"{i:02d} {slide_title(s)}")
     hints = []
@@ -211,6 +232,18 @@ def main():
     if missing:
         out.append(f"提示：第 {', '.join(str(i) for i in missing)} 页无证据锚点"
                    f"——先补结论条或首条要点，再谈标题站不站得住")
+    if app_chain:
+        out += ['', '## 附录（不进主标题链：备查，不是论证）',
+                '附录页的标题是查阅标签，不是论证环节：只列标题与证据锚点，',
+                '供读者按正文页脚的「详见附录 A-N」翻查。编号按附录页出现顺序。']
+        for i, s in app_chain:
+            anchor = evidence_anchor(s)
+            lab = appendix_labels[i - 1]
+            if anchor:
+                out.append(f"{lab}（第 {i} 页）{slide_title(s)} → {anchor}")
+            else:
+                out.append(f"{lab}（第 {i} 页）{slide_title(s)} → ⚠ 无可核对的"
+                           f"证据锚点（附录页也要有出处行，见 lint 附录 P0）")
     print('\n'.join(out))
 
 

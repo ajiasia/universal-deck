@@ -397,10 +397,20 @@ class Deck:
     def footer(self, slide, dark_bg=False):
         ink = self.s['bg'] if dark_bg else self.s['muted']
         left = self.meta.get('short_title') or self.meta.get('title', '')
-        right = f"{self.page}"
+        # appendix content pages are numbered A-1, A-2… (not arabic) —
+        # the appendix is a separate sequence, like a book's back matter
+        right = getattr(self, '_cur_appendix', None) or f"{self.page}"
         add_text(slide, MARGIN, Inches(7.08), Inches(8.5), Inches(0.3),
                  [{'text': left, 'size': 9, 'color': ink, 'font': self.s['body_font'],
                    'ea': self.s.get('ea_font')}])
+        ref = getattr(self, '_cur_see_ref', None)
+        if ref:
+            # body → appendix pointer, small muted text in the footer row:
+            # "详见附录 A-2" — the reader can flip straight to the backup
+            add_text(slide, Inches(9.55), Inches(7.08), Inches(2.2), Inches(0.3),
+                     [{'text': f"详见附录 {ref}", 'size': 9, 'color': ink,
+                       'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
+                       'align': PP_ALIGN.RIGHT}], align=PP_ALIGN.RIGHT)
         add_text(slide, Inches(11.9), Inches(7.08), Inches(0.5), Inches(0.3),
                  [{'text': right, 'size': 9, 'color': ink, 'font': self.s['body_font'],
                    'ea': self.s.get('ea_font'), 'align': PP_ALIGN.RIGHT}],
@@ -2549,8 +2559,14 @@ class Deck:
         y = self.header(slide, item['title'], item.get('kicker'))
         t = item['table']
         rows, cols = len(t['rows']) + 1, len(t['headers'])
+        # appendix backup tables may run dense (up to 12 rows): the row
+        # height shrinks to keep the whole table above the source line —
+        # the 0.5" standard row is a minimum for reading, the dense row
+        # (0.33") still clears 12pt text + cell padding
+        dense = bool(item.get('appendix')) and rows > 8
+        row_h = 0.5 if not dense else min(0.5, 4.35 / rows)
         gf = slide.shapes.add_table(rows, cols, MARGIN, y + Inches(0.2),
-                                    Inches(11.49), Inches(0.5 * rows))
+                                    Inches(11.49), Inches(row_h * rows))
         self.anim_step(gf, effect='fade', dur=0.55, delay=0.15)
         table = gf.table
         fills = self._heat_fills(pbg, t)
@@ -2559,7 +2575,7 @@ class Deck:
             cell = table.cell(0, j)
             cell.text = ''
             p = cell.text_frame.paragraphs[0]
-            set_run(p.add_run(), htxt, 13.5, True, self.s['bg'], self.s['title_font'],
+            set_run(p.add_run(), htxt, 12.5 if dense else 13.5, True, self.s['bg'], self.s['title_font'],
                     self.s.get('ea_font'))
             cell.fill.solid()
             cell.fill.fore_color.rgb = C(self.s['ink'])
@@ -2571,7 +2587,7 @@ class Deck:
                 color = self.s['accent'] if (j == 0 and isinstance(hl, int)
                                              and not isinstance(hl, bool)
                                              and i - 1 == hl) else self.s['ink']
-                set_run(p.add_run(), str(val), 13, j == 0, color,
+                set_run(p.add_run(), str(val), 12 if dense else 13, j == 0, color,
                         self.s['body_font'], self.s.get('ea_font'))
                 cell.fill.solid()
                 fill = fills.get((i, j))
@@ -3072,6 +3088,147 @@ class Deck:
         self.footer(slide)
         self.notes(slide, item)
 
+    def lay_exec_summary(self, item):
+        """Executive summary (McKinsey synthesis page): the whole argument
+        in miniature, up front — one governing thought at the top, three
+        grouped supporting points beneath it, the ask at the bottom. The
+        reader who stops after this page still knows what you think, why
+        it matters, and what you want them to do (Pyramid Principle:
+        answer first, support beneath). Open composition throughout:
+        no fills, no boxes, no card array — the conclusion is carried by
+        a 30pt assertion, the supports by numbered rules, the actions by
+        accent dashes. item: {title (the conclusion, ≤28 chars),
+        kicker, supports: [{heading ≤12, evidence ≤28}] (2-4, 3 is
+        standard), actions: [1-2 lines ≤28 chars], source?}. One per
+        deck, at the front (lint P1s a second one)."""
+        slide = self.new_slide(self.page_bg(item))
+        if self.s.get('header_rule', True):
+            add_rect(slide, MARGIN, Inches(0.68), Inches(0.5), Inches(0.055),
+                     self.s['accent'])
+        if item.get('kicker'):
+            add_text(slide, MARGIN, Inches(0.80), Inches(10), Inches(0.3),
+                     [{'text': item['kicker'], 'size': 11, 'bold': True,
+                       'color': self.s['accent'], 'font': self.s['body_font'],
+                       'ea': self.s.get('ea_font'), 'spc': 3}])
+        cbox = add_text(slide, MARGIN, Inches(1.18), Inches(11.5), Inches(0.95),
+                        [{'text': item['title'], 'size': 30, 'bold': True,
+                          'color': self.s['ink'], 'font': self.s['title_font'],
+                          'ea': self.s.get('ea_font'), 'line_spacing': 1.08}])
+        self.anim_step(cbox, dur=0.5, delay=0.1)
+        add_rect(slide, MARGIN, Inches(2.32), Inches(11.49), Pt(0.9),
+                 self.s.get('line', 'D9D9D9'))
+        supports = item.get('supports', [])[:4]
+        n = len(supports)
+        row_h = Inches(0.78) if n <= 3 else Inches(0.62)
+        ev_dy = Inches(0.36) if n <= 3 else Inches(0.31)
+        y = Inches(2.52)
+        for i, sup in enumerate(supports):
+            ry = y + row_h * i
+            num = add_text(slide, MARGIN, ry, Inches(0.55), Inches(0.35),
+                           [{'text': f"{i + 1:02d}", 'size': 15, 'bold': True,
+                             'color': self.s['accent'],
+                             'font': self.s['body_font'],
+                             'ea': self.s.get('ea_font')}])
+            hbox = add_text(slide, MARGIN + Inches(0.62), ry - Inches(0.02),
+                            Inches(10.9), Inches(0.35),
+                            [{'text': sup.get('heading', ''), 'size': 16,
+                              'bold': True, 'color': self.s['ink'],
+                              'font': self.s['title_font'],
+                              'ea': self.s.get('ea_font')}])
+            ebox = add_text(slide, MARGIN + Inches(0.62), ry + ev_dy,
+                            Inches(10.9), Inches(0.3),
+                            [{'text': sup.get('evidence', ''), 'size': 13.5,
+                              'color': self.s['muted'],
+                              'font': self.s['body_font'],
+                              'ea': self.s.get('ea_font')}])
+            self.anim_step(num, hbox, ebox, dur=0.5, delay=0.1)
+        ay = y + row_h * n + Inches(0.28)
+        add_rect(slide, MARGIN, ay, Inches(0.5), Inches(0.055), self.s['accent'])
+        add_text(slide, MARGIN, ay + Inches(0.14), Inches(3), Inches(0.3),
+                 [{'text': '建议动作', 'size': 11, 'bold': True,
+                   'color': self.s['accent'], 'font': self.s['body_font'],
+                   'ea': self.s.get('ea_font'), 'spc': 3}])
+        for j, act in enumerate(item.get('actions', [])[:2]):
+            ayy = ay + Inches(0.48) + Inches(0.45) * j
+            add_rect(slide, MARGIN, ayy + Inches(0.13), Inches(0.28),
+                     Inches(0.05), self.s['accent'])
+            abox = add_text(slide, MARGIN + Inches(0.45), ayy, Inches(11.0),
+                            Inches(0.35),
+                            [{'text': act, 'size': 15, 'color': self.s['ink'],
+                              'font': self.s['body_font'],
+                              'ea': self.s.get('ea_font')}])
+            self.anim_step(abox, dur=0.5, delay=0.1)
+        if item.get('source'):
+            add_text(slide, MARGIN, Inches(6.62), Inches(11.5), Inches(0.3),
+                     [{'text': item['source'], 'size': 9.5, 'color': self.s['muted'],
+                       'font': self.s['body_font'], 'ea': self.s.get('ea_font')}])
+        self.footer(slide)
+        self.notes(slide, item)
+
+    def lay_appendix(self, item):
+        """Appendix divider: the door into the back matter. Same open
+        composition as a section page but on the page ground (the appendix
+        is reference, not a new chapter — no dark field), with the
+        appendix contents listed beneath the title so the reader can see
+        what backup exists before flipping. The builder numbers the
+        entries A-1, A-2… in listed order, matching the appendix pages'
+        own numbering (deck order). item: {title, kicker, subtitle?,
+        items: [{title ≤28, desc? ≤40}]} (1-8 items). The divider itself
+        carries no A-N label and is not counted as an appendix page."""
+        slide = self.new_slide(self.page_bg(item))
+        if self.s.get('header_rule', True):
+            add_rect(slide, MARGIN, Inches(0.68), Inches(0.5), Inches(0.055),
+                     self.s['accent'])
+        if item.get('kicker'):
+            add_text(slide, MARGIN, Inches(0.80), Inches(10), Inches(0.3),
+                     [{'text': item['kicker'], 'size': 11, 'bold': True,
+                       'color': self.s['accent'], 'font': self.s['body_font'],
+                       'ea': self.s.get('ea_font'), 'spc': 3}])
+        tbox = add_text(slide, MARGIN, Inches(1.18), Inches(11.5), Inches(0.8),
+                        [{'text': item['title'], 'size': 34, 'bold': True,
+                          'color': self.s['ink'], 'font': self.s['title_font'],
+                          'ea': self.s.get('ea_font'), 'line_spacing': 1.05}])
+        self.anim_step(tbox, dur=0.5, delay=0.1)
+        y = Inches(2.10)
+        if item.get('subtitle'):
+            add_text(slide, MARGIN, y, Inches(11.5), Inches(0.35),
+                     [{'text': item['subtitle'], 'size': 15,
+                       'color': self.s['muted'], 'font': self.s['body_font'],
+                       'ea': self.s.get('ea_font')}])
+            y = Inches(2.62)
+        else:
+            y = Inches(2.45)
+        add_rect(slide, MARGIN, y, Inches(11.49), Pt(0.9),
+                 self.s.get('line', 'D9D9D9'))
+        items = item.get('items', [])[:8]
+        n = max(len(items), 1)
+        row_h = min(Inches(0.72), (Inches(6.85) - y - Inches(0.2)) / n)
+        for i, it in enumerate(items):
+            ry = y + Inches(0.2) + row_h * i
+            lab = add_text(slide, MARGIN, ry, Inches(0.7), Inches(0.35),
+                           [{'text': f"A-{i + 1}", 'size': 15, 'bold': True,
+                             'color': self.s['accent'],
+                             'font': self.s['body_font'],
+                             'ea': self.s.get('ea_font')}])
+            hbox = add_text(slide, MARGIN + Inches(0.85), ry - Inches(0.02),
+                            Inches(10.65), Inches(0.35),
+                            [{'text': it.get('title', ''), 'size': 15,
+                              'bold': True, 'color': self.s['ink'],
+                              'font': self.s['title_font'],
+                              'ea': self.s.get('ea_font')}])
+            targets = [lab, hbox]
+            if it.get('desc'):
+                dbox = add_text(slide, MARGIN + Inches(0.85),
+                                ry + Inches(0.30), Inches(10.65), Inches(0.3),
+                                [{'text': it['desc'], 'size': 12.5,
+                                  'color': self.s['muted'],
+                                  'font': self.s['body_font'],
+                                  'ea': self.s.get('ea_font')}])
+                targets.append(dbox)
+            self.anim_step(*targets, dur=0.5, delay=0.1)
+        self.footer(slide)
+        self.notes(slide, item)
+
     def build(self, out):
         dispatch = {'cover': self.lay_cover, 'section': self.lay_section,
                     'agenda': self.lay_agenda, 'bullets': self.lay_bullets,
@@ -3084,8 +3241,22 @@ class Deck:
                     'quote': self.lay_quote, 'image': self.lay_image,
                     'image-full': self.lay_image_full, 'figure': self.lay_figure,
                     'statement': self.lay_statement,
+                    'exec-summary': self.lay_exec_summary,
+                    'appendix': self.lay_appendix,
                     'closing': self.lay_closing}
-        for item in self.d['slides']:
+        # appendix numbering (A-1, A-2… in deck order): assigned up front
+        # so the footer and the divider can both use it. The divider
+        # itself (layout 'appendix') carries no label and is not counted.
+        self._appendix_map = {}
+        _n = 0
+        for _i, _s in enumerate(self.d['slides']):
+            if _s.get('appendix') and _s.get('layout') != 'appendix':
+                _n += 1
+                self._appendix_map[_i] = f"A-{_n}"
+        for idx, item in enumerate(self.d['slides']):
+            self._cur_idx = idx
+            self._cur_appendix = self._appendix_map.get(idx)
+            self._cur_see_ref = item.get('see_appendix')
             fn = dispatch.get(item.get('layout', 'bullets'))
             if fn is None:
                 raise SystemExit(f"unknown layout: {item.get('layout')}")
