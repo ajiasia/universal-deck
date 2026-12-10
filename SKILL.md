@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.20.0
+version: 1.21.0
 license: MIT
 ---
 
@@ -82,6 +82,7 @@ license: MIT
     {"layout": "two-col", "title": "结论句", "columns": [{"heading": "…", "bullets": []}, {"heading": "…", "bullets": []}], "takeaway": "…"},
     {"layout": "matrix",  "title": "结论句", "kicker": "SWOT", "x_axis": {"left": "内部因素", "right": "外部因素"}, "y_axis": {"top": "有利", "bottom": "不利"}, "quadrants": [{"label": "优势", "icon": "bulb", "items": ["…"]}, {"label": "劣势", "icon": "trending-down", "items": ["…"]}, {"label": "机会", "icon": "rocket", "items": ["…"]}, {"label": "威胁", "icon": "shield", "items": ["…"]}], "highlight": 1, "takeaway": "…"},
     {"layout": "timeline", "title": "结论句", "kicker": "路线图", "milestones": [{"date": "2026 Q4", "title": "供应链中台上线", "desc": "三城一仓"}, {"date": "2027 Q1", "title": "会员体系二期", "desc": "复购目标 45%"}], "highlight": 0, "takeaway": "…"},
+    {"layout": "gantt", "title": "结论句", "kicker": "计划", "range": {"start": "2026-12-01", "end": "2027-12-31"}, "tasks": [{"name": "供应链中台上线", "start": "2026-12-01", "end": "2026-12-31"}, {"name": "进驻两个新城市", "start": "2027-04-01", "end": "2027-06-30"}], "dependencies": [{"from": 0, "to": 1}], "today": "2026-12-10", "highlight": 1, "takeaway": "…"},
     {"layout": "before-after", "title": "结论句", "kicker": "小店模型", "before": {"label": "改造前", "items": ["…"]}, "after": {"label": "改造后", "items": ["…"]}, "delta": "26 → 17 个月", "highlight": 1, "takeaway": "…"},
     {"layout": "data",    "title": "结论句", "chart": {"type": "bar|line|hbar|waffle|slope|dumbbell|waterfall|composition|donut|lollipop|scatter", "categories": [], "series": [{"name": "…", "values": []}], "highlight": 0, "labels": false}, "side": "侧栏解读", "source": "数据来源：…"},
     {"layout": "table",   "title": "结论句", "table": {"headers": [], "rows": [[]]}, "source": "…"},
@@ -118,6 +119,11 @@ matrix 正好 4 个象限（顺序左上/右上/左下/右下）、每象限 ≤
 象限名 ≤12 字、轴签 ≤10 字、highlight 只许 0–3；
 timeline 节点（milestones）3–6 个、日期 ≤10 字、标题 ≤14 字、说明 ≤28 字、
 highlight 只许 0–（节点数−1）；
+gantt 任务（tasks）3–8 个、任务名 ≤14 字、日期须是 YYYY-MM-DD、起止
+日期须合法（开始 ≤ 结束，开始 = 结束是里程碑菱形）、range（可省，
+缺省按任务首末月取）须包住全部任务、dependencies 只许 finish-to-start
+（后任务开始须晚于前任务结束，否则报 P1）、today（可省）须在范围内、
+highlight 只许 0–（任务数−1）；range 跨 14 个月以上报 P1；
 before-after 两侧（before/after）都必须有、每侧 1–5 条、每条 ≤28 字、
 侧标签 ≤10 字、delta ≤12 字、highlight 只许 0 或 1（缺省=1，高亮 after）；
 table ≤7 行 × 6 列；kpi ≤4 个，带 progress 时 pct 须是 0–100 的整数、
@@ -216,6 +222,24 @@ highlight 指的是这页要讲的关键一步，不一定是"完成"的那步�
 + 留白就是全部构图。写节点要写结果不要写活动（"供应链中台上线"
 不是"建供应链"）；标题 6 节点时一行约 9 字，说明写满两行时留意末
 行别只剩一个字。
+项目排期用 `"layout": "gantt"`：tasks 是 3–8 个按行排好的任务（少于
+3 个是 bullets 的活，多于 8 个拆成子计划或每阶段一张甘特），每任务
+`{name, start, end}`、日期写 YYYY-MM-DD（如 `2027-04-01`）；左列是
+任务名（≤14 字），右区是按天线性拉开的时间轴、条长 ∝ 工期；`range`
+（可省，缺省按任务的首末月取）定轴的起止，轴上每月一格、只标年月
+（`2027-04`），不画满高网格线；开始 = 结束的任务画成里程碑菱形，
+不是零宽的条；可选 `"dependencies": [{"from": 0, "to": 1}]` 画正交细
+线 + 箭头连进后任务的条首（只许 finish-to-start：后任务须在前任务
+结束之后开始，重叠的依赖报 P1）；可选 `"today": "2026-12-10"` 画一
+根 muted 虚线 + 行下标 `今日`（超出范围不画，报 P1）；`"highlight":
+任务序号` 把故事任务的条与任务名留 accent（加粗），其余任务退灰——
+highlight 指的是这页要讲的关键路径或故事任务，不一定是"最长"的那
+条；没有 highlight 时条全是 ink（排期本身就是内容）。行按 deck 顺
+序排（通常按开始时间排），不按时间自动重排；不要给任务行加底色、
+描边框或阶段色块——条 + 月标 + 留白就是全部构图；跨度超过 14 个月
+先拆页（月标会挤）。与 timeline 的分工：timeline 只讲"哪天发生了
+什么"（节点等距、日期承载间隔），gantt 讲任务排期与进度——有工期
+长短、并行重叠、依赖先后就用 gantt。
 同一事物改造前后用 `"layout": "before-after"`：before/after 各一个
 标签 + 1–5 条一句话（每条 ≤28 字），两侧之间只有一根竖直发丝线
 分隔，**不画卡片、不填底色、不描边框**——对比本身就是构图；
@@ -283,6 +307,7 @@ Tabler 单线、单色随风格变。
 | 转化漏斗（分阶段递减） | `funnel` | 原生形状绘制；highlight 指故事阶段，其余灰化；数值只许递减 |
 | 流程、步骤、架构、复杂时间轴 | `figure` | 复杂关系画出来，不许用文字罗列冒充 |
 | 里程碑时间轴（3–6 个节点） | `timeline` | 单轴 + 上下交错标签；highlight 只讲关键一步；不画卡片 |
+| 项目排期 / 任务计划（3–8 个任务，有工期、并行、依赖） | `gantt` | 任务行 + 时长条（条长 ∝ 工期、原生矩形），月标只标年月、开始 = 结束是里程碑菱形；依赖是正交细线 + 箭头（只许 finish-to-start）、今日线是 muted 虚线；highlight 只讲关键路径那条；节点等距的里程碑用 timeline，不用它 |
 | 两组对照（前后 / 我们 vs 对手 / 优劣） | `two-col` | 对照本身就是构图 |
 | 同一事物改造前后对比（同一门店 / 流程 / 产品改版前后的时间向对比） | `before-after` | 竖直发丝线分两半、before 退灰、中央可放变化标记；数值型两期位移用 dumbbell/slope，不用它 |
 | 两轴四象限归类（SWOT、影响×努力、优先级） | `matrix` | 十字细线分象限，开放构图、禁卡片阵列；每象限 3–5 条一句话，highlight 只讲结论落点那格 |
@@ -410,7 +435,7 @@ python3 engine/audit_color.py <name> <slide-png-dir> --deck <project>/deck.json
 - 缩到最小看像不像 AI 模板预览图？逐条对照 METHOD「去 AI 味清单」：渐变、默认蓝、emoji、等长排比、连续同版式、AI 文案词，命中哪条改哪条（lint 已自动查后五类）。
 - 有没有标题上方的全大写小标签、超大装饰数字？lint 的精神就是拦这些，绕过去 = 翻车。
 - 有没有「赋能 / 颠覆 / 综上所述 / 值得一提的是」？lint P1 有词表，逐条改掉。
-- 图表选型对不对：类别比较用柱状、时序用折线、占比构成用 waffle（一格=1%，2–5 份）、前后对比与排名易位用 slope、两期位移大小用 dumbbell、单组排名座次用 lollipop（2–12 类、细梗 + 圆点、行按值排）、两轴定位与聚类用 scatter（3–12 个点、系列就是两条轴、第 3 条做气泡大小、象限线只画在有意义的阈值上）、起止总量之间的增减桥用 waterfall（账必须平）、跨组比构成用 composition（一根条一组、每行合计 100，2–5 份 × 1–3 行）、单组构成 + 圆心故事数字用 donut（2–5 份、highlight 必填）、KPI 进度用 kpi 的 progress（bar 并排比、ring 单项强调，环不是仪表盘）、同一事物改造前后对比用 before-after（发丝竖线分两半、before 退灰、中央可放变化标记）、两轴四象限用 matrix（禁卡片阵列）、里程碑时间轴用 timeline（3–6 个节点，单轴 + 上下交错标签，不画卡片）、KPI 用 kpi 版式不用仪表盘；实心饼图仍禁。
+- 图表选型对不对：类别比较用柱状、时序用折线、占比构成用 waffle（一格=1%，2–5 份）、前后对比与排名易位用 slope、两期位移大小用 dumbbell、单组排名座次用 lollipop（2–12 类、细梗 + 圆点、行按值排）、两轴定位与聚类用 scatter（3–12 个点、系列就是两条轴、第 3 条做气泡大小、象限线只画在有意义的阈值上）、起止总量之间的增减桥用 waterfall（账必须平）、跨组比构成用 composition（一根条一组、每行合计 100，2–5 份 × 1–3 行）、单组构成 + 圆心故事数字用 donut（2–5 份、highlight 必填）、KPI 进度用 kpi 的 progress（bar 并排比、ring 单项强调，环不是仪表盘）、同一事物改造前后对比用 before-after（发丝竖线分两半、before 退灰、中央可放变化标记）、两轴四象限用 matrix（禁卡片阵列）、里程碑时间轴用 timeline（3–6 个节点，单轴 + 上下交错标签，不画卡片）、项目排期用 gantt（3–8 个任务、条长 ∝ 工期、依赖只许 finish-to-start、今日线 muted 虚线、开始 = 结束是里程碑菱形）、KPI 用 kpi 版式不用仪表盘；实心饼图仍禁。
 - 每页有没有讲稿备注？没有的页，讲的人会卡住 — 补上（目的/要点/转场各一句）。
 
 方法论细节（网格、字号下限、图表选型表、逐页自检表）在 METHOD.md。

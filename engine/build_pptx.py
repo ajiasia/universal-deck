@@ -12,6 +12,7 @@ Usage:
 deck.json schema: see SKILL.md / examples/business/deck.json
 """
 import argparse, json, sys
+from datetime import date, timedelta
 from pathlib import Path
 
 from pptx import Presentation
@@ -39,6 +40,15 @@ def C(hexstr):
 
 def load_json(p):
     return json.loads(Path(p).read_text(encoding='utf-8'))
+
+
+def _next_month(d):
+    """First day of the month after d (month-aligned gantt scale)."""
+    return date(d.year + (d.month == 12), d.month % 12 + 1, 1)
+
+
+def _month_end(d):
+    return _next_month(d) - timedelta(days=1)
 
 
 def set_run(run, text, size, bold, color, font, ea_font=None, spc=None):
@@ -766,6 +776,158 @@ class Deck:
                                align=PP_ALIGN.CENTER, space_after=2,
                                line_spacing=1.05)
             self.anim_step(box, dur=0.5, delay=0.1)
+        if item.get('takeaway'):
+            self._takeaway(slide, item['takeaway'])
+        self.footer(slide)
+        self.notes(slide, item)
+
+    def lay_gantt(self, item):
+        """Gantt plan: tasks as bars on a true time scale — the structured
+        upgrade of timeline (timeline says WHEN things happen; gantt says
+        how long each takes, what overlaps, and what depends on what).
+        The left column carries the task names; the timeline area runs on
+        a linear day scale from the first day of the earliest start month
+        to the last day of the latest end month (or the explicit "range").
+        Month labels sit above the rows with a hairline separator and
+        short ticks at month starts — no full-height gridlines, the bar
+        edges read against the month labels. Bars are native rectangles,
+        length ∝ duration; a task whose start == end is a milestone
+        diamond, not a zero-width bar. Optional "dependencies" are
+        orthogonal elbow connectors in the line color with an arrowhead
+        into the successor's bar start; optional "today" is a dashed
+        muted vertical line with a small 今日 label under the rows. With
+        "highlight": i the story task keeps the accent bar + bold accent
+        name and the rest go context gray — the chart-highlight rule,
+        applied to a plan page; without a highlight every bar is ink
+        (the plan itself is the content). Rows stay in deck order — the
+        author orders them (usually chronological). No phase zones, no
+        fills, no card rows: the bars + whitespace are the composition."""
+        from pptx.enum.dml import MSO_LINE_DASH_STYLE
+        slide = self.new_slide(self.page_bg(item))
+        y = self.header(slide, item['title'], item.get('kicker'))
+        tasks = item.get('tasks', [])[:8]
+        hl = item.get('highlight')
+        line_col = self.s.get('line', 'D9D9D9')
+        gray_ctx = ('D9D9D9' if _lum(self.s['bg']) >= 0.25
+                    else _mix(self.s['bg'], self.s['ink'], 0.38))
+        y0, y1 = y + Inches(0.10), Inches(5.94)
+        label_w = Inches(2.45)
+        tx0, tx1 = MARGIN + Inches(2.65), Inches(12.41)
+        # --- time scale: month-aligned range, linear in days
+        starts = [date.fromisoformat(t['start']) for t in tasks]
+        ends = [date.fromisoformat(t['end']) for t in tasks]
+        rng = item.get('range') or {}
+        r0 = (date.fromisoformat(rng['start']) if rng.get('start')
+              else date(min(starts).year, min(starts).month, 1))
+        r1 = (date.fromisoformat(rng['end']) if rng.get('end')
+              else _month_end(max(ends)))
+        total = (r1 - r0).days + 1  # scale runs to the day after r1
+
+        def X(d):
+            return tx0 + (d - r0).days / total * (tx1 - tx0)
+
+        # --- month labels, one per month segment, hairline under them
+        months = []
+        m = date(r0.year, r0.month, 1)
+        while m <= r1:
+            months.append(m)
+            m = _next_month(m)
+        for m in months:
+            seg_end = min(_next_month(m), r1 + timedelta(days=1))
+            cx = (X(m) + X(seg_end)) / 2
+            add_text(slide, cx - Inches(0.55), y0, Inches(1.10), Inches(0.24),
+                     [{'text': m.strftime('%Y-%m'), 'size': 9.5,
+                       'color': self.s['muted'], 'font': self.s['body_font'],
+                       'ea': self.s.get('ea_font'), 'align': PP_ALIGN.CENTER}],
+                     align=PP_ALIGN.CENTER)
+            if m != months[0]:
+                add_rect(slide, X(m) - Pt(0.45), y0 + Inches(0.30),
+                         Pt(0.9), Inches(0.06), line_col)
+        ax_y = y0 + Inches(0.30)
+        add_rect(slide, MARGIN, ax_y, tx1 - MARGIN, Pt(0.9), line_col)
+        # --- rows: task name left, bar on the time scale
+        rows_y0 = y0 + Inches(0.42)
+        row_h = min(Inches(0.62), (y1 - rows_y0) / max(len(tasks), 1))
+        bar_h = Inches(0.20)
+
+        def row_cy(i):
+            return rows_y0 + row_h * i + row_h / 2
+
+        # dependencies first (under the bars): orthogonal elbows from
+        # the predecessor's bar end to the successor's bar start
+        for dep in item.get('dependencies', []) or []:
+            fi, ti = dep.get('from'), dep.get('to')
+            if (not isinstance(fi, int) or isinstance(fi, bool)
+                    or not isinstance(ti, int) or isinstance(ti, bool)
+                    or not (0 <= fi < len(tasks) and 0 <= ti < len(tasks))):
+                continue
+            fx = X(ends[fi] + timedelta(days=1))
+            tx = X(starts[ti])
+            conn = slide.shapes.add_connector(MSO_CONNECTOR.ELBOW,
+                                              fx, row_cy(fi), tx, row_cy(ti))
+            conn.line.color.rgb = C(line_col)
+            conn.line.width = Pt(1)
+            conn.shadow.inherit = False
+            ln = conn.line._get_or_add_ln()
+            ln.append(ln.makeelement(qn('a:tailEnd'),
+                                     {'type': 'triangle', 'w': 'med',
+                                      'len': 'med'}))
+            self.anim_step(conn, effect='fade', dur=0.4, delay=0.1)
+        for i, t in enumerate(tasks):
+            story = hl is not None and i == hl
+            ncol = self.s['accent'] if story else self.s['ink']
+            nbox = add_text(slide, MARGIN, row_cy(i) - Inches(0.14),
+                            label_w, Inches(0.28),
+                            [{'text': t.get('name', ''), 'size': 12.5,
+                              'bold': story, 'color': ncol,
+                              'font': self.s['body_font'],
+                              'ea': self.s.get('ea_font')}],
+                            anchor=MSO_ANCHOR.MIDDLE)
+            self.anim_step(nbox, effect='fade', dur=0.4, delay=0.1)
+            bx0 = X(starts[i])
+            bx1 = X(ends[i] + timedelta(days=1))
+            if starts[i] == ends[i]:
+                # milestone: a diamond on the date, not a zero-width bar
+                dd = Inches(0.18)
+                dia = slide.shapes.add_shape(MSO_SHAPE.DIAMOND,
+                                             bx0 - dd / 2, row_cy(i) - dd / 2,
+                                             dd, dd)
+                dia.fill.solid()
+                dia.fill.fore_color.rgb = C(self.s['accent'] if story
+                                            else self.s['ink'])
+                dia.line.fill.background()
+                dia.shadow.inherit = False
+                self.anim_step(dia, effect='fade', dur=0.4, delay=0.1)
+                continue
+            bcol = (self.s['accent'] if story
+                    else gray_ctx if hl is not None else self.s['ink'])
+            bar = add_rect(slide, bx0, row_cy(i) - bar_h / 2,
+                           max(bx1 - bx0, bar_h), bar_h, bcol)
+            self.anim_step(bar, effect='wipe', dur=0.5, delay=0.1)
+        # today line: dashed muted vertical, drawn over the bars — it is
+        # the "where we are" cut, not another bar; label sits under the
+        # rows so it never collides with the month labels
+        today = item.get('today')
+        if today:
+            try:
+                td = date.fromisoformat(today)
+            except ValueError:
+                td = None
+            if td is not None and r0 <= td <= r1:
+                conn = slide.shapes.add_connector(
+                    MSO_CONNECTOR.STRAIGHT, X(td), rows_y0, X(td), y1)
+                conn.line.color.rgb = C(self.s['muted'])
+                conn.line.width = Pt(0.75)
+                conn.line.dash_style = MSO_LINE_DASH_STYLE.DASH
+                conn.shadow.inherit = False
+                self.anim_step(conn, effect='fade', dur=0.4, delay=0.1)
+                add_text(slide, X(td) - Inches(0.3), y1 + Inches(0.02),
+                         Inches(0.6), Inches(0.2),
+                         [{'text': '今日', 'size': 9, 'bold': True,
+                           'color': self.s['muted'],
+                           'font': self.s['body_font'],
+                           'ea': self.s.get('ea_font'),
+                           'align': PP_ALIGN.CENTER}], align=PP_ALIGN.CENTER)
         if item.get('takeaway'):
             self._takeaway(slide, item['takeaway'])
         self.footer(slide)
@@ -2626,6 +2788,7 @@ class Deck:
                     'agenda': self.lay_agenda, 'bullets': self.lay_bullets,
                     'two-col': self.lay_two_col, 'data': self.lay_data,
                     'matrix': self.lay_matrix, 'timeline': self.lay_timeline,
+                    'gantt': self.lay_gantt,
                     'before-after': self.lay_before_after,
                     'funnel': self.lay_data,
                     'table': self.lay_table, 'kpi': self.lay_kpi,

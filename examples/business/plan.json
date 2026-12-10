@@ -217,6 +217,18 @@
     },
     {
       "page": 18,
+      "layout": "gantt",
+      "title": "扩张排期：中台先行，新城四月再进",
+      "capacity": {
+        "title": 56,
+        "tasks": 8,
+        "name": 14
+      },
+      "locked": false,
+      "suggest_if_overflow": null
+    },
+    {
+      "page": 19,
       "layout": "data",
       "title": "西南单店月均营收一年涨 8 万元，增幅全网第一",
       "capacity": {
@@ -228,7 +240,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 19,
+      "page": 20,
       "layout": "quote",
       "title": "",
       "capacity": {
@@ -238,7 +250,7 @@
       "suggest_if_overflow": "bullets"
     },
     {
-      "page": 20,
+      "page": 21,
       "layout": "data",
       "title": "华东 41 家领跑，五个区域合计 128 家",
       "capacity": {
@@ -250,7 +262,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 21,
+      "page": 22,
       "layout": "kpi",
       "title": "三项 2027 目标都已过八成，复购离目标最近",
       "capacity": {
@@ -263,7 +275,7 @@
       "suggest_if_overflow": "data"
     },
     {
-      "page": 22,
+      "page": 23,
       "layout": "data",
       "title": "华东华南店多单店强，两区月营收占全网六成",
       "capacity": {
@@ -275,7 +287,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 23,
+      "page": 24,
       "layout": "statement",
       "title": "2027 年再开 30 家店，只进跑通的城市",
       "capacity": {
@@ -287,7 +299,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 24,
+      "page": 25,
       "layout": "closing",
       "title": "明年只做对三件事",
       "capacity": {

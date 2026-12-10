@@ -14,6 +14,7 @@ Usage: python3 engine/lint.py <project_dir> [--style <name>]
 Exit code 1 when any P0 fails.
 """
 import argparse, json, re, sys
+from datetime import date, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -28,6 +29,7 @@ CAPACITY = {  # layout -> hard limits (borrowed mechanism: capacity declared per
                'label': 12, 'axis': 10},
     'timeline': {'title': 56, 'milestones': 6, 'date': 10, 'label': 14,
                  'desc': 28},
+    'gantt':    {'title': 56, 'tasks': 8, 'name': 14},
     'before-after': {'title': 56, 'items': 5, 'item': 28, 'label': 10,
                      'delta': 12},
     'data':    {'title': 56, 'categories': 8, 'series': 3},
@@ -92,6 +94,15 @@ def all_text(item):
                 walk(v)
     walk(item)
     return '\n'.join(out)
+
+
+def _parse_date(s):
+    """ISO YYYY-MM-DD or None — gantt dates are plan metadata, so a bad
+    one is a hard failure, not a silent skip."""
+    try:
+        return date.fromisoformat(str(s))
+    except (ValueError, TypeError):
+        return None
 
 
 def load_chart_csv(path):
@@ -242,6 +253,102 @@ def lint(project, style_name):
             if hl is not None and not (isinstance(hl, int) and not isinstance(hl, bool)
                                        and 0 <= hl < len(ms)):
                 p0.append(f"{tag}: timeline highlight {hl} outside the milestones")
+        if lay == 'gantt':
+            # gantt: tasks as bars on a true time scale — the plan page.
+            # 3-8 tasks (more is a sub-plan or one gantt per phase);
+            # dates are ISO YYYY-MM-DD, a task with start == end is a
+            # milestone diamond, the range (when given) must cover every
+            # task, dependencies are finish-to-start (a successor that
+            # starts before its predecessor ends makes the elbow run
+            # backwards), and the today line only draws inside the range
+            ts = s.get('tasks', [])
+            if not 3 <= len(ts) <= cap['tasks']:
+                p0.append(f"{tag}: gantt takes 3-8 tasks, got {len(ts)} — "
+                          f"fewer is a bullets page, more is a sub-plan or "
+                          f"one gantt per phase")
+            starts, ends = [], []
+            for ti, t in enumerate(ts):
+                if len(t.get('name', '')) > cap['name']:
+                    p0.append(f"{tag}: task {ti} name "
+                              f"{len(t.get('name', ''))} chars > capacity {cap['name']}")
+                sd, ed = _parse_date(t.get('start')), _parse_date(t.get('end'))
+                if sd is None:
+                    p0.append(f"{tag}: task {ti} start {t.get('start')!r} is not "
+                              f"a YYYY-MM-DD date")
+                if ed is None:
+                    p0.append(f"{tag}: task {ti} end {t.get('end')!r} is not "
+                              f"a YYYY-MM-DD date")
+                if sd is not None and ed is not None and sd > ed:
+                    p0.append(f"{tag}: task {ti} ends {t.get('end')} before it "
+                              f"starts {t.get('start')} — a bar cannot run backwards")
+                starts.append(sd)
+                ends.append(ed)
+            rng = s.get('range') or {}
+            r0 = r1 = None
+            if rng:
+                r0, r1 = _parse_date(rng.get('start')), _parse_date(rng.get('end'))
+                if r0 is None:
+                    p0.append(f"{tag}: range start {rng.get('start')!r} is not "
+                              f"a YYYY-MM-DD date")
+                if r1 is None:
+                    p0.append(f"{tag}: range end {rng.get('end')!r} is not "
+                              f"a YYYY-MM-DD date")
+                if r0 is not None and r1 is not None and r0 > r1:
+                    p0.append(f"{tag}: range ends {rng.get('end')} before it "
+                              f"starts {rng.get('start')}")
+                if r0 is not None and r1 is not None:
+                    for ti, (sd, ed) in enumerate(zip(starts, ends)):
+                        if sd is not None and sd < r0:
+                            p0.append(f"{tag}: task {ti} starts {sd} "
+                                      f"before the range starts {rng.get('start')} — "
+                                      f"the bar would fall off the chart")
+                        if ed is not None and ed > r1:
+                            p0.append(f"{tag}: task {ti} ends {ed} after the "
+                                      f"range ends {rng.get('end')} — the bar "
+                                      f"would fall off the chart")
+            else:
+                ok_s = [d for d in starts if d is not None]
+                ok_e = [d for d in ends if d is not None]
+                if ok_s and ok_e:
+                    r0 = date(min(ok_s).year, min(ok_s).month, 1)
+                    r1 = date(max(ok_e).year, max(ok_e).month, 1)
+                    r1 = date(r1.year + (r1.month == 12), r1.month % 12 + 1, 1) \
+                        - timedelta(days=1)
+            for di, dep in enumerate(s.get('dependencies', []) or []):
+                fi, ti = dep.get('from'), dep.get('to')
+                if (not isinstance(fi, int) or isinstance(fi, bool)
+                        or not isinstance(ti, int) or isinstance(ti, bool)
+                        or not (0 <= fi < len(ts) and 0 <= ti < len(ts))):
+                    p0.append(f"{tag}: dependency {di} references tasks "
+                              f"outside 0-{len(ts) - 1}: {dep}")
+                    continue
+                if fi == ti:
+                    p0.append(f"{tag}: dependency {di} links task {fi} to "
+                              f"itself — a task cannot depend on itself")
+                elif (starts[fi] is not None and ends[fi] is not None
+                        and starts[ti] is not None and starts[ti] < ends[fi]):
+                    p1.append(f"{tag}: dependency {fi} → {ti} overlaps: "
+                              f"'{ts[ti].get('name', '')}' starts before "
+                              f"'{ts[fi].get('name', '')}' ends — the elbow "
+                              f"would run backwards; resequence or drop the link")
+            today = s.get('today')
+            if today is not None:
+                td = _parse_date(today)
+                if td is None:
+                    p0.append(f"{tag}: today {today!r} is not a YYYY-MM-DD date")
+                elif r0 is not None and r1 is not None and not (r0 <= td <= r1):
+                    p1.append(f"{tag}: today {today} is outside the plan range "
+                              f"{r0} – {r1} — the today line is not drawn")
+            if r0 is not None and r1 is not None:
+                months = (r1.year - r0.year) * 12 + (r1.month - r0.month) + 1
+                if months > 14:
+                    p1.append(f"{tag}: range spans {months} months — month "
+                              f"labels crowd past ~14 months; split into one "
+                              f"gantt per year or phase")
+            hl = s.get('highlight')
+            if hl is not None and not (isinstance(hl, int) and not isinstance(hl, bool)
+                                       and 0 <= hl < len(ts)):
+                p0.append(f"{tag}: gantt highlight {hl} outside the tasks")
         if lay == 'before-after':
             # before-after: one thing at two moments — both sides are
             # required (a missing side is not a warning, the page does
@@ -836,6 +943,15 @@ def lint(project, style_name):
                 probe = dict(probe, chart=ch2)
             if lay == 'table' and 'table' in probe:
                 probe = dict(probe, table={'headers': probe['table'].get('headers', [])})
+            if lay == 'gantt':
+                # plan dates are schedule metadata, not claims — only the
+                # task names (and title/takeaway) carry checkable numbers;
+                # dates, range, today, dependencies and the highlight
+                # index never enter the numbers probe
+                probe = {'title': s.get('title', ''),
+                         'takeaway': s.get('takeaway', ''),
+                         'tasks': [{'name': t.get('name', '')}
+                                   for t in s.get('tasks', [])]}
             nums = set(re.findall(r'\d+(?:\.\d+)?\s?%|\d+(?:\.\d+)?', all_text(probe)))
             chart_nums = set()
             if lay in ('data', 'funnel'):

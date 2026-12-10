@@ -47,6 +47,7 @@ Muse 会自动走完：问清场景 → 登记数字 → 选风格 → 排版 �
 | `two-col` | 对比/双栏 | columns（每栏 heading + bullets）, takeaway |
 | `matrix` | 2×2 矩阵（SWOT / 影响×努力） | quadrants（正好 4 个，左上/右上/左下/右下；每象限 label + icon + items ≤5 条）, x_axis{left, right}, y_axis{top, bottom}, highlight, takeaway |
 | `timeline` | 里程碑时间轴（路线图、扩张计划） | milestones（3–6 个，每节点 date + title + desc，日期 ≤10 字、标题 ≤14 字、说明 ≤28 字）, highlight, takeaway |
+| `gantt` | 项目排期（任务计划、扩张排期） | tasks（3–8 个，每任务 name + start/end（YYYY-MM-DD），任务名 ≤14 字）, range{start, end}（可省，缺省按任务首末月取）, dependencies[{from, to}]（只许 finish-to-start）, today（可省，muted 虚线 + `今日`）, highlight, takeaway |
 | `before-after` | 同一事物改造前后对比（同一门店/流程/产品改版前后） | before{label, items ≤5 条}, after{label, items ≤5 条}（每条 ≤28 字）, delta（≤12 字，分隔线中部的变化标记）, highlight（0=before、1=after，缺省 1）, takeaway |
 | `data` | 图表页 | chart{type（bar/line/hbar/waffle/slope/dumbbell/waterfall/composition/donut/lollipop/scatter）, categories, series, highlight, labels, icon（waffle 点阵图标）, quadrants（scatter 象限线：true 或 {x, y}）}, side, source |
 | `table` | 表格页 | table{headers, rows}（≤7 行 × 6 列）, source |
@@ -136,6 +137,13 @@ Muse 会自动走完：问清场景 → 登记数字 → 选风格 → 排版 �
   一条细线当时间轴，节点是轴上的圆点 + 短竖线连标签块；标签上下交错、
   每节点固定三行——日期、标题、一句说明（说明可省）；`highlight` 指
   关键一步、其余节点 ink；节点写结果不写活动，不给节点加卡片、底色或箭头）
+- **项目排期**：`layout: "gantt"`（tasks 3–8 个，每任务 name + start/end
+  （YYYY-MM-DD）；左列任务名、右区时间轴按天线性拉开、条长 ∝ 工期；
+  轴按月分格只标年月、不画满高网格线；开始 = 结束是里程碑菱形；
+  `dependencies` 是正交细线 + 箭头、只许 finish-to-start；
+  `today` 是 muted 虚线 + 行下标 `今日`；`highlight` 指关键路径或故事任务、
+  其余任务退灰；没有 highlight 时条全是 ink；range 跨 14 个月以上先拆页。
+  节点等距的里程碑用 `timeline`，不用 gantt）
 - **同一事物改造前后**：`layout: "before-after"`（before/after 各一个标签 +
   1–5 条一句话、每条 ≤28 字；两侧之间只有一根竖直发丝线分隔，不画卡片、
   不填底色；before 侧退灰、after 侧是故事侧（缺省高亮）；`delta` 是分隔线
