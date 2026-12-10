@@ -375,6 +375,7 @@ def check_mixed_typesetting(deck):
 # a soft or heavily cropped photo is a quality call the author may own,
 # unlike a missing file or an unusable license above.
 PHOTO_SLOTS = {  # layout -> (slot width in, slot height in), builder geometry
+    'cover': (5.333, 7.5),  # variant 'image' right-edge panel only
     'image': (6.3, 4.3),
     'image-full': (13.333, 7.5),
     'statement': (4.35, 4.35),
@@ -561,6 +562,51 @@ def lint(project, style_name):
         cap = dict(cap0)
         if is_app and lay in APPENDIX_CAPACITY:
             cap.update(APPENDIX_CAPACITY[lay])
+        # layout variants (v1.43.0): cover/section/agenda compositions.
+        # The variant changes composition only — never the style ground —
+        # so break conditions hold; capacity follows the composition
+        # (giant type holds fewer characters/items). Unknown values and
+        # variants on other layouts are P0: a typo must not silently
+        # render the default composition.
+        variant = s.get('variant')
+        VARIANTS = {'cover': ('giant', 'quiet', 'image'),
+                    'section': ('giant', 'quiet'),
+                    'agenda': ('columns', 'giant')}
+        if variant is not None:
+            if lay not in VARIANTS:
+                p0.append(f"{tag}: variant '{variant}' — variants exist "
+                          f"only on cover/section/agenda")
+            elif variant not in VARIANTS[lay]:
+                p0.append(f"{tag}: unknown variant '{variant}' for {lay} "
+                          f"(allowed: {'/'.join(VARIANTS[lay])})")
+            elif lay == 'cover' and variant == 'giant':
+                cap['title'] = 24
+            elif lay == 'section' and variant == 'giant':
+                cap['title'] = 20
+            elif lay == 'agenda' and variant == 'giant':
+                cap['items'] = 4
+        if lay == 'cover':
+            if variant == 'image' and not s.get('image'):
+                p0.append(f"{tag}: cover variant 'image' needs an 'image' "
+                          f"file for the right-edge photo panel")
+            if variant != 'image' and s.get('image'):
+                p0.append(f"{tag}: cover carries an 'image' but variant is "
+                          f"not 'image' — the photo would be silently "
+                          f"dropped; set \"variant\": \"image\"")
+            if s.get('duotone') and variant != 'image':
+                p0.append(f"{tag}: duotone only applies to the cover "
+                          f"'image' variant panel")
+        if lay == 'agenda' and variant in ('columns', 'giant'):
+            if any(isinstance(t, dict) and t.get('icon')
+                   for t in s.get('items', [])):
+                p0.append(f"{tag}: agenda icons render only in the default "
+                          f"variant — drop the icons or the "
+                          f"'{variant}' variant")
+            if variant == 'columns' and len(s.get('items', [])) < 4:
+                p1.append(f"{tag}: agenda 'columns' with "
+                          f"{len(s.get('items', []))} items reads sparse — "
+                          f"columns earn their place at 5-7 items; use the "
+                          f"default or 'giant' variant")
         if lay in ('data', 'funnel') and s.get('chart', {}).get('data_file'):
             try:
                 cats, sers = load_chart_csv(proj / s['chart']['data_file'])
@@ -1762,7 +1808,7 @@ def lint(project, style_name):
             org_photos = [e['image'] for e in s.get('logos', [])
                           if isinstance(e, dict) and e.get('image')]
         for img in ([s['image']] if lay in ('image', 'image-full',
-                                            'statement')
+                                            'statement', 'cover')
                     and s.get('image') else []) + org_photos:
             if not (proj / img).exists():
                 p0.append(f"{tag}: image file missing: {img}")

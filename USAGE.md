@@ -42,9 +42,9 @@ logo（主版/反白版、放置角、出现页、高度与留白）和禁用色
 
 | layout | 用途 | 关键字段 |
 |---|---|---|
-| `cover` | 封面 | title, subtitle, kicker |
-| `section` | 章节页 | title, kicker |
-| `agenda` | 目录 | items（≤6） |
+| `cover` | 封面 | title, subtitle, kicker；`variant: giant\|quiet\|image`（大字/留白/右缘照片面板，image 须给 image 文件） |
+| `section` | 章节页 | title, kicker；`variant: giant\|quiet` |
+| `agenda` | 目录 | items（≤7）；`variant: columns\|giant`（双列/大字行 ≤4 条） |
 | `bullets` | 通用要点页 | bullets（≤6 条，正文可用 `**关键词**` 加粗） |
 | `two-col` | 对比/双栏 | columns（每栏 heading + bullets）, takeaway |
 | `matrix` | 2×2 矩阵（SWOT / 影响×努力） | quadrants（正好 4 个，左上/右上/左下/右下；每象限 label + icon + items ≤5 条）, x_axis{left, right}, y_axis{top, bottom}, highlight, takeaway |

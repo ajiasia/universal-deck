@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.42.0
+version: 1.43.0
 license: MIT
 ---
 
@@ -107,9 +107,9 @@ license: MIT
   "meta": {"title": "…", "short_title": "页脚短标题", "speaker": "…", "org": "…", "date": "…"},
   "data": {"files": {"sales": "data/sales.xlsx", "ops": "data/ops.csv"}},
   "slides": [
-    {"layout": "cover",   "kicker": "…", "title": "…", "subtitle": "…", "note": "讲稿"},
-    {"layout": "agenda",  "title": "…", "items": ["…", "…"]},
-    {"layout": "section", "kicker": "01", "title": "…"},
+    {"layout": "cover",   "variant": "giant|quiet|image", "kicker": "…", "title": "…", "subtitle": "…", "image": "assets/x.jpg", "note": "讲稿"},
+    {"layout": "agenda",  "variant": "columns|giant", "title": "…", "items": ["…", "…"]},
+    {"layout": "section", "variant": "giant|quiet", "kicker": "01", "title": "…"},
     {"layout": "bullets", "title": "结论句", "bullets": [{"text": "…", "detail": "…"}], "takeaway": "…"},
     {"layout": "two-col", "title": "结论句", "columns": [{"heading": "…", "bullets": []}, {"heading": "…", "bullets": []}], "takeaway": "…"},
     {"layout": "matrix",  "title": "结论句", "kicker": "SWOT", "x_axis": {"left": "内部因素", "right": "外部因素"}, "y_axis": {"top": "有利", "bottom": "不利"}, "quadrants": [{"label": "优势", "icon": "bulb", "items": ["…"]}, {"label": "劣势", "icon": "trending-down", "items": ["…"]}, {"label": "机会", "icon": "rocket", "items": ["…"]}, {"label": "威胁", "icon": "shield", "items": ["…"]}], "highlight": 1, "takeaway": "…"},
@@ -138,6 +138,13 @@ license: MIT
 `table`/`bullets` 做 backup 页），页脚自动编号 A-1、A-2…（按出现顺序）；
 正文页用 `"see_appendix": "A-1"` 指向附录页，渲染为页脚小字「详见附录 A-1」，
 lint 校验引用目标存在（不存在报 P0）。
+
+版式变体（`variant`，只许 cover/section/agenda）：封面 giant（大字压低、
+标题 ≤24 字）/ quiet（小字留白）/ image（右缘全高照片面板，须给 `image`、
+走出处门禁，可 `duotone`）；章节 giant（54pt、标题 ≤20 字）/ quiet；
+目录 columns（双列，5–7 条）/ giant（大字行，≤4 条，图标只在默认变体）。
+变体只换构图不换风格底色，破功条件照常；未知 variant 报 P0。选法见
+METHOD「统一与变化」版式变体条。
 
 版式容量（超限 lint 报 P0）：bullets ≤6 条/条 ≤68 字；two-col 每栏 ≤5 条；
 data 类别 ≤8、系列 ≤3；waffle 类别 ≤5、只许 1 个系列、值须是整数百分比、
@@ -488,7 +495,8 @@ Tabler 单线、单色随风格变。
 | 一个词 / 数字 / 年份就是全部主张 | `statement` | 巨字承重页：转折、宣言、目标页专用 |
 | 整本 deck 的结论 + 支撑 + 动作（一页总览，放最前面） | `exec-summary` | 结论句 30pt 置顶、三条支撑（短标题 + 一句证据）编号排开、底部 accent 短杠引出 1–2 条动作；每本 deck 至多 1 页；不是目录、不是 statement（statement 是一句宣言，exec-summary 是结论 + 证据 + 动作） |
 | 附录分节 / 备份数据（备查，不进演讲） | `appendix` 分节页 + `"appendix": true` | 分节页列附录目录（自动编号 A-1…）；附录页脚标 A-N、正文页脚写「详见附录 A-N」；附录 table 可到 12 行、bullets 可到 8 条，但仍须带 source；附录不进 ghost 主标题链 |
-| 章节转场 / 情绪页 | `image-full` / `section` | 全幅图或色场，给观众换气 |
+| 章节转场 / 情绪页 | `image-full` / `section`（`variant: giant\|quiet`） | 全幅图或色场，给观众换气；长 deck 章节同选一个变体押韵 |
+| 封面 / 目录构图 | `cover`（`variant: giant\|quiet\|image`）/ `agenda`（`variant: columns\|giant`） | 巨字封面配短标题、图型封面照片在右缘、5–7 条目录双列、≤4 条目录大字行 |
 | 路线图 / 收束 | `closing` | 只留结论与行动项 |
 
 ## 选风格（信号 → 风格）

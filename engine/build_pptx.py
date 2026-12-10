@@ -621,45 +621,171 @@ class Deck:
         return self.s.get('display_font') or self.s['title_font']
 
     def lay_cover(self, item):
+        """Cover. The style token `cover` picks the ground (full color
+        field / band / plain / split accent panel); the slide's optional
+        `variant` picks the composition on that ground (v1.43.0):
+        default (title block mid-page), `giant` (oversized title anchored
+        low, kicker alone at the top — short titles only), `quiet`
+        (small title, most of the page left empty), `image` (photo panel
+        down the right edge, title on the style ground at left; the
+        photo replaces the split accent panel and the band). Variants
+        never change the ground, so a style's break conditions (no light
+        page, no gradient…) hold under every variant."""
         st = self.s
         mode = st.get('cover', 'band')
-        dark = mode in ('full', 'band') and st.get('cover_dark', False)
+        variant = item.get('variant')
         slide = self.new_slide(st.get('cover_bg', st['accent']) if mode == 'full' else st['bg'])
         ink = st.get('cover_ink', st['bg']) if mode == 'full' else st['ink']
         sub = st.get('cover_ink', st['bg']) if mode == 'full' else st['muted']
-        if mode == 'band':
+        if variant == 'image':
+            # photo panel, full height at the right edge (5.33" wide);
+            # cover-crop, never stretch; duotone maps onto ink->bg like
+            # image-full. Missing file = panel placeholder (lint P0s it).
+            img_path = Path(item.get('image', ''))
+            if not img_path.is_absolute():
+                img_path = Path(self.d.get('_base', '.')) / img_path
+            if item.get('image') and img_path.exists():
+                if item.get('duotone'):
+                    img_path = duotone_path(img_path, st['ink'], st['bg'])
+                from PIL import Image as _PILImage
+                iw, ih = _PILImage.open(img_path).size
+                pic = slide.shapes.add_picture(str(img_path), Inches(8.0), 0,
+                                               Inches(5.333), EMU_H)
+                cover_crop(pic, iw, ih, 5.333, 7.5)
+                set_alt(pic, item.get('caption') or item.get('title', ''))
+                self.anim_step(pic, effect='fade', dur=0.7, delay=0.1)
+            else:
+                add_rect(slide, Inches(8.0), 0, Inches(5.333), EMU_H,
+                         self.panel_fill())
+        elif mode == 'band':
             add_rect(slide, 0, Inches(5.9), EMU_W, Inches(0.09), st['accent'])
-        if mode == 'split':
+        elif mode == 'split':
             add_rect(slide, Inches(8.4), 0, Inches(4.933), EMU_H, st['accent'])
-        lines = []
-        if item.get('kicker'):
-            lines.append({'text': item['kicker'], 'size': 13, 'bold': True,
-                          'color': st['accent'] if mode != 'full' else st['bg'],
-                          'font': st['body_font'], 'ea': st.get('ea_font'),
-                          'spc': 2.5, 'space_after': 14})
-        lines.append({'text': item['title'], 'size': st.get('cover_size', 44), 'bold': True,
-                      'color': ink, 'font': st.get('display_font') or st['title_font'], 'ea': st.get('ea_font'),
-                      'line_spacing': 1.05, 'space_after': 16})
-        if item.get('subtitle'):
-            lines.append({'text': item['subtitle'], 'size': 17, 'color': sub,
-                          'font': st['body_font'], 'ea': st.get('ea_font'), 'line_spacing': 1.25})
-        box = add_text(slide, MARGIN, Inches(2.15), Inches(10.6 if mode != 'split' else 7.2),
-                       Inches(2.9), lines)
-        self.anim_step(box, effect='rise', dur=0.65, delay=0.15)
         meta = ' · '.join(x for x in [item.get('speaker') or self.meta.get('speaker'),
                                       item.get('org') or self.meta.get('org'),
                                       item.get('date') or self.meta.get('date')] if x)
+        # full ground: kicker takes the cover ink (bg is the page
+        # ground, which on dark-ground styles is near-black on the
+        # cover field — invisible)
+        kicker_color = st['accent'] if mode != 'full' else ink
+        title_font = st.get('display_font') or st['title_font']
+        if variant == 'giant':
+            if item.get('kicker'):
+                add_text(slide, MARGIN, Inches(0.72), Inches(10), Inches(0.4),
+                         [{'text': item['kicker'], 'size': 13, 'bold': True,
+                           'color': kicker_color, 'font': st['body_font'],
+                           'ea': st.get('ea_font'), 'spc': 2.5}])
+            size = min(round(st.get('cover_size', 44) * 1.45), 68)
+            lines = [{'text': item['title'], 'size': size, 'bold': True,
+                      'color': ink, 'font': title_font, 'ea': st.get('ea_font'),
+                      'line_spacing': 1.04, 'space_after': 14}]
+            if item.get('subtitle'):
+                lines.append({'text': item['subtitle'], 'size': 16, 'color': sub,
+                              'font': st['body_font'], 'ea': st.get('ea_font'),
+                              'line_spacing': 1.25})
+            box = add_text(slide, MARGIN, Inches(3.05),
+                           Inches(7.2 if mode == 'split' else 11.49),
+                           Inches(3.1), lines)
+            self.anim_step(box, effect='rise', dur=0.65, delay=0.15)
+            meta_y = 6.55
+        elif variant == 'quiet':
+            add_rect(slide, MARGIN, Inches(2.42), Inches(0.5), Inches(0.055),
+                     ink if mode == 'full' else st['accent'])
+            lines = []
+            if item.get('kicker'):
+                lines.append({'text': item['kicker'], 'size': 12, 'bold': True,
+                              'color': kicker_color, 'font': st['body_font'],
+                              'ea': st.get('ea_font'), 'spc': 2.5,
+                              'space_after': 12})
+            lines.append({'text': item['title'], 'size': 27, 'bold': True,
+                          'color': ink, 'font': title_font,
+                          'ea': st.get('ea_font'), 'line_spacing': 1.15,
+                          'space_after': 12})
+            if item.get('subtitle'):
+                lines.append({'text': item['subtitle'], 'size': 14.5,
+                              'color': sub, 'font': st['body_font'],
+                              'ea': st.get('ea_font'), 'line_spacing': 1.3})
+            box = add_text(slide, MARGIN, Inches(2.62),
+                           Inches(7.2 if mode == 'split' else 8.6),
+                           Inches(2.2), lines)
+            self.anim_step(box, effect='fade', dur=0.6, delay=0.15)
+            meta_y = 6.55
+        else:
+            lines = []
+            if item.get('kicker'):
+                lines.append({'text': item['kicker'], 'size': 13, 'bold': True,
+                              'color': kicker_color,
+                              'font': st['body_font'], 'ea': st.get('ea_font'),
+                              'spc': 2.5, 'space_after': 14})
+            lines.append({'text': item['title'], 'size': st.get('cover_size', 44), 'bold': True,
+                          'color': ink, 'font': title_font, 'ea': st.get('ea_font'),
+                          'line_spacing': 1.05, 'space_after': 16})
+            if item.get('subtitle'):
+                lines.append({'text': item['subtitle'], 'size': 17, 'color': sub,
+                              'font': st['body_font'], 'ea': st.get('ea_font'), 'line_spacing': 1.25})
+            width = 6.9 if variant == 'image' else (7.2 if mode == 'split' else 10.6)
+            box = add_text(slide, MARGIN, Inches(2.15), Inches(width),
+                           Inches(2.9), lines)
+            self.anim_step(box, effect='rise', dur=0.65, delay=0.15)
+            meta_y = 6.35
         if meta:
-            mbox = add_text(slide, MARGIN, Inches(6.35), Inches(9), Inches(0.4),
+            mbox = add_text(slide, MARGIN, Inches(meta_y),
+                            Inches(6.9 if variant == 'image' else 9), Inches(0.4),
                             [{'text': meta, 'size': 12, 'color': sub, 'font': st['body_font'],
                               'ea': st.get('ea_font')}])
             self.anim_step(mbox, effect='fade', dur=0.5, delay=0.3)
         self.notes(slide, item)
 
     def lay_section(self, item):
+        """Section divider on the style's section ground. Variants
+        (v1.43.0): default (kicker + 40pt title mid-page), `giant`
+        (54pt title anchored low, kicker alone at the top — mirrors the
+        giant cover so a deck can rhyme its dividers), `quiet` (24pt
+        title under a short rule, the rest of the field empty). The
+        ground never changes with the variant."""
         st = self.s
+        variant = item.get('variant')
         slide = self.new_slide(st.get('section_bg', st['ink']))
         ink = st.get('section_ink', st['bg'])
+        if variant == 'giant':
+            if item.get('kicker'):
+                add_text(slide, MARGIN, Inches(0.72), Inches(10), Inches(0.4),
+                         [{'text': item['kicker'], 'size': 15, 'bold': True,
+                           'color': st['accent'], 'font': st['body_font'],
+                           'ea': st.get('ea_font'), 'spc': 2.5}])
+            lines = [{'text': item['title'], 'size': 54, 'bold': True,
+                      'color': ink, 'font': st['title_font'],
+                      'ea': st.get('ea_font'), 'line_spacing': 1.06}]
+            if item.get('subtitle'):
+                lines.append({'text': item['subtitle'], 'size': 15,
+                              'color': ink, 'font': st['body_font'],
+                              'ea': st.get('ea_font'), 'space_before': 14})
+            box = add_text(slide, MARGIN, Inches(4.35), Inches(11.49),
+                           Inches(2.4), lines)
+            self.anim_step(box, effect='rise', dur=0.6, delay=0.1)
+            self.notes(slide, item)
+            return
+        if variant == 'quiet':
+            add_rect(slide, MARGIN, Inches(3.02), Inches(0.5), Inches(0.055),
+                     st['accent'])
+            lines = []
+            if item.get('kicker'):
+                lines.append({'text': item['kicker'], 'size': 13, 'bold': True,
+                              'color': st['accent'], 'font': st['body_font'],
+                              'ea': st.get('ea_font'), 'spc': 2.5,
+                              'space_after': 10})
+            lines.append({'text': item['title'], 'size': 24, 'bold': True,
+                          'color': ink, 'font': st['title_font'],
+                          'ea': st.get('ea_font'), 'line_spacing': 1.15})
+            if item.get('subtitle'):
+                lines.append({'text': item['subtitle'], 'size': 14,
+                              'color': ink, 'font': st['body_font'],
+                              'ea': st.get('ea_font'), 'space_before': 10})
+            box = add_text(slide, MARGIN, Inches(3.22), Inches(8.6),
+                           Inches(1.8), lines)
+            self.anim_step(box, effect='fade', dur=0.6, delay=0.1)
+            self.notes(slide, item)
+            return
         lines = []
         if item.get('kicker'):
             lines.append({'text': item['kicker'], 'size': 15, 'bold': True, 'color': st['accent'],
@@ -674,9 +800,60 @@ class Deck:
         self.notes(slide, item)
 
     def lay_agenda(self, item):
+        """Agenda. Variants (v1.43.0): default single numbered column
+        (icon rows when items carry icons), `columns` (two numbered
+        columns split by a hairline — 5-7 items stop reading as a tall
+        thin list), `giant` (oversized rows with hairlines between,
+        at most 4 items — a short agenda that carries the page).
+        Numbering is continuous across columns; icons stay a default-
+        variant feature (two systems would fight at giant size too)."""
         slide = self.new_slide(self.page_bg(item))
         y = self.header(slide, item['title'])
         items = item.get('items', [])
+        variant = item.get('variant')
+        if variant in ('columns', 'giant'):
+            texts = [t['text'] if isinstance(t, dict) else t for t in items]
+            if variant == 'giant':
+                for i, t in enumerate(texts):
+                    ry = y + Inches(0.35) + Inches(1.02 * i)
+                    if i:
+                        add_rect(slide, MARGIN, ry - Inches(0.22),
+                                 Inches(11.49), Pt(0.9),
+                                 self.s.get('line', 'D9D9D9'))
+                    box = add_text(slide, MARGIN, ry, Inches(11.49),
+                                   Inches(0.62),
+                                   [{'runs': [
+                                       {'text': f"{i + 1:02d}   ",
+                                        'color': self.s['accent'],
+                                        'bold': True},
+                                       {'text': t, 'color': self.s['ink']}],
+                                     'size': 25, 'color': self.s['ink'],
+                                     'font': self.s['body_font'],
+                                     'ea': self.s.get('ea_font')}])
+                    self.anim_step(box, dur=0.4)
+            else:
+                half = (len(texts) + 1) // 2
+                for col, chunk in enumerate((texts[:half], texts[half:])):
+                    x = MARGIN + col * Inches(6.05)
+                    lines = [{'runs': [
+                        {'text': f"{col * half + i + 1:02d}   ",
+                         'color': self.s['accent'], 'bold': True},
+                        {'text': t, 'color': self.s['ink']}],
+                        'size': 17, 'color': self.s['ink'],
+                        'font': self.s['body_font'],
+                        'ea': self.s.get('ea_font'), 'space_after': 17}
+                        for i, t in enumerate(chunk)]
+                    box = add_text(slide, x, y + Inches(0.35), Inches(5.45),
+                                   Inches(3.6), lines)
+                    for i in range(len(chunk)):
+                        self.anim_step((box, (i, i)))
+                div = add_rect(slide, Inches(6.66), y + Inches(0.42), Pt(0.9),
+                               Inches(0.42 + 0.47 * (half - 1)),
+                               self.s.get('line', 'D9D9D9'))
+                self.anim_step(div, effect='fade', dur=0.4, delay=0.1)
+            self.footer(slide)
+            self.notes(slide, item)
+            return
         if any(isinstance(t, dict) and t.get('icon') for t in items):
             # Icon rows: the icon replaces the row number (one pictogram
             # per row, ink-colored; numbers AND icons would be two systems
