@@ -1,0 +1,25 @@
+{
+  "accent": "BE9BF2",
+  "accent2": "7A5FB0",
+  "bg": "211733",
+  "body_font": "Arial",
+  "cover": "full",
+  "cover_bg": "4B2A85",
+  "cover_ink": "F4EFFC",
+  "ea_font": "Source Han Sans SC",
+  "ink": "F2EEFA",
+  "line": "453263",
+  "muted": "988DB2",
+  "name": "violet-night",
+  "section_bg": "4B2A85",
+  "section_ink": "F4EFFC",
+  "surface": "2C1F45",
+  "title_font": "Arial",
+  "categorical": [
+    "BE9BF2",
+    "4D4558",
+    "552AC0",
+    "8D8C8E",
+    "FFD8FF"
+  ]
+}

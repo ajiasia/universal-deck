@@ -118,7 +118,7 @@ def heat_cap(style, page_bg):
     such that EVERY tint in [0, t] of the page_bg -> accent ramp keeps
     ink contrast >= 4.5. The scan stops at the first failure — the ramp
     crosses a luminance band where neither ink nor page-bg text reaches
-    4.5 in 22 of 23 styles (only bold-editorial reads in ink all the way
+    4.5 in 23 of 24 styles (only bold-editorial reads in ink all the way
     to full accent), so the largest passing t would jump the dead band
     and paint unreadable middle cells. The number is therefore always
     ink, never reversed out; the scale top is the deepest readable tint,

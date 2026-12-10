@@ -45,8 +45,11 @@ MIN_BG = 12.0  # every rung must stay this far (Delta-E00) from the page ground
 # seed 4 scores 13.2 but leans on a vivid '34DE29' rung, seed 5 stays
 # inside muted sages). doc-clean 13.1 is the structural ceiling for a
 # same-hue 5-color set under full dichromacy — see METHOD.md.
+# violet-night (added v1.35.0) takes seed 6: tied-best score of seeds
+# 1-8 (18.6) and its second rung is a gray-violet, so the saturated deep
+# violet lands third instead of shouting as category 2 on the dark ground.
 OVERRIDES = {'deep-surf': (7, 80), 'emerald-velvet': (3, 80),
-             'doc-clean': (5, 80)}
+             'doc-clean': (5, 80), 'violet-night': (6, 60)}
 
 
 def min_pair_de(pal):

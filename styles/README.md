@@ -1,4 +1,4 @@
-# 风格库 · 23 种
+# 风格库 · 24 种
 
 换风格只换 token 与纪律，内容（deck.json）零改动。每个风格目录含 `style.json`（token）+ `STYLE.md`（硬规则与来源）。
 
@@ -25,5 +25,6 @@
 | `riso-duotone` | 双色孔版 · Two-ink Riso | 米色纸上只印两只墨：蓝与橙，叠印处出现第三色。 |
 | `stage-black` | 舞台黑 · Stage Black | 发布会黑场风：一页一个观点，超大标题 + 巨量黑场留白，文字极少。 |
 | `swiss-grid` | 瑞士网格 · Swiss Grid | 瑞士国际主义：白底、黑与一只红，粗体左对齐，一切挂在同一条横线上。 |
+| `violet-night` | 深紫夜幕 · Violet Night | 深紫暗场（平涂无渐变）：黛紫掺黑做底、雪青字、浅紫唯一锚点，正紫只做封面，适合演出娱乐、香氛美妆、夜间消费。 |
 | `vintage-editorial` | 复古编辑 · Vintage Editorial | 纸色 + 暖调 + 衬线编辑排版，适合历史、文化、品牌故事。 |
 | `vivid-color` | 明快色 · Vivid Color | 角色色设计系统基准方案：单一 seed 色生成整套色调，只用角色色。 |

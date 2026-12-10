@@ -294,7 +294,7 @@ def cvd_audit(style_name, deck_path, page=None, deficiency=None, vision=False):
         defs = [defi]
     style_path = ROOT / 'styles' / style_name / 'style.json'
     if not style_path.exists():
-        print(f"unknown style {style_name!r} — see styles/ for the 23 names")
+        print(f"unknown style {style_name!r} — see styles/ for the 24 names")
         return
     style = _effective_style(style_name, deck_path)
     deck = json.loads(Path(deck_path).read_text(encoding='utf-8'))

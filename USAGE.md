@@ -19,7 +19,7 @@ Muse 会自动走完：问清场景 → 登记数字 → 选风格 → 排版 �
 
 1. **问清**：主题、听众、场合、页数、要不要动画
 2. **登记数字**：引用外部的数字先写进 `facts.json`，没登记的构建时会被 lint 拦下——这是防「AI 编数字」的硬门禁；**你自己提供的数据不用登记、不会被标出处**
-3. **选风格**：23 种风格按内容信号选（见下表），也可以指定品牌色覆盖
+3. **选风格**：24 种风格按内容信号选（见下表），也可以指定品牌色覆盖
 4. **排版**：先出大纲和每页版式（`plan.json`），容量超限在大纲阶段就换版式，不等做完才发现溢出
 5. **构建 + 自检**：生成 pptx 后自动跑 lint（对比度、容量、占位符、标题质量、数字格式一致性）、色盲检验（多类别图型的系列色可分性）和逐页渲染检查，不过关先返工再交付
 
@@ -67,7 +67,7 @@ logo（主版/反白版、放置角、出现页、高度与留白）和禁用色
 标题纪律：除封面/章节/目录/引用页外，每页标题必须是一句完整的结论
 （「电商占比一年提升 9 个百分点」），不能是话题词（「渠道分析」），lint 会警告。
 
-## 23 种风格怎么选
+## 24 种风格怎么选
 
 | 场景 | 风格 |
 |---|---|
@@ -85,6 +85,7 @@ logo（主版/反白版、放置角、出现页、高度与留白）和禁用色
 | 时尚、美妆、家居 | cherry-aqua 樱桃水蓝 |
 | 科技、户外海洋（暗场） | deep-surf 深海蓝绿 |
 | 酒类、文创、金融信托 | burgundy 勃艮第 |
+| 演出娱乐、香氛美妆、夜间消费 | violet-night 深紫夜幕 |
 | 艺术展、设计、时尚 | klein-blue 克莱因蓝 |
 | 复古、出版、文化 | vintage-editorial / riso-duotone 双色孔版 |
 
@@ -194,9 +195,9 @@ logo（主版/反白版、放置角、出现页、高度与留白）和禁用色
 python3 engine/plan.py  <项目目录>                          # 生成 plan.json + 容量预检
 python3 engine/build_pptx.py <项目目录> --style klein-blue  # 构建单个风格
 python3 engine/build_pptx.py <项目目录> --style klein-blue --motion on   # 动画版
-python3 engine/build_pptx.py <项目目录> --gallery           # 23 种风格各出一份
+python3 engine/build_pptx.py <项目目录> --gallery           # 24 种风格各出一份
 python3 engine/lint.py  <项目目录> --style klein-blue       # 只跑自检
-python3 engine/render_regression.py                        # 全量渲染回归（示例 × 23 风格对基线）
+python3 engine/render_regression.py                        # 全量渲染回归（示例 × 24 风格对基线）
 ```
 
 ## 常见问题
