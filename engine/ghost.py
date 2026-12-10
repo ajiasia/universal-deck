@@ -9,10 +9,125 @@ communication contract from plan.json when present (audience / intent /
 outcome / core message / setting), then one line per slide, then the
 total planned speaking time from structured notes.
 
+v1.22.0 adds the storyline check (故事线检验): a horizontal check of
+the title chain (titles read as one argument: each a conclusion, no
+repeats, no leaps) and a vertical check of title vs content (each
+slide's evidence anchor must support its title). Both are advisory
+checklists printed for a human reviewer — NOT lint gates: ghost never
+fails a deck, it only points at what to re-read. Machine-detectable
+signals (duplicate adjacent titles, topic-style titles, missing
+evidence anchor) are flagged as 提示; the leap / support judgements
+stay human, in the checklist at the end.
+
 Usage: python engine/ghost.py <project-dir>
 """
-import json, sys
+import json, re, sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from lint import GENERIC_TITLES  # noqa: E402  (same topic-title set as the lint P1)
+
+# Structural pages carry no claim: their titles are labels, not links
+# in the argument chain.
+CHAIN_SKIP = {'cover', 'agenda', 'section', 'image-full'}
+
+
+def slide_title(s):
+    return s.get('title') or s.get('big') or s.get('quote', '')[:30]
+
+
+def _clean(text):
+    return re.sub(r'[\s，。、；：！？!?.,;:·\-—–/]+', '', text or '')
+
+
+def _short(text, n=40):
+    t = (text or '').replace('**', '').strip()
+    return t if len(t) <= n else t[:n] + '…'
+
+
+def _first_text(bullets):
+    if not bullets:
+        return ''
+    b = bullets[0]
+    return b.get('text', '') if isinstance(b, dict) else str(b)
+
+
+def evidence_anchor(s):
+    """One line of what this slide offers as proof of its title:
+    takeaway first, then the layout's own evidence (first bullet /
+    highlight target / KPI values / table headers). Empty means the
+    page has nothing to check its title against."""
+    lay = s.get('layout', 'bullets')
+    if s.get('takeaway'):
+        return f"结论条：{_short(s['takeaway'])}"
+    if lay == 'bullets':
+        return f"首条要点：{_short(_first_text(s.get('bullets')))}" if s.get('bullets') else ''
+    if lay == 'two-col':
+        parts = [_short(_first_text(c.get('bullets')))
+                 for c in s.get('columns', []) if c.get('bullets')]
+        return '两栏首条：' + ' / '.join(parts) if parts else ''
+    if lay in ('data', 'funnel'):
+        ch = s.get('chart', {})
+        hi = ch.get('highlight')
+        cats = ch.get('categories', [])
+        sers = ch.get('series', [])
+        # highlight 指类别序号的图型：funnel（阶段）、waffle / composition /
+        # donut / lollipop / scatter（份、类别、点）、waterfall（步骤）；
+        # 其余图型（bar / line / slope / dumbbell）指系列序号。
+        anchor = ''
+        if isinstance(hi, int) and ch.get('type') in (
+                'funnel', 'waffle', 'composition', 'donut', 'lollipop',
+                'scatter', 'waterfall'):
+            target = cats[hi] if hi < len(cats) else ''
+            anchor = f"图表高亮：{_short(str(target))}" if target else ''
+        elif isinstance(hi, int) and sers and hi < len(sers):
+            anchor = f"图表高亮：{_short(sers[hi].get('name', ''))}"
+        elif sers:
+            anchor = '图表：' + '、'.join(_short(x.get('name', '')) for x in sers[:3])
+        if anchor:
+            return anchor
+        return f"侧栏解读：{_short(s.get('side', ''))}" if s.get('side') else ''
+    if lay == 'kpi':
+        ks = [f"{k.get('value', '')}{k.get('label', '')}" for k in s.get('kpis', [])]
+        return 'KPI：' + '、'.join(_short(x, 14) for x in ks) if ks else ''
+    if lay == 'table':
+        heads = s.get('table', {}).get('headers', [])
+        return '表头：' + '、'.join(_short(h, 10) for h in heads) if heads else ''
+    if lay == 'matrix':
+        qs = s.get('quadrants', [])
+        hi = s.get('highlight')
+        if isinstance(hi, int) and hi < len(qs):
+            q = qs[hi]
+            return f"高亮象限「{_short(q.get('label', ''), 12)}」首条：{_short(_first_text(q.get('items')))}"
+        return f"首象限「{_short(qs[0].get('label', ''), 12)}」首条：{_short(_first_text(qs[0].get('items')))}" if qs else ''
+    if lay == 'timeline':
+        ms = s.get('milestones', [])
+        hi = s.get('highlight')
+        if isinstance(hi, int) and hi < len(ms):
+            return f"关键节点：{_short(ms[hi].get('title', ''))}"
+        return f"首节点：{_short(ms[0].get('title', ''))}" if ms else ''
+    if lay == 'gantt':
+        ts = s.get('tasks', [])
+        hi = s.get('highlight')
+        if isinstance(hi, int) and hi < len(ts):
+            return f"关键任务：{_short(ts[hi].get('name', ''))}"
+        return f"首任务：{_short(ts[0].get('name', ''))}" if ts else ''
+    if lay == 'before-after':
+        return f"变化标记：{_short(s.get('delta', ''))}" if s.get('delta') else ''
+    if lay == 'figure':
+        return f"图注：{_short(s.get('caption', ''))}" if s.get('caption') else ''
+    if lay == 'quote':
+        return f"出处：{_short(s.get('attribution', ''))}" if s.get('attribution') else ''
+    if lay == 'statement':
+        return f"巨字：{_short(s.get('big', ''), 12)}" if s.get('big') else ''
+    if lay == 'image':
+        if s.get('bullets'):
+            return f"首条要点：{_short(_first_text(s.get('bullets')))}"
+        return f"图注：{_short(s.get('caption', ''))}" if s.get('caption') else ''
+    if lay == 'closing':
+        pts = s.get('points', [])
+        return '行动项：' + '、'.join(_short(p, 16) for p in pts[:3]) if pts else ''
+    return ''
 
 
 def main():
@@ -30,9 +145,10 @@ def main():
         out.append('')
     out.append('## 标题序列（只读标题，故事要能读通）')
     total_sec = 0
-    for i, s in enumerate(deck.get('slides', []), 1):
+    slides = deck.get('slides', [])
+    for i, s in enumerate(slides, 1):
         lay = s.get('layout', 'bullets')
-        title = s.get('title') or s.get('big') or s.get('quote', '')[:30]
+        title = slide_title(s)
         kick = f"{s['kicker']} — " if s.get('kicker') else ''
         note = s.get('note')
         sec = note.get('seconds') if isinstance(note, dict) else None
@@ -42,6 +158,59 @@ def main():
     if total_sec:
         out += ['', f"计划总时长：约 {total_sec // 60} 分 {total_sec % 60} 秒"
                 f"（来自结构化备注的 seconds 汇总）"]
+
+    # --- 故事线检验（v1.22.0）：横向标题链 + 纵向标题-内容对照 ---
+    # 提示是机器能看见的疑点，不是门禁：ghost 从不拦 deck，只指给人看。
+    chain = [(i, s) for i, s in enumerate(slides, 1)
+             if s.get('layout', 'bullets') not in CHAIN_SKIP]
+    out += ['', '## 故事线检验（横向：标题链）',
+            '只读下面这串标题，它应当是一句接一句的完整论证：每页标题是',
+            '结论句，相邻两页不重复、不跳跃。封面/目录/章节/全幅图页不进链。']
+    for i, s in chain:
+        out.append(f"{i:02d} {slide_title(s)}")
+    hints = []
+    for (i1, s1), (i2, s2) in zip(chain, chain[1:]):
+        t1, t2 = _clean(slide_title(s1)), _clean(slide_title(s2))
+        if not t1 or not t2:
+            continue
+        common = 0
+        for a, b in zip(t1, t2):
+            if a == b:
+                common += 1
+            else:
+                break
+        if t1 == t2 or t1 in t2 or t2 in t1 or common >= 6:
+            hints.append(f"提示：第 {i1}、{i2} 页标题疑似重复（「{slide_title(s1)}」/「{slide_title(s2)}」）"
+                         f"——同一结论讲了两遍，合并或改写其中一页")
+    for i, s in chain:
+        t = (slide_title(s) or '').strip()
+        if t.lower() in GENERIC_TITLES or len(t) < 6:
+            hints.append(f"提示：第 {i} 页标题是话题词不是结论句（「{t}」）"
+                         f"——改写成带结论的断言句（lint 同款 P1 规则，这里只提示）")
+    out.append('横向三问（人来判断，机器判不了）：'
+               '① 每页标题单独读是不是一句结论？'
+               '② 相邻两页之间有没有逻辑跳跃（缺了中间一环）？'
+               '③ 整条链读下来，结论是不是一步步推向核心信息？')
+    out += hints if hints else ['（机器未发现重复/话题式标题）']
+
+    out += ['', '## 故事线检验（纵向：标题 ↔ 内容）',
+            '每页标题下面应当有撑得起它的东西：结论条、首条要点、高亮的',
+            '图表目标、KPI、表头——读一行就知道这页靠什么证明标题。']
+    missing = []
+    for i, s in chain:
+        anchor = evidence_anchor(s)
+        if anchor:
+            out.append(f"{i:02d} {slide_title(s)} → {anchor}")
+        else:
+            missing.append(i)
+            out.append(f"{i:02d} {slide_title(s)} → ⚠ 无可核对的证据锚点"
+                       f"（无结论条/要点/高亮目标——标题靠什么立住？）")
+    out.append('纵向三问（人来判断）：① 这页内容能不能证明本页标题？'
+               '② 标题里的关键数字/判断，在正文或图表里找得到吗？'
+               '③ 删掉这页，标题链会不会断（不断就是多余的页）？')
+    if missing:
+        out.append(f"提示：第 {', '.join(str(i) for i in missing)} 页无证据锚点"
+                   f"——先补结论条或首条要点，再谈标题站不站得住")
     print('\n'.join(out))
 
 

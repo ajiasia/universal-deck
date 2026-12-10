@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.21.0
+version: 1.22.0
 license: MIT
 ---
 
@@ -32,6 +32,9 @@ license: MIT
    `"user_data": true` 即豁免，不要给用户的数据加来源标记。
 4. **标题是结论句**：除封面/章节/目录外，每页标题必须是一句完整的结论
    （Action Title），禁止「概述 / 背景 / 总结」这类主题式标题。
+   光是每页都写结论句还不够：整条标题链要读得通（横向检验）+ 每页
+   内容要撑得起本页标题（纵向检验），见 engine/ghost.py 输出的
+   「故事线检验」与 METHOD「标题纪律」。
 5. **P0 不过不交付**：`engine/lint.py` 的 P0（占位符泄露、对比度、容量溢出、
    未登记数字、字体超过 3 种、图片缺失或未授权）任何一条失败，先修再交。
 6. **图片必须有来源**：取图优先级——用户自备 > 文生图生成 > 明确免费商用
@@ -46,7 +49,9 @@ license: MIT
       把沟通契约写进 plan.json 的 `contract`（受众/意图/预期结果/核心信息/
       使用场景——场景决定密度与备注策略）
 - [ ] 2. 内容层：把素材整理成 deck.json（先标题后内容，标题先给用户确认 = 幽灵稿，
-      用 engine/ghost.py 输出标题序列，只读标题要能读出完整故事）；每页 note
+      用 engine/ghost.py 输出标题序列 + 「故事线检验」：横向读标题链（只读标题
+      要能读出完整论证，相邻标题不重复不跳跃），纵向对标题与内容（每页的结论条/
+      首条要点/高亮目标要撑得起本页标题），链读不通先改标题再排版）；每页 note
       尽量写结构化对象 {purpose, points≤5, transition, seconds}，seconds
       汇总就是全场时长预算，超预算先砍页再砍字
 - [ ] 3. 登记 facts.json：引用的外部数字写清 value / display / source；用户提供的数据标 user_data 豁免，不登记不标注
@@ -62,7 +67,9 @@ license: MIT
       （deck.json 里给该页加 "locked": true 可锁住手改页不被重排覆盖）
 - [ ] 8b. 评审：plan.json 的 `review` 定档（fast/standard/thorough）：fast
       只复核约 5 条关键论断；standard 起加盲读（只看渲染图、不看源文件，
-      页面自己讲不讲得通）+ 约 10 条论断抽查回 facts 核对；thorough 全量
+      页面自己讲不讲得通）+ 约 10 条论断抽查回 facts 核对 + 纵向检验
+      （逐页对照标题与内容：内容撑不起标题的页打回，见 METHOD「交付前评审」）；
+      thorough 全量
       复核。评审意见用 METHOD「评审词汇」（critique/audit/polish/bolder/
       quieter/clarify/colorize/distill）+ 页码 + 元素落点，不许说空话。
       评审不过不交付

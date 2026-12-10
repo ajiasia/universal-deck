@@ -36,7 +36,7 @@
 pip install -r requirements.txt   # python-pptx + Pillow + cairosvg（SVG 图页回退渲染）
 
 # 用样例（虚构的咖啡品牌渠道报告，12 页，含图表/漏斗/表格/KPI/SVG 图页/引用页/巨字宣言页）：
-python3 engine/ghost.py examples/business   # 幽灵稿：契约 + 标题序列 + 总时长
+python3 engine/ghost.py examples/business   # 幽灵稿：契约 + 标题序列 + 总时长 + 故事线检验（标题链 × 标题-内容对照）
 python3 engine/distill.py 参考稿.pptx --name my-style   # 蒸馏新风格（出草稿，审计过才 --promote 入库）
 python3 engine/plan.py examples/business
 python3 engine/lint.py examples/business --style swiss-grid
@@ -53,7 +53,7 @@ python3 engine/build_pptx.py examples/business --style swiss-grid --motion on
 ## 做自己的 deck
 
 1. 建项目目录，写 `deck.json`（格式见 SKILL.md 的速查表）；先跑
-   `engine/ghost.py` 出幽灵稿（标题序列 + 沟通契约）确认故事线再排版
+   `engine/ghost.py` 出幽灵稿（标题序列 + 沟通契约 + 故事线检验）确认故事线再排版
 2. 把要上台面的数字登记进 `facts.json`（value / display / source）
 3. `plan.py` 预检容量 → `lint.py` 过门禁 → `build_pptx.py --style <风格>` 出稿
 4. 公司品牌色：放一个 `brand.json` 覆盖 token，不用改风格文件
