@@ -46,6 +46,7 @@ CAPACITY = {  # layout -> hard limits (borrowed mechanism: capacity declared per
     'org':     {'title': 56, 'groups': 5, 'members': 5, 'label': 8,
                 'name': 8, 'role': 10, 'root_name': 10, 'root_role': 14,
                 'member_name': 5, 'member_role': 7},
+    'logo-wall': {'title': 56, 'logos': 12, 'name': 16, 'note': 14},
     'quote':   {'quote': 90},
     'image':   {'title': 56, 'bullets': 5, 'bullet': 60},
     'image-full': {'title': 44, 'subtitle': 90},
@@ -134,18 +135,22 @@ def heat_cap(style, page_bg):
 
 def all_text(item):
     out = []
-    def walk(o):
+    def walk(o, top=False):
         if isinstance(o, str):
             out.append(o)
         elif isinstance(o, dict):
             for k, v in o.items():
-                if k in ('source', 'note'):  # provenance metadata, not claims
+                # provenance metadata, not claims; 'note' is the speaker
+                # note only at slide top level — a nested note (a logo
+                # wall entry's one-liner) is on-page text and its
+                # numbers are claims like any other
+                if k == 'source' or (k == 'note' and top):
                     continue
                 walk(v)
         elif isinstance(o, list):
             for v in o:
                 walk(v)
-    walk(item)
+    walk(item, top=True)
     return '\n'.join(out)
 
 
@@ -650,6 +655,60 @@ def lint(project, style_name):
                                        and not isinstance(hl, bool)
                                        and 0 <= hl < len(groups)):
                 p0.append(f"{tag}: org highlight {hl} outside the groups")
+        if lay == 'logo-wall':
+            # logo wall: 4-12 clients/partners, every entry named (the
+            # name is the alt text and the wordmark fallback), image
+            # optional per entry. The builder recolors every logo to
+            # one token, so brand colors are not a gate concern; what
+            # is: a wall half real logos half typed names reads
+            # unfinished (P1), and logo files go through the same
+            # assets.json provenance gate as slide images (below).
+            logos = [({'name': e} if isinstance(e, str) else e)
+                     for e in s.get('logos', [])]
+            if not 4 <= len(logos) <= cap['logos']:
+                p0.append(f"{tag}: logo-wall takes 4-{cap['logos']} logos, "
+                          f"got {len(logos)} — fewer is a mention in the "
+                          f"title or bullets, more is a directory page "
+                          f"or two walls")
+            seen = set()
+            for li, e in enumerate(logos):
+                if not isinstance(e, dict) or not e.get('name'):
+                    p0.append(f"{tag}: logo {li} has no name — the name "
+                              f"is the alt text and the wordmark when "
+                              f"no image file exists")
+                    continue
+                if len(str(e['name'])) > cap['name']:
+                    p0.append(f"{tag}: logo {li} name "
+                              f"{len(str(e['name']))} chars > capacity "
+                              f"{cap['name']}")
+                if len(str(e.get('note', ''))) > cap['note']:
+                    p0.append(f"{tag}: logo {li} note "
+                              f"{len(str(e.get('note', '')))} chars > "
+                              f"capacity {cap['note']} — the note is "
+                              f"one short line (industry / since when)")
+                if e['name'] in seen:
+                    p1.append(f"{tag}: logo '{e['name']}' appears twice "
+                              f"— the same client twice pads the wall")
+                seen.add(e['name'])
+                img = e.get('image')
+                if img and Path(str(img)).suffix.lower() not in (
+                        '.png', '.jpg', '.jpeg', '.svg', '.webp'):
+                    p0.append(f"{tag}: logo {li} image '{img}' is not "
+                              f"png/jpg/svg/webp — the mono treatment "
+                              f"reads those; convert the file first")
+            with_img = sum(1 for e in logos
+                           if isinstance(e, dict) and e.get('image'))
+            if 0 < with_img < len(logos):
+                p1.append(f"{tag}: {with_img} of {len(logos)} logos have "
+                          f"image files, the rest render as typed "
+                          f"wordmarks — a mixed wall reads unfinished; "
+                          f"find the missing files or go all-wordmark")
+            hl = s.get('highlight')
+            if hl is not None and not (isinstance(hl, int)
+                                       and not isinstance(hl, bool)
+                                       and 0 <= hl < len(logos)):
+                p0.append(f"{tag}: logo-wall highlight {hl} outside "
+                          f"the logos")
         if lay == 'agenda' and len(s.get('items', [])) > cap['items']:
             p0.append(f"{tag}: agenda items > {cap['items']}")
         if lay in ('data', 'funnel'):
@@ -1384,6 +1443,9 @@ def lint(project, style_name):
                 g.get('leader') or {} for g in s.get('groups', [])]
             org_photos = [p['photo'] for p in people
                           if isinstance(p, dict) and p.get('photo')]
+        if lay == 'logo-wall':
+            org_photos = [e['image'] for e in s.get('logos', [])
+                          if isinstance(e, dict) and e.get('image')]
         for img in ([s['image']] if lay in ('image', 'image-full',
                                             'statement')
                     and s.get('image') else []) + org_photos:
@@ -1461,6 +1523,14 @@ def lint(project, style_name):
                         for g in probe.get('groups', [])]:
                     if isinstance(p, dict):
                         p.pop('photo', None)
+            if lay == 'logo-wall':
+                # same rule for logo file paths; names and notes stay
+                # in the probe — "合作 3 年" under a logo is a claim
+                import copy
+                probe = copy.deepcopy(probe)
+                for e in probe.get('logos', []):
+                    if isinstance(e, dict):
+                        e.pop('image', None)
             if lay == 'gantt':
                 # plan dates are schedule metadata, not claims — only the
                 # task names (and title/takeaway) carry checkable numbers;

@@ -127,6 +127,16 @@ def evidence_anchor(s):
         if root or labels:
             return '组织：' + (f"{_short(root, 8)} → " if root else '') + labels
         return ''
+    if lay == 'logo-wall':
+        logos = [({'name': e} if isinstance(e, str) else e)
+                 for e in s.get('logos', [])]
+        names = [str(e.get('name', '')) for e in logos
+                 if isinstance(e, dict) and e.get('name')]
+        hi = s.get('highlight')
+        if isinstance(hi, int) and hi < len(names):
+            return f"高亮客户：{_short(names[hi], 16)}（共 {len(names)} 家）"
+        return ('客户墙：' + '、'.join(_short(x, 10) for x in names[:4])
+                + (f" 等 {len(names)} 家" if len(names) > 4 else '')) if names else ''
     if lay == 'before-after':
         return f"变化标记：{_short(s.get('delta', ''))}" if s.get('delta') else ''
     if lay == 'figure':

@@ -310,6 +310,87 @@ def duotone_path(src, ink_hex, bg_hex):
     return out
 
 
+def mono_logo_path(src, hex_color):
+    """One logo, one flat token color — the logo-wall treatment. A wall
+    of client logos in their brand colors is a color riot that fights
+    the style; every serious deck grays them to one weight. The mask is
+    the logo's own darkness: transparent files keep their alpha shape
+    (white details inside a mark knock out to the page), opaque files
+    have their ground read from the corners and dropped (white-ground
+    and reversed dark-ground files both work), then the mask is
+    normalized so a pale brand color and a black one land at the same
+    visual weight, trimmed of file padding, and tinted. SVG logos
+    rasterize first — the vector original would reintroduce its
+    colors, so only the mono PNG embeds. Returns (path, aspect) or
+    (None, None) when the file cannot be read (caller falls back to
+    the wordmark)."""
+    import hashlib, io, tempfile
+    from PIL import Image as PILImage, ImageChops, ImageStat
+    src = Path(src)
+    try:
+        blob = src.read_bytes()
+    except OSError:
+        return None, None
+    key = hashlib.md5(blob + hex_color.encode()).hexdigest()[:12]
+    out = Path(tempfile.gettempdir()) / f'ud-logo-mono-{key}.png'
+    if out.exists():
+        with PILImage.open(out) as im:
+            return out, im.width / im.height
+    try:
+        if src.suffix.lower() == '.svg':
+            import cairosvg
+            blob = cairosvg.svg2png(bytestring=blob, output_width=1200)
+        im = PILImage.open(io.BytesIO(blob)).convert('RGBA')
+    except Exception:
+        return None, None
+    alpha = im.getchannel('A')
+    lum = im.convert('RGB').convert('L')
+    if alpha.getextrema()[0] < 250:  # transparent ground: alpha is shape
+        solid = alpha.point(lambda v: 255 if v > 128 else 0)
+        mean_lum = (ImageStat.Stat(lum, mask=solid).mean[0]
+                    if solid.getbbox() else 0)
+        # a white-on-transparent (reversed) mark reads by its lightness,
+        # everything else by its darkness — white details knock out
+        base = lum if mean_lum > 200 else lum.point(lambda v: 255 - v)
+        mask = ImageChops.multiply(alpha, base)
+        floor = 0
+    else:  # opaque: the corners are the ground, drop it
+        w, h = lum.size
+        corners = [lum.getpixel(p) for p in
+                   ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1))]
+        light_ground = sum(corners) / 4 > 128
+        mask = lum.point(lambda v: 255 - v) if light_ground else lum
+        hist = mask.histogram()
+        half, seen, floor = w * h / 2, 0, 0
+        for v, n in enumerate(hist):  # median = the ground's own level
+            seen += n
+            if seen >= half:
+                floor = v
+                break
+    hist = mask.histogram()
+    total = sum(hist)
+    seen, peak = 0, 255
+    for v in range(255, -1, -1):  # robust peak, JPEG noise stays under it
+        seen += hist[v]
+        if seen >= total * 0.001:
+            peak = v
+            break
+    if peak <= floor + 16:  # no readable mark (blank / flat file)
+        return None, None
+    span = peak - floor
+    mask = mask.point(lambda v: 0 if v <= floor else
+                      min(255, round((v - floor) * 255 / span)))
+    bbox = mask.getbbox()
+    if not bbox:
+        return None, None
+    mask = mask.crop(bbox)
+    rgb = tuple(int(hex_color[i:i + 2], 16) for i in (0, 2, 4))
+    tinted = PILImage.new('RGBA', mask.size, rgb + (0,))
+    tinted.putalpha(mask)
+    tinted.save(out)
+    return out, mask.width / mask.height
+
+
 class Deck:
     def __init__(self, deck, style, motion_cfg=None, brand=None, proj=None):
         self.d = deck
@@ -3057,6 +3138,107 @@ class Deck:
         self.footer(slide)
         self.notes(slide, item)
 
+    def lay_logo_wall(self, item):
+        """Client / partner logo wall: whose logos stand behind the
+        claim, in one flat weight. Every logo is recolored to a single
+        token (muted; accent for the story logo) by mono_logo_path —
+        brand colors never enter the page, so the wall cannot fight
+        the style or break 60-30-10. Order comes from hairlines
+        between rows and a shared optical size (each logo fitted into
+        the same box, file padding trimmed), never from card boxes
+        around logos: a logo is a position in the grid, not a tile.
+        An entry without an image renders as a wordmark in the title
+        face at the same weight — a wall of names is the honest form
+        when no logo files exist; mixing files and wordmarks is a
+        lint P1 (it reads unfinished). "note" is one short line under
+        the logo (industry / since when), reserved on every cell when
+        any entry carries one so baselines stay aligned.
+        "highlight": i keeps the story logo in accent, the rest stay
+        muted — the chart-highlight rule, applied to clients."""
+        slide = self.new_slide(self.page_bg(item))
+        y = self.header(slide, item['title'], item.get('kicker'))
+        logos = [({'name': e} if isinstance(e, str) else e)
+                 for e in item.get('logos', [])][:12]
+        hl = item.get('highlight')
+        n = max(len(logos), 1)
+        cols = 2 if n <= 4 else 3 if n <= 6 else 4
+        rows = (n + cols - 1) // cols
+        bottom = Inches(6.10) if item.get('takeaway') else (
+            Inches(6.50) if item.get('source') else Inches(6.85))
+        top = y + Inches(0.22)
+        row_h = (bottom - top) / rows
+        col_w = Inches(11.49) / cols
+        line_col = self.s.get('line', 'D9D9D9')
+        has_note = any(e.get('note') for e in logos)
+        note_h = Inches(0.34) if has_note else Inches(0)
+        mark_h = min(Inches(0.80), row_h - note_h - Inches(0.55))
+        for r in range(rows + 1):  # ledger rules: above, between, below
+            rule = add_rect(slide, MARGIN, top + row_h * r,
+                            Inches(11.49), Pt(0.9), line_col)
+            self.anim_step(rule, effect='fade', dur=0.4, delay=0.1)
+        for i, e in enumerate(logos):
+            r, c = divmod(i, cols)
+            in_row = min(cols, n - r * cols)
+            x0 = MARGIN + (cols - in_row) * col_w / 2  # short row centers
+            cx = x0 + col_w * c + col_w / 2
+            cell_top = top + row_h * r
+            block_top = cell_top + (row_h - mark_h - note_h) / 2
+            story = hl is not None and i == hl
+            color = self.s['accent'] if story else self.s['muted']
+            shapes = []
+            placed = False
+            if e.get('image'):
+                p = Path(e['image'])
+                if not p.is_absolute():
+                    p = Path(self.d.get('_base', '.')) / p
+                path, aspect = mono_logo_path(p, color)
+                if path is not None:
+                    w = min(col_w * 0.74, mark_h * aspect)
+                    h = w / aspect
+                    if h > mark_h:
+                        h, w = mark_h, mark_h * aspect
+                    pic = slide.shapes.add_picture(
+                        str(path), cx - w / 2,
+                        block_top + (mark_h - h) / 2, w, h)
+                    set_alt(pic, e.get('name', ''))
+                    shapes.append(pic)
+                    placed = True
+            if not placed:  # wordmark: name in the title face, same weight
+                name = e.get('name', '')
+                size = {2: 30, 3: 26, 4: 22}[cols]
+                est = sum(1.0 if ord(ch) > 0x2E7F else 0.55
+                          for ch in name) * size / 72
+                if est > col_w / Inches(1) * 0.88:
+                    size = max(13, size * col_w / Inches(1) * 0.88 / est)
+                shapes.append(add_text(
+                    slide, cx - col_w / 2, block_top, col_w, mark_h,
+                    [{'text': name, 'size': round(size, 1), 'bold': True,
+                      'color': color, 'font': self.s['title_font'],
+                      'ea': self.s.get('ea_font'),
+                      'align': PP_ALIGN.CENTER}],
+                    align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE))
+            if e.get('note'):
+                shapes.append(add_text(
+                    slide, cx - col_w / 2, block_top + mark_h + Inches(0.06),
+                    col_w, Inches(0.3),
+                    [{'text': e['note'], 'size': 11.5, 'bold': story,
+                      'color': color if story else self.s['muted'],
+                      'font': self.s['body_font'],
+                      'ea': self.s.get('ea_font'),
+                      'align': PP_ALIGN.CENTER}],
+                    align=PP_ALIGN.CENTER))
+            self.anim_step(*shapes, dur=0.5, delay=0.1)
+        if item.get('takeaway'):
+            self._takeaway(slide, item['takeaway'])
+        elif item.get('source'):
+            add_text(slide, MARGIN, Inches(6.62), Inches(11.5), Inches(0.3),
+                     [{'text': item['source'], 'size': 9.5,
+                       'color': self.s['muted'],
+                       'font': self.s['body_font'],
+                       'ea': self.s.get('ea_font')}])
+        self.footer(slide)
+        self.notes(slide, item)
+
     def lay_quote(self, item):
         slide = self.new_slide(self.page_bg(item))
         bar = add_rect(slide, MARGIN, Inches(2.2), Inches(0.07), Inches(1.9), self.s['accent'])
@@ -3518,7 +3700,7 @@ class Deck:
                     'before-after': self.lay_before_after,
                     'funnel': self.lay_data,
                     'table': self.lay_table, 'kpi': self.lay_kpi,
-                    'org': self.lay_org,
+                    'org': self.lay_org, 'logo-wall': self.lay_logo_wall,
                     'quote': self.lay_quote, 'image': self.lay_image,
                     'image-full': self.lay_image_full, 'figure': self.lay_figure,
                     'statement': self.lay_statement,
