@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.31.0
+version: 1.32.0
 license: MIT
 ---
 
@@ -110,6 +110,7 @@ license: MIT
     {"layout": "image",   "title": "结论句", "image": "assets/x.png", "bullets": [], "caption": "图注"},
     {"layout": "image-full", "title": "大字短句", "image": "assets/x.jpg", "kicker": "章节", "subtitle": "", "overlay": 55, "duotone": false},
     {"layout": "figure",  "title": "结论句", "svg": "assets/x.svg", "caption": "图注", "source": ""},
+    {"layout": "org",     "title": "结论句", "root": {"name": "…", "role": "…", "photo": "assets/x.jpg"}, "groups": [{"label": "运营", "leader": {"name": "…", "role": "…"}, "members": [{"name": "…", "role": "…"}]}], "highlight": 0, "takeaway": "…"},
     {"layout": "exec-summary", "title": "结论句", "kicker": "执行摘要", "supports": [{"heading": "…", "evidence": "…"}], "actions": ["…"], "source": "…"},
     {"layout": "appendix", "title": "附录：…", "kicker": "附录", "subtitle": "…", "items": [{"title": "…", "desc": "…"}]},
     {"layout": "closing", "title": "…", "points": ["…", "…", "…"]}
@@ -156,6 +157,11 @@ gantt 任务（tasks）3–8 个、任务名 ≤14 字、日期须是 YYYY-MM-DD
 highlight 只许 0–（任务数−1）；range 跨 14 个月以上报 P1；
 before-after 两侧（before/after）都必须有、每侧 1–5 条、每条 ≤28 字、
 侧标签 ≤10 字、delta ≤12 字、highlight 只许 0 或 1（缺省=1，高亮 after）；
+org 组（groups）2–5 组、每组 label ≤8 字 + leader（name ≤8 字、
+role ≤10 字）+ members ≤5 人（每人 name ≤5 字、role ≤7 字，一行
+「名 · 职位」）；root 可省（省了就是团队页），root name ≤10 字、
+role ≤14 字；photo 只许 root 与 leader（成员带 photo 报 P0），照片
+走 assets.json 出处门禁；highlight 只许 0–（组数−1）；
 exec-summary 结论（title）≤28 字、支撑 2–4 条（3 条为标准，2 或 4 条报 P1）、
 支撑标题 ≤12 字、支撑证据 ≤28 字、动作 1–2 条、每条 ≤28 字，每本 deck
 至多 1 页 exec-summary（多一页报 P1）；appendix 分节页目录 1–8 项、项标题
@@ -314,6 +320,24 @@ before（讲"旧状态才是问题"时）；`"delta"` 是分隔线中部的变�
 方向）；before-after 专指同一事物改造前后的时间向对比，带中央
 变化标记与 before 退灰。数值型的两期位移仍用 dumbbell/slope，不用
 before-after（这里只比状态，不比位移大小）。
+组织架构/团队页用 `"layout": "org"`：可选的 `root`（总负责人，
+居中置顶，照片/首字圆 + 姓名 + 职位）+ 2–5 个 `groups` 并列成列，
+每组是组名（label）+ 负责人（leader）+ 成员名录（members，一行
+「名 · 职位」）；root 与各组之间只有正交发丝线（竖线下行、横线
+总线、逐列下行，无箭头——汇报关系自上而下读），**不给人画卡片、
+不填底色**，列是网格里的位置不是容器。照片位只给 root 与
+leader：圆形裁切（中心裁，备方图），没照片的人自动是首字圆
+（surface 底 + 姓名首字，root 是反白墨圆）——有人有照片有人没有
+也对齐，因为圆就是槽位、照片只是填进去；成员不放照片（名录行
+保持一行一人），全员都要照片时一人一组、只放 leader（无 root、
+无 members 时圆与姓名自动放大居中，这就是团队页）。`"highlight":
+组序号` 把故事组的组名、短杠、负责人姓名与连接线留 accent，其余
+人保持 ink（名录要读得清，不退灰）；highlight 指的是这页要讲的
+那条线（讲短板就高亮短板组）。与 figure 层级树的分工：org 是
+人事名录型（节点是带姓名职位的人、层级固定两层），figure 是
+结构图型（系统、分类、任意父子关系）；三层以上的汇报链拆成
+一张总览 org + 每组一张 org，不要往一页里塞。人数超容量（5 组
+× 5 人）进表格或附录，不要缩小字号硬挤。
 整本总览用 `"layout": "exec-summary"`：结论句（`title`，≤28 字、30pt
 加粗置顶）+ 支撑 3 条（`supports`，每条 `{heading ≤12 字, evidence ≤28 字}`，
 编号 01/02/03 accent 引导、标题 16pt 加粗 + 证据 13.5pt muted 各一行）+
@@ -392,6 +416,7 @@ Tabler 单线、单色随风格变。
 | 项目排期 / 任务计划（3–8 个任务，有工期、并行、依赖） | `gantt` | 任务行 + 时长条（条长 ∝ 工期、原生矩形），月标只标年月、开始 = 结束是里程碑菱形；依赖是正交细线 + 箭头（只许 finish-to-start）、今日线是 muted 虚线；highlight 只讲关键路径那条；节点等距的里程碑用 timeline，不用它 |
 | 两组对照（前后 / 我们 vs 对手 / 优劣） | `two-col` | 对照本身就是构图 |
 | 同一事物改造前后对比（同一门店 / 流程 / 产品改版前后的时间向对比） | `before-after` | 竖直发丝线分两半、before 退灰、中央可放变化标记；数值型两期位移用 dumbbell/slope，不用它 |
+| 组织架构 / 团队构成（谁向谁汇报、每组谁负责、成员名录） | `org` | root 居中置顶（可省，省了是团队页）、2–5 组并列成列、正交发丝线连接不画卡片；照片只给 root 与负责人（圆形裁切，无照片是首字圆）、成员一行「名 · 职位」；highlight 只讲一条线；结构/系统层级图用 figure，不用它 |
 | 两轴四象限归类（SWOT、影响×努力、优先级） | `matrix` | 十字细线分象限，开放构图、禁卡片阵列；每象限 3–5 条一句话，highlight 只讲结论落点那格 |
 | 并列要点（≤6 条，无内部关系） | `bullets` | 最后才选它；能升格成上面任何一种就升格 |
 | 一句观点 / 原话引用 | `quote` | 必须带 attribution，无出处不引 |
@@ -586,7 +611,7 @@ python3 engine/audit_color.py <name> --vision --deck <project>/deck.json
 - 有没有标题上方的全大写小标签、超大装饰数字？lint 的精神就是拦这些，绕过去 = 翻车。
 - 有没有「赋能 / 颠覆 / 综上所述 / 值得一提的是」？lint P1 有词表，逐条改掉。
 - 数字格式有没有混排：百分比小数位、金额单位（万 / 万元）、千分位、负数写法，同一类数字两种写法会被 lint P1 报出（见 METHOD「数字格式」），统一其中一种再交。
-- 图表选型对不对：类别比较用柱状、时序用折线、占比构成用 waffle（一格=1%，2–5 份）、前后对比与排名易位用 slope、两期位移大小用 dumbbell、单组排名座次用 lollipop（2–12 类、细梗 + 圆点、行按值排）、两轴定位与聚类用 scatter（3–12 个点、系列就是两条轴、第 3 条做气泡大小、象限线只画在有意义的阈值上）、量与率同页用 combo（柱 = 量左轴从 0 起、线 = 率右轴可不起 0、两轴都标名带单位、线点逐点直标、highlight 只讲一个时点）、起止总量之间的增减桥用 waterfall（账必须平）、跨组比构成用 composition（一根条一组、每行合计 100，2–5 份 × 1–3 行）、单组构成 + 圆心故事数字用 donut（2–5 份、highlight 必填）、KPI 进度用 kpi 的 progress（bar 并排比、ring 单项强调，环不是仪表盘）、同一事物改造前后对比用 before-after（发丝竖线分两半、before 退灰、中央可放变化标记）、两轴四象限用 matrix（禁卡片阵列）、里程碑时间轴用 timeline（3–6 个节点，单轴 + 上下交错标签，不画卡片）、项目排期用 gantt（3–8 个任务、条长 ∝ 工期、依赖只许 finish-to-start、今日线 muted 虚线、开始 = 结束是里程碑菱形）、行列都是数字、要一眼看到高低时用 table + heat（同色相单调刻度、数字墨字、逐列归一、红绿双色禁）、KPI 用 kpi 版式不用仪表盘；整本总览用 exec-summary（结论 + 三条支撑 + 动作，只放 deck 开头、至多 1 页），备查数据进附录（分节页 + `"appendix": true`，正文用 `see_appendix` 指过去）；实心饼图仍禁。
+- 图表选型对不对：类别比较用柱状、时序用折线、占比构成用 waffle（一格=1%，2–5 份）、前后对比与排名易位用 slope、两期位移大小用 dumbbell、单组排名座次用 lollipop（2–12 类、细梗 + 圆点、行按值排）、两轴定位与聚类用 scatter（3–12 个点、系列就是两条轴、第 3 条做气泡大小、象限线只画在有意义的阈值上）、量与率同页用 combo（柱 = 量左轴从 0 起、线 = 率右轴可不起 0、两轴都标名带单位、线点逐点直标、highlight 只讲一个时点）、起止总量之间的增减桥用 waterfall（账必须平）、跨组比构成用 composition（一根条一组、每行合计 100，2–5 份 × 1–3 行）、单组构成 + 圆心故事数字用 donut（2–5 份、highlight 必填）、KPI 进度用 kpi 的 progress（bar 并排比、ring 单项强调，环不是仪表盘）、同一事物改造前后对比用 before-after（发丝竖线分两半、before 退灰、中央可放变化标记）、组织架构与团队页用 org（root 可省、2–5 组并列、正交发丝线连接不画卡片、照片只给 root 与负责人、成员名录一行一人、highlight 只讲一条线）、两轴四象限用 matrix（禁卡片阵列）、里程碑时间轴用 timeline（3–6 个节点，单轴 + 上下交错标签，不画卡片）、项目排期用 gantt（3–8 个任务、条长 ∝ 工期、依赖只许 finish-to-start、今日线 muted 虚线、开始 = 结束是里程碑菱形）、行列都是数字、要一眼看到高低时用 table + heat（同色相单调刻度、数字墨字、逐列归一、红绿双色禁）、KPI 用 kpi 版式不用仪表盘；整本总览用 exec-summary（结论 + 三条支撑 + 动作，只放 deck 开头、至多 1 页），备查数据进附录（分节页 + `"appendix": true`，正文用 `see_appendix` 指过去）；实心饼图仍禁。
 - 每页有没有讲稿备注？没有的页，讲的人会卡住 — 补上（目的/要点/转场各一句）。
 
 方法论细节（网格、字号下限、图表选型表、逐页自检表）在 METHOD.md。

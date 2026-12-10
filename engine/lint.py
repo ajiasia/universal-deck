@@ -43,6 +43,9 @@ CAPACITY = {  # layout -> hard limits (borrowed mechanism: capacity declared per
     'funnel':  {'title': 56, 'categories': 5, 'series': 1},
     'table':   {'title': 56, 'rows': 7, 'cols': 6, 'cell': 24},
     'kpi':     {'title': 56, 'kpis': 4, 'label': 30, 'target': 10},
+    'org':     {'title': 56, 'groups': 5, 'members': 5, 'label': 8,
+                'name': 8, 'role': 10, 'root_name': 10, 'root_role': 14,
+                'member_name': 5, 'member_role': 7},
     'quote':   {'quote': 90},
     'image':   {'title': 56, 'bullets': 5, 'bullet': 60},
     'image-full': {'title': 44, 'subtitle': 90},
@@ -573,6 +576,80 @@ def lint(project, style_name):
                                        and 0 <= hl <= 1):
                 p0.append(f"{tag}: before-after highlight {hl} outside 0-1 "
                           f"(0 = before, 1 = after)")
+        if lay == 'org':
+            # org / team: a roster with reporting lines — 2-5 groups
+            # (one group is a bullets page, six columns of names is a
+            # table or two pages), each group a label + a leader + up to
+            # 5 members on one line each (name · role); the root is
+            # optional (without one the columns are a team page).
+            # Photos live on the root and the leaders only — members are
+            # roster lines, and a photo the builder would silently drop
+            # is a P0, not a shrug. Photo files go through the same
+            # assets.json provenance gate as slide images (below).
+            groups = s.get('groups', [])
+            if not 2 <= len(groups) <= cap['groups']:
+                p0.append(f"{tag}: org takes 2-{cap['groups']} groups, got "
+                          f"{len(groups)} — one group is a bullets page, "
+                          f"more is a table or one org page per division")
+
+            def _person(p, who, name_cap, role_cap):
+                if not isinstance(p, dict) or not p.get('name'):
+                    p0.append(f"{tag}: {who} has no name — an org node "
+                              f"without a name is a box in a diagram, "
+                              f"use figure for structure")
+                    return
+                if len(str(p['name'])) > name_cap:
+                    p0.append(f"{tag}: {who} name {len(str(p['name']))} "
+                              f"chars > capacity {name_cap}")
+                if len(str(p.get('role', ''))) > role_cap:
+                    p0.append(f"{tag}: {who} role "
+                              f"{len(str(p.get('role', '')))} chars > "
+                              f"capacity {role_cap}")
+                if not p.get('role'):
+                    p1.append(f"{tag}: {who} ({p.get('name', '')}) has no "
+                              f"role — a name alone does not say what "
+                              f"this person owns")
+            if s.get('root') is not None:
+                _person(s['root'], 'root', cap['root_name'],
+                        cap['root_role'])
+            for gi, g in enumerate(groups):
+                if len(str(g.get('label', ''))) > cap['label']:
+                    p0.append(f"{tag}: group {gi} label "
+                              f"{len(str(g.get('label', '')))} chars > "
+                              f"capacity {cap['label']}")
+                if not g.get('label'):
+                    p1.append(f"{tag}: group {gi} has no label — the "
+                              f"column needs its department/direction "
+                              f"name, the leader's role is not it")
+                if not g.get('leader'):
+                    p0.append(f"{tag}: group {gi} "
+                              f"({g.get('label', '')}) has no leader — "
+                              f"a group without a face is a list, not "
+                              f"an org column")
+                else:
+                    _person(g['leader'], f"group {gi} leader",
+                            cap['name'], cap['role'])
+                members = g.get('members', [])
+                if len(members) > cap['members']:
+                    p0.append(f"{tag}: group {gi} has {len(members)} "
+                              f"members > capacity {cap['members']} — "
+                              f"past five the roster is a table or an "
+                              f"appendix page")
+                for mi, m in enumerate(members):
+                    m = {'name': m} if isinstance(m, str) else m
+                    _person(m, f"group {gi} member {mi}",
+                            cap['member_name'], cap['member_role'])
+                    if isinstance(m, dict) and m.get('photo'):
+                        p0.append(f"{tag}: group {gi} member {mi} carries "
+                                  f"a photo — photos live on the root "
+                                  f"and group leaders, members are "
+                                  f"roster lines (all-photo team = one "
+                                  f"group per person, no members)")
+            hl = s.get('highlight')
+            if hl is not None and not (isinstance(hl, int)
+                                       and not isinstance(hl, bool)
+                                       and 0 <= hl < len(groups)):
+                p0.append(f"{tag}: org highlight {hl} outside the groups")
         if lay == 'agenda' and len(s.get('items', [])) > cap['items']:
             p0.append(f"{tag}: agenda items > {cap['items']}")
         if lay in ('data', 'funnel'):
@@ -1301,8 +1378,15 @@ def lint(project, style_name):
         # exist, and unless the slide is the user's own material it must be
         # registered in assets.json with a usable license. Never scrape an
         # image of unknown provenance into a deck.
-        if lay in ('image', 'image-full', 'statement') and s.get('image'):
-            img = s['image']
+        org_photos = []
+        if lay == 'org':
+            people = [s.get('root') or {}] + [
+                g.get('leader') or {} for g in s.get('groups', [])]
+            org_photos = [p['photo'] for p in people
+                          if isinstance(p, dict) and p.get('photo')]
+        for img in ([s['image']] if lay in ('image', 'image-full',
+                                            'statement')
+                    and s.get('image') else []) + org_photos:
             if not (proj / img).exists():
                 p0.append(f"{tag}: image file missing: {img}")
             elif not s.get('user_data'):
@@ -1367,6 +1451,16 @@ def lint(project, style_name):
                 probe = dict(probe, chart=ch2)
             if lay == 'table' and 'table' in probe:
                 probe = dict(probe, table={'headers': probe['table'].get('headers', [])})
+            if lay == 'org':
+                # photo paths are file metadata, not claims — a digit in
+                # a headshot filename is not an unregistered number
+                import copy
+                probe = copy.deepcopy(probe)
+                for p in [probe.get('root') or {}] + [
+                        g.get('leader') or {}
+                        for g in probe.get('groups', [])]:
+                    if isinstance(p, dict):
+                        p.pop('photo', None)
             if lay == 'gantt':
                 # plan dates are schedule metadata, not claims — only the
                 # task names (and title/takeaway) carry checkable numbers;

@@ -2859,6 +2859,204 @@ class Deck:
         self.footer(slide)
         self.notes(slide, item)
 
+    def _person_circle(self, slide, person, cx, top, d, story=False,
+                       root=False):
+        """The person node of an org page: a circular photo when the
+        person carries one (center-cropped blipFill, alt = name + role),
+        otherwise a monogram disc — surface fill, hairline rim, the
+        name's first character in ink (accent for the story group, a
+        reversed ink disc for the root). One node shape for everyone:
+        a page where only some people have photos still aligns, because
+        the disc is the slot and the photo just fills it."""
+        photo = person.get('photo')
+        if photo:
+            p = Path(photo)
+            if not p.is_absolute():
+                p = Path(self.d.get('_base', '.')) / p
+            if p.exists():
+                alt = ' '.join(x for x in (person.get('name', ''),
+                                           person.get('role', '')) if x)
+                return [pic_fill_shape(slide, p, 'circle', cx - d / 2, top,
+                                       d, d, alt=alt)]
+        disc = slide.shapes.add_shape(MSO_SHAPE.OVAL, cx - d / 2, top, d, d)
+        disc.fill.solid()
+        disc.fill.fore_color.rgb = C(self.s['ink'] if root
+                                     else self.s.get('surface', self.s['bg']))
+        disc.line.color.rgb = C(self.s.get('line', 'D9D9D9'))
+        disc.line.width = Pt(0.9)
+        disc.shadow.inherit = False
+        initial = (person.get('name') or '?').strip()[:1].upper()
+        icol = self.s['bg'] if root else (
+            self.s['accent'] if story else self.s['ink'])
+        lab = add_text(slide, cx - d / 2, top, d, d,
+                       [{'text': initial,
+                         'size': round(d / Inches(1) * 34),
+                         'bold': True, 'color': icol,
+                         'font': self.s['title_font'],
+                         'ea': self.s.get('ea_font'),
+                         'align': PP_ALIGN.CENTER}],
+                       align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
+        return [disc, lab]
+
+    def lay_org(self, item):
+        """Org / team page: who reports to whom, as a roster — the
+        structured alternative to a figure hierarchy tree (figure stays
+        for structure diagrams: systems, taxonomies, anything whose
+        nodes are not people with names and roles). An optional root
+        (the person everyone reports to) sits centered at the top as a
+        photo/monogram + name + role lockup; below, 2-5 groups stand in
+        columns joined to the root by orthogonal hairlines (one vertical
+        drop, one horizontal bus, one drop per column — the diagram
+        connector rule, no arrowheads: reporting reads top-down). Each
+        group is a label, a short rule, the leader's disc + name + role,
+        a hairline, then the members as one-line roster entries
+        (name · role). No boxes around people — a column is a position
+        in the grid, not a card. Without a root the same columns are a
+        team page (each group a direction, the leader its face).
+        "highlight": i keeps the story group's label, rule, leader name
+        and connector drop in accent; everyone else stays ink — the
+        chart-highlight rule, applied to people."""
+        slide = self.new_slide(self.page_bg(item))
+        y = self.header(slide, item['title'], item.get('kicker'))
+        groups = item.get('groups', [])[:5]
+        hl = item.get('highlight')
+        line_col = self.s.get('line', 'D9D9D9')
+        center = EMU_W / 2
+        n = max(len(groups), 1)
+        gutter = Inches(0.24)
+        total_w = min(Inches(11.49), Inches(3.55) * n)
+        col_w = (total_w - gutter * (n - 1)) / n
+        x0 = center - total_w / 2
+        col_cx = [x0 + col_w * i + gutter * i + col_w / 2
+                  for i in range(len(groups))]
+        root = item.get('root')
+        if root:
+            top = y + Inches(0.06)
+            d = Inches(0.56)
+            name_w = min(Inches(3.4), Inches(max(
+                len(root.get('name', '')) * 0.25,
+                len(root.get('role', '')) * 0.16, 1.2)))
+            lock_x = center - (d + Inches(0.18) + name_w) / 2
+            shapes = self._person_circle(slide, root, lock_x + d / 2, top,
+                                         d, root=True)
+            rbox = add_text(
+                slide, lock_x + d + Inches(0.18), top - Inches(0.02),
+                name_w + Inches(0.3), Inches(0.66),
+                [{'text': root.get('name', ''), 'size': 18, 'bold': True,
+                  'color': self.s['ink'], 'font': self.s['title_font'],
+                  'ea': self.s.get('ea_font'), 'space_after': 1},
+                 {'text': root.get('role', ''), 'size': 11.5,
+                  'color': self.s['muted'], 'font': self.s['body_font'],
+                  'ea': self.s.get('ea_font')}],
+                space_after=1, line_spacing=1.05)
+            self.anim_step(*(shapes + [rbox]), dur=0.5, delay=0.1)
+            bus_y = top + d + Inches(0.16)
+            drop = add_rect(slide, center - Pt(0.45), top + d, Pt(0.9),
+                            bus_y - (top + d), line_col)
+            bus = add_rect(slide, col_cx[0], bus_y,
+                           col_cx[-1] - col_cx[0], Pt(0.9), line_col)
+            self.anim_step(drop, bus, effect='fade', dur=0.4, delay=0.1)
+            gy = bus_y + Inches(0.14)
+        else:
+            gy = y + Inches(0.24)
+        max_members = max((len(g.get('members', [])) for g in groups),
+                          default=0)
+        # leader-only columns (the team page) carry no roster, so the
+        # disc and name grow and the block centers in the content area
+        # instead of huddling under the title with an empty lower half
+        sparse = max_members == 0
+        d_lead = Inches(0.88) if sparse else Inches(0.54)
+        bottom = Inches(6.10) if item.get('takeaway') else (
+            Inches(6.50) if item.get('source') else Inches(6.85))
+        row_h = (min(Inches(0.48),
+                     (bottom - gy - Inches(1.74)) / max_members)
+                 if max_members else Inches(0.48))
+        if not root:
+            # no root anchoring the top: a short roster centers in the
+            # content area instead of huddling under the title
+            content_h = (Inches(2.12) if sparse
+                         else Inches(1.74) + row_h * max_members)
+            slack = (bottom - gy) - content_h
+            if slack > Inches(0.6):
+                gy += min(slack / 2, Inches(0.95))
+        members_top = gy + Inches(1.74)
+        for i, g in enumerate(groups):
+            cx = col_cx[i]
+            gx = cx - col_w / 2
+            story = hl is not None and i == hl
+            shapes = []
+            if root:
+                shapes.append(add_rect(
+                    slide, cx - Pt(0.45), bus_y, Pt(0.9), gy - bus_y,
+                    self.s['accent'] if story else line_col))
+            lab = add_text(slide, gx, gy, col_w, Inches(0.26),
+                           [{'text': g.get('label', ''), 'size': 11,
+                             'bold': True,
+                             'color': self.s['accent'] if story
+                             else self.s['muted'],
+                             'font': self.s['body_font'],
+                             'ea': self.s.get('ea_font'), 'spc': 2,
+                             'align': PP_ALIGN.CENTER}],
+                           align=PP_ALIGN.CENTER)
+            rule = add_rect(slide, cx - Inches(0.25), gy + Inches(0.30),
+                            Inches(0.5), Inches(0.05),
+                            self.s['accent'] if story else line_col)
+            leader = g.get('leader') or {}
+            shapes += self._person_circle(slide, leader, cx,
+                                          gy + Inches(0.44), d_lead,
+                                          story=story)
+            nbox = add_text(
+                slide, gx, gy + Inches(0.52) + d_lead, col_w, Inches(0.72),
+                [{'text': leader.get('name', ''),
+                  'size': 17 if sparse else 15.5, 'bold': True,
+                  'color': self.s['accent'] if story else self.s['ink'],
+                  'font': self.s['title_font'], 'ea': self.s.get('ea_font'),
+                  'align': PP_ALIGN.CENTER, 'space_after': 1},
+                 {'text': leader.get('role', ''),
+                  'size': 12 if sparse else 11,
+                  'color': self.s['muted'], 'font': self.s['body_font'],
+                  'ea': self.s.get('ea_font'), 'align': PP_ALIGN.CENTER}],
+                align=PP_ALIGN.CENTER, space_after=1, line_spacing=1.05)
+            shapes += [lab, rule, nbox]
+            members = g.get('members', [])[:5]
+            if members:
+                hair_w = min(col_w * 0.72, Inches(2.2))
+                shapes.append(add_rect(slide, cx - hair_w / 2,
+                                       gy + Inches(1.62), hair_w, Pt(0.9),
+                                       line_col))
+                for j, m in enumerate(members):
+                    m = {'name': m} if isinstance(m, str) else m
+                    runs = [{'text': m.get('name', ''), 'bold': True,
+                             'size': 12.5, 'color': self.s['ink']}]
+                    if m.get('role'):
+                        runs.append({'text': '  ·  ', 'size': 11,
+                                     'color': self.s['muted']})
+                        runs.append({'text': m['role'], 'size': 11,
+                                     'color': self.s['muted']})
+                    # roster rows left-align inside a centered block:
+                    # the names form a straight column to scan, the
+                    # block itself stays centered under the leader
+                    block_w = min(col_w, Inches(1.95))
+                    shapes.append(add_text(
+                        slide, cx - block_w / 2, members_top + row_h * j,
+                        block_w, row_h,
+                        [{'runs': runs, 'size': 12.5,
+                          'color': self.s['ink'],
+                          'font': self.s['body_font'],
+                          'ea': self.s.get('ea_font')}],
+                        anchor=MSO_ANCHOR.MIDDLE))
+            self.anim_step(*shapes, dur=0.5, delay=0.1)
+        if item.get('takeaway'):
+            self._takeaway(slide, item['takeaway'])
+        elif item.get('source'):
+            add_text(slide, MARGIN, Inches(6.62), Inches(11.5), Inches(0.3),
+                     [{'text': item['source'], 'size': 9.5,
+                       'color': self.s['muted'],
+                       'font': self.s['body_font'],
+                       'ea': self.s.get('ea_font')}])
+        self.footer(slide)
+        self.notes(slide, item)
+
     def lay_quote(self, item):
         slide = self.new_slide(self.page_bg(item))
         bar = add_rect(slide, MARGIN, Inches(2.2), Inches(0.07), Inches(1.9), self.s['accent'])
@@ -3320,6 +3518,7 @@ class Deck:
                     'before-after': self.lay_before_after,
                     'funnel': self.lay_data,
                     'table': self.lay_table, 'kpi': self.lay_kpi,
+                    'org': self.lay_org,
                     'quote': self.lay_quote, 'image': self.lay_image,
                     'image-full': self.lay_image_full, 'figure': self.lay_figure,
                     'statement': self.lay_statement,

@@ -114,6 +114,19 @@ def evidence_anchor(s):
         if isinstance(hi, int) and hi < len(ts):
             return f"关键任务：{_short(ts[hi].get('name', ''))}"
         return f"首任务：{_short(ts[0].get('name', ''))}" if ts else ''
+    if lay == 'org':
+        gs = s.get('groups', [])
+        hi = s.get('highlight')
+        if isinstance(hi, int) and hi < len(gs):
+            g = gs[hi]
+            lead = (g.get('leader') or {}).get('name', '')
+            return (f"高亮组「{_short(g.get('label', ''), 8)}」"
+                    + (f"负责人：{_short(lead, 8)}" if lead else ''))
+        root = (s.get('root') or {}).get('name', '')
+        labels = '、'.join(_short(g.get('label', ''), 8) for g in gs[:5])
+        if root or labels:
+            return '组织：' + (f"{_short(root, 8)} → " if root else '') + labels
+        return ''
     if lay == 'before-after':
         return f"变化标记：{_short(s.get('delta', ''))}" if s.get('delta') else ''
     if lay == 'figure':
