@@ -53,6 +53,7 @@ from palette import (categorical_palette, ciede2000, hexrgb,  # noqa: E402
                      _rgb_to_lab)
 
 COLOR_TOKENS = {'bg', 'ink', 'muted', 'accent', 'accent2', 'surface',
+                'surface2',
                 'line', 'cover_bg', 'cover_ink', 'section_bg', 'section_ink'}
 FONT_TOKENS = {'title_font', 'body_font', 'display_font', 'ea_font'}
 KNOWN_TOKENS = COLOR_TOKENS | FONT_TOKENS | {

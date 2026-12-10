@@ -317,6 +317,33 @@ def lint(project, style_name):
     if crs < 4.5:  # surface hosts body text on "tone": "surface" pages
         p1.append(f"style {style_name}: ink/surface contrast {crs:.2f} < 4.5 "
                   f"(surface pages carry body text)")
+    # dark-style elevation ladder (v1.36.0): a dark ground (bg luminance
+    # < 0.20, the same line brand.py uses for reversed logos) must carry
+    # surface2, one rung above surface, so panels on a surface page step
+    # up instead of falling back to bg. surface2 hosts ink body text
+    # (takeaway, table rows) and accent labels (story row, monogram),
+    # never muted small text — muted stays on bg/surface, where its own
+    # gate above already applies. Light styles define no surface2.
+    if lum(style['bg']) < 0.20 and not style.get('surface2'):
+        p1.append(f"style {style_name}: dark style has no surface2 "
+                  f"elevation step — panels on surface/appendix pages "
+                  f"fall back to bg; add surface2 one rung above surface")
+    if style.get('surface2'):
+        s2 = style['surface2']
+        cr2 = contrast(style['ink'], s2)
+        if cr2 < 4.5:
+            p1.append(f"style {style_name}: ink/surface2 contrast "
+                      f"{cr2:.2f} < 4.5 (surface2 panels carry body text)")
+        cra2 = contrast(style['accent'], s2)
+        if cra2 < 3.0:
+            p1.append(f"style {style_name}: accent/surface2 contrast "
+                      f"{cra2:.2f} < 3.0 (story labels sit on surface2)")
+        if lum(style['bg']) < 0.20 and not (
+                lum(style['bg']) < lum(style.get('surface', style['bg']))
+                < lum(s2)):
+            p1.append(f"style {style_name}: elevation ladder not monotonic "
+                      f"— need bg < surface < surface2 in luminance, got "
+                      f"{style['bg']} / {style.get('surface')} / {s2}")
 
     prev_lay = None
     content_lays = []
@@ -1240,8 +1267,15 @@ def lint(project, style_name):
                             # readability, recomputed with the builder's own
                             # cap math: every painted fill must keep its ink
                             # number at contrast >= 4.5
+                            # page ground, mirroring builder page_bg:
+                            # tone pages and (dark styles) appendix
+                            # pages rest on surface (v1.36.0 ladder)
                             pbg = style.get('surface', style['bg']) \
-                                if s.get('tone') == 'surface' else style['bg']
+                                if (s.get('tone') == 'surface'
+                                    or (style.get('surface2')
+                                        and (lay == 'appendix'
+                                             or s.get('appendix')))) \
+                                else style['bg']
                             hc = heat_cap(style, pbg)
                             for (ri, cj), v in vals.items():
                                 if scale == 'table':

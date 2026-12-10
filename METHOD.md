@@ -36,7 +36,7 @@
 统一靠锁定，变化靠轮换——两层分开，互不侵扰：
 
 **统一层（全册锁死，lint 与构建保证）**：一份 deck 只用一个风格 = 一套
-token（bg / ink / muted / accent / accent2 / surface / line）+ 至多 3 个
+token（bg / ink / muted / accent / accent2 / surface / line，深色另有 surface2）+ 至多 3 个
 字体族（标题/正文 + 可选的展示族 display_font，只供封面题、巨字与
 KPI 数字）。中途换色、加字体 = 换风格重跑，不许逐页漂移。
 
@@ -57,7 +57,23 @@ KPI 数字）。中途换色、加字体 = 换风格重跑，不许逐页漂移�
 - **页面基调（tone）**：内容页可标 `"tone": "surface"`，整页落在该风格
   自己的 surface 色上——同一套色里换一档明暗，查阅型、过渡型、次要的页
   用它主动"安静下来"，与主页面形成节奏。占比别过 1/3，相邻两页不要
-  都是 tone 页；takeaway 条会自动反转为 bg 色，不会融进页面。
+  都是 tone 页；takeaway 条会自动反一档（浅色回 bg、深色升 surface2），
+  不会融进页面。
+- **深色层次台阶（surface2，v1.36.0）**：7 种深色风格（bg 明度 < 0.20）
+  有三档台阶 bg < surface < surface2，沿 bg→surface 的同色相方向续一档
+  （dev-dark 的 191A1B 本就是其 STYLE.md 写明的第二档面板色，本版
+  token 化）。builder 在分层处自动升档：takeaway 条、表格行带、org
+  首字圆、图片/figure 占位面板都落在比页面高一档的面上（bg 页用
+  surface、surface 页用 surface2）；附录分节页与 backup 页整页落在
+  surface，备查区比正文高一档、表带再升 surface2。纪律：surface2 只给
+  嵌套面板与表带，**不整页铺、不做卡片墙**（页面底色只许 bg/surface
+  两档）；surface2 只承载 ink 正文与 accent 标签，muted 小字（页脚/
+  来源/图注）留在 bg/surface——stage-black/violet-night 的 muted 在
+  surface2 上只有 3.85/4.25，不到 4.5。lint 门禁：深色缺 surface2 报
+  P1、ink/surface2 < 4.5 报 P1、accent/surface2 < 3.0 报 P1、台阶
+  明度不单调（bg < surface < surface2）报 P1。浅色风格不设 surface2，
+  面板在 surface 页上回落 bg（原有反转不变）；品牌覆盖 bg 成深色时
+  brand.json 须自带 surface2 token，否则同一条 P1 会点名。
 - **token 角色轮换**：有的页 accent 当家（KPI、故事图表），有的页 ink
   当家（正文、表格），有的页图当家（image-full）——色还是那些色，
   主角轮着坐。

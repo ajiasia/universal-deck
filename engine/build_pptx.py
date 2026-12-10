@@ -199,7 +199,9 @@ def render_svg_figure(svg_path, style):
     text = src.read_text(encoding='utf-8')
     tokens = {'BG': style['bg'], 'INK': style['ink'], 'MUTED': style['muted'],
               'ACCENT': style['accent'], 'ACCENT2': style.get('accent2', style['accent']),
-              'SURFACE': style['surface'], 'LINE': style['line'],
+              'SURFACE': style['surface'],
+              'SURFACE2': style.get('surface2', style['surface']),
+              'LINE': style['line'],
               'FONT': style['body_font'], 'TITLE_FONT': style['title_font']}
     for k, v in tokens.items():
         text = text.replace('{{' + k + '}}', v)
@@ -476,10 +478,37 @@ class Deck:
     def page_bg(self, item):
         """Per-page tone within one palette: default the style bg;
         "tone": "surface" rests the page on the style's own surface tint —
-        a quieter page without leaving the deck's color system. The tone is
-        recorded so the takeaway bar can invert against it."""
-        self._tone = item.get('tone') if item.get('tone') == 'surface' else None
+        a quieter page without leaving the deck's color system. Dark
+        styles carry an elevation ladder (bg < surface < surface2,
+        v1.36.0): their appendix pages (divider + backup) rest on
+        surface by default, so the back matter reads one step raised
+        from the talk without leaving the palette; light styles have
+        no surface2 and their appendix stays on bg. The tone is
+        recorded so panels can step one rung up from the page."""
+        raised = bool(self.s.get('surface2')) and (
+            item.get('layout') == 'appendix' or bool(item.get('appendix')))
+        self._tone = 'surface' if (item.get('tone') == 'surface'
+                                   or raised) else None
         return self.s.get('surface', self.s['bg']) if self._tone else self.s['bg']
+
+    def panel_fill(self):
+        """Fill for a panel resting on the current page: one elevation
+        rung up from the ground (bg page -> surface, surface page ->
+        surface2). Light styles have no surface2, so a panel on a
+        surface page falls back down to bg — the pre-v1.36.0 inversion,
+        unchanged. surface2 hosts ink/accent text only; muted small
+        text stays on bg/surface (lint gates ink/accent on surface2)."""
+        if getattr(self, '_tone', None):
+            return self.s.get('surface2', self.s['bg'])
+        return self.s.get('surface', 'F2F2F2')
+
+    def _panel_text(self):
+        """Small text on a panel_fill() panel: muted, except on
+        surface2 where muted can dip under 4.5 (stage-black 3.85,
+        violet-night 4.25) — there the label takes ink."""
+        if getattr(self, '_tone', None) and self.s.get('surface2'):
+            return self.s['ink']
+        return self.s['muted']
 
     def footer(self, slide, dark_bg=False):
         ink = self.s['bg'] if dark_bg else self.s['muted']
@@ -675,7 +704,7 @@ class Deck:
         self.notes(slide, item)
 
     def _takeaway(self, slide, text):
-        fill = self.s['bg'] if getattr(self, '_tone', None) else self.s.get('surface', 'F2F2F2')
+        fill = self.panel_fill()
         bg = add_rect(slide, MARGIN, Inches(6.28), Inches(11.49), Inches(0.52), fill)
         bar = add_rect(slide, MARGIN, Inches(6.28), Inches(0.06), Inches(0.52), self.s['accent'])
         box = add_text(slide, MARGIN + Inches(0.22), Inches(6.39), Inches(11.1), Inches(0.34),
@@ -2678,8 +2707,18 @@ class Deck:
                         self.s['body_font'], self.s.get('ea_font'))
                 cell.fill.solid()
                 fill = fills.get((i, j))
-                cell.fill.fore_color.rgb = C(fill if fill else
-                    (self.s.get('surface', 'F2F2F2') if i % 2 == 0 else self.s['bg']))
+                if fill:
+                    cell.fill.fore_color.rgb = C(fill)
+                elif self.s.get('surface2'):
+                    # elevation ladder: rows alternate page ground and
+                    # one rung up (bg/surface, or surface/surface2 on
+                    # a tone/appendix page) — never back down to bg
+                    band = self.panel_fill()
+                    cell.fill.fore_color.rgb = C(band if i % 2 == 0 else pbg)
+                else:
+                    cell.fill.fore_color.rgb = C(
+                        self.s.get('surface', 'F2F2F2') if i % 2 == 0
+                        else self.s['bg'])
         if item.get('source'):
             add_text(slide, MARGIN, Inches(6.62), Inches(11.5), Inches(0.3),
                      [{'text': item['source'], 'size': 9.5, 'color': self.s['muted'],
@@ -2962,7 +3001,7 @@ class Deck:
         disc = slide.shapes.add_shape(MSO_SHAPE.OVAL, cx - d / 2, top, d, d)
         disc.fill.solid()
         disc.fill.fore_color.rgb = C(self.s['ink'] if root
-                                     else self.s.get('surface', self.s['bg']))
+                                     else self.panel_fill())
         disc.line.color.rgb = C(self.s.get('line', 'D9D9D9'))
         disc.line.width = Pt(0.9)
         disc.shadow.inherit = False
@@ -3275,10 +3314,10 @@ class Deck:
             self.anim_step(pic, effect='wipe', dur=0.7, delay=0.15)
         else:
             ph = add_rect(slide, Inches(6.1), y + Inches(0.15), Inches(6.3), Inches(4.3),
-                          self.s.get('surface', 'F2F2F2'), self.s.get('line', 'D9D9D9'))
+                          self.panel_fill(), self.s.get('line', 'D9D9D9'))
             add_text(slide, Inches(6.35), y + Inches(2.1), Inches(5.8), Inches(0.4),
                      [{'text': f"[图片缺失: {item['image']}]", 'size': 12,
-                       'color': self.s['muted'], 'font': self.s['body_font'],
+                       'color': self._panel_text(), 'font': self.s['body_font'],
                        'ea': self.s.get('ea_font')}])
             self.anim_step(ph, effect='fade', dur=0.5, delay=0.15)
         bullets = item.get('bullets', [])
@@ -3374,11 +3413,12 @@ class Deck:
                 set_alt(pic, item.get('caption') or item.get('title', ''))
                 self.anim_step(pic, effect='fade', dur=0.7, delay=0.15)
         if pic is None:
-            ph = add_rect(slide, MARGIN, box_y, Inches(11.49), box_h, self.s['surface'])
+            ph = add_rect(slide, MARGIN, box_y, Inches(11.49), box_h,
+                          self.panel_fill())
             add_text(slide, MARGIN + Inches(0.4), box_y + Inches(1.9),
                      Inches(10.7), Inches(0.5),
                      [{'text': f"[ figure: {item['svg']} ]", 'size': 13,
-                       'color': self.s['muted'], 'font': self.s['body_font'],
+                       'color': self._panel_text(), 'font': self.s['body_font'],
                        'ea': self.s.get('ea_font')}])
         if item.get('caption'):
             add_text(slide, MARGIN, Inches(6.18), Inches(11.49), Inches(0.35),
@@ -3664,8 +3704,10 @@ class Deck:
                 ground = st['bg']
         elif lay in ('section', 'closing'):
             ground = st.get('section_bg', st['ink'])
-        elif item.get('tone') == 'surface':
-            ground = st.get('surface', st['bg'])
+        elif item.get('tone') == 'surface' or (
+                st.get('surface2') and (lay == 'appendix'
+                                        or item.get('appendix'))):
+            ground = st.get('surface', st['bg'])  # dark appendix rests raised
         else:
             ground = st['bg']
         rel = logo['file']

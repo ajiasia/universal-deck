@@ -39,6 +39,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from data_pipeline import resolve_deck  # noqa: E402  (workbook bindings, v1.30.0)
 from brand import apply_brand, load_brand  # noqa: E402  (client VI, v1.31.0)
 GROUPS = [('bg', '60 ground'), ('surface', '30 structure'),
+          ('surface2', '30 structure'),
           ('ink', '30 structure'), ('muted', '30 structure'),
           ('line', '30 structure'), ('accent', '10 accent'),
           ('accent2', '10 accent')]

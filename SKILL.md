@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.35.0
+version: 1.36.0
 license: MIT
 ---
 
@@ -187,7 +187,10 @@ statement 巨字 ≤8 字、正文 ≤110 字。完整表在 `engine/lint.py` �
 写作提示：bullets 正文里用 `**关键词**` 给重点词加粗（第二层级，见 METHOD
 「高级感配方」）；内容页可加 `"tone": "surface"` 让整页落在风格的 surface
 色上（同色系换一档明暗，查阅/次要页用它安静下来，占比 ≤1/3，见 METHOD
-「统一与变化」）；`image-full` 是全幅图 + 渐变暗叠层 + 大字的电影感章节页，
+「统一与变化」）；深色风格另有层次台阶 surface2（bg < surface <
+surface2）：面板/表带在 surface 页上自动升一档、附录页整页落在 surface，
+surface2 只承载 ink/accent、不承载 muted 小字、不整页铺，浅色风格无此
+token；`image-full` 是全幅图 + 渐变暗叠层 + 大字的电影感章节页，
 图会被 cover-fit 裁切铺满不拉伸，`overlay` 是叠层底部浓度（默认 55），
 `duotone: true` 可把照片按风格色双色调重着色；data 图表用
 `"highlight": 序号` 把非故事系列灰化（见 METHOD「图表叙事」）。
@@ -479,7 +482,7 @@ Tabler 单线、单色随风格变。
 | 艺术展、设计、时尚发布 | `klein-blue` | 克莱因蓝 + 奶油白 |
 
 24 种风格的 token 与硬规则在 `styles/<name>/STYLE.md` + `style.json`。
-风格 = 一套 token（bg/ink/muted/accent/surface/line/字体），不是换个配色名字：
+风格 = 一套 token（bg/ink/muted/accent/surface/line/字体，深色另有 surface2 台阶），不是换个配色名字：
 每种风格的 STYLE.md 写明了它区别于其它风格的构图纪律，末尾还有
 「破功条件」一节：这个风格哪些不变量一破就算跑偏，评审时逐项对照
 （见 METHOD「交付前评审」）。字体上限 3 族：
