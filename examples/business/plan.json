@@ -264,6 +264,18 @@
     },
     {
       "page": 22,
+      "layout": "data",
+      "title": "华东华南店多单店强，两区月营收占全网六成",
+      "capacity": {
+        "title": 56,
+        "categories": 8,
+        "series": 3
+      },
+      "locked": false,
+      "suggest_if_overflow": null
+    },
+    {
+      "page": 23,
       "layout": "statement",
       "title": "2027 年再开 30 家店，只进跑通的城市",
       "capacity": {
@@ -275,7 +287,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 23,
+      "page": 24,
       "layout": "closing",
       "title": "明年只做对三件事",
       "capacity": {

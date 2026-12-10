@@ -48,7 +48,7 @@ Muse 会自动走完：问清场景 → 登记数字 → 选风格 → 排版 �
 | `matrix` | 2×2 矩阵（SWOT / 影响×努力） | quadrants（正好 4 个，左上/右上/左下/右下；每象限 label + icon + items ≤5 条）, x_axis{left, right}, y_axis{top, bottom}, highlight, takeaway |
 | `timeline` | 里程碑时间轴（路线图、扩张计划） | milestones（3–6 个，每节点 date + title + desc，日期 ≤10 字、标题 ≤14 字、说明 ≤28 字）, highlight, takeaway |
 | `before-after` | 同一事物改造前后对比（同一门店/流程/产品改版前后） | before{label, items ≤5 条}, after{label, items ≤5 条}（每条 ≤28 字）, delta（≤12 字，分隔线中部的变化标记）, highlight（0=before、1=after，缺省 1）, takeaway |
-| `data` | 图表页 | chart{type（bar/line/hbar/waffle/slope/dumbbell/waterfall/composition/donut/lollipop）, categories, series, highlight, labels, icon（waffle 点阵图标）}, side, source |
+| `data` | 图表页 | chart{type（bar/line/hbar/waffle/slope/dumbbell/waterfall/composition/donut/lollipop/scatter）, categories, series, highlight, labels, icon（waffle 点阵图标）, quadrants（scatter 象限线：true 或 {x, y}）}, side, source |
 | `table` | 表格页 | table{headers, rows}（≤7 行 × 6 列）, source |
 | `kpi` | 关键数字页 | kpis（≤4 个，每个带 source）, takeaway；kpi 项可加 `progress: {pct, kind: bar\|ring, target}` 讲距目标的进度 |
 | `quote` | 引用页 | quote（≤90 字）, attribution |
@@ -113,6 +113,11 @@ Muse 会自动走完：问清场景 → 登记数字 → 选风格 → 排版 �
   单组排名用 `type: "lollipop"`（categories 是 2–12 个类别，series 只许 1 条，
   每类一根细梗 + 一个圆点从零线长出、点旁直标值，行按值从大到小排，
   `highlight` 指故事类别（deck 顺序）、其余行退灰；类别名 ≤10 字）；
+  两轴定位用 `type: "scatter"`（categories 是 3–12 个点，series 是两条轴：
+  series[0] 是 x 值、series[1] 是 y 值，轴名就是轴标题、必填且 ≤12 字；
+  再加 series[2] 变成气泡图、第三个数定气泡大小（面积 ∝ 值）；每点在点旁
+  直标名，标签挤在一起时纵向错开 + 细引线认点；可选 `quadrants: true`（轴中
+  点）或 `{x, y}`（有意义的阈值）；`highlight` 指故事点、其余点退灰）；
   起止总量之间的增减桥用 `type: "waterfall"`（categories 是 3–8 个步骤，
   首尾是期初/期末总量、中间是带符号的增减，series 只许 1 条、末值须等于
   首值加全部增减，`highlight` 指故事步骤、其余柱退灰）；

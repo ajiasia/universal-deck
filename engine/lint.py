@@ -554,6 +554,94 @@ def lint(project, style_name):
                 if hl is not None and not (isinstance(hl, int) and not isinstance(hl, bool)
                                            and 0 <= hl < len(cats)):
                     p0.append(f"{tag}: lollipop highlight {hl} outside the categories")
+            elif ch.get('type') == 'scatter':
+                # scatter/bubble: the positioning chart — its own
+                # discipline: series are the AXES (2 = scatter, 3 =
+                # bubble with the 3rd sizing the bubbles by area), never
+                # entities; categories are the plotted points (3-12 —
+                # two points have no cloud and no outlier to read, use
+                # dumbbell/slope; past 12 the labels collide), every
+                # value a number, bubble sizes positive (a 0 bubble draws
+                # nothing), point names short enough for the beside-dot
+                # labels, axis names present (they ARE the axis titles,
+                # unit included) and short, quadrants either true
+                # (axis midpoints) or explicit thresholds inside the
+                # data range, and highlight is a point index in deck
+                # order (the same meaning as on the native charts)
+                cats = ch.get('categories', [])
+                sers = ch.get('series', [])
+                if len(sers) not in (2, 3):
+                    p0.append(f"{tag}: scatter takes 2 series (x, y) or 3 "
+                              f"(x, y, bubble size), got {len(sers)} — "
+                              f"series are the axes, not the entities")
+                if not 3 <= len(cats) <= 12:
+                    p0.append(f"{tag}: scatter takes 3-12 points, got {len(cats)} — "
+                              f"two points have no cloud to read, past 12 "
+                              f"the labels collide; keep the movers or "
+                              f"switch to a table")
+                xs, ys, zs = [], [], None
+                nums_ok = True
+                for si, ser in enumerate(sers):
+                    vals = ser.get('values', [])
+                    if len(vals) != len(cats):
+                        p0.append(f"{tag}: scatter series {si} ('{ser.get('name', '')}') "
+                                  f"has {len(vals)} values for {len(cats)} points")
+                        nums_ok = False
+                    for v in vals:
+                        if isinstance(v, bool) or not isinstance(v, (int, float)):
+                            p0.append(f"{tag}: scatter value {v!r} is not a number")
+                            nums_ok = False
+                    if si == 0:
+                        xs = vals
+                    elif si == 1:
+                        ys = vals
+                    else:
+                        zs = vals
+                        for v in vals:
+                            if isinstance(v, (int, float)) and not isinstance(v, bool) \
+                                    and v <= 0:
+                                p0.append(f"{tag}: bubble size {v:g} must be > 0 — "
+                                          f"a 0 bubble draws nothing")
+                                nums_ok = False
+                    if not str(ser.get('name', '')):
+                        p0.append(f"{tag}: scatter series {si} needs a name — "
+                                  f"the series name is the axis title (unit "
+                                  f"included), an untitled axis is unreadable")
+                    elif len(str(ser.get('name', ''))) > 12:
+                        p0.append(f"{tag}: scatter series {si} name "
+                                  f"'{ser.get('name', '')}' > 12 chars — the "
+                                  f"axis title only fits a short name with its unit")
+                for ci, c in enumerate(cats):
+                    if len(str(c)) > 10:
+                        p0.append(f"{tag}: scatter point {ci} name "
+                                  f"{len(str(c))} chars > 10 — the beside-dot "
+                                  f"labels only fit a short name")
+                if len(xs) == len(ys) == len(cats) and nums_ok and len(cats) >= 2:
+                    if len(set(zip(xs, ys))) != len(cats):
+                        p0.append(f"{tag}: two points share the same (x, y) — "
+                                  f"they draw as one dot; jitter one or drop it")
+                q = ch.get('quadrants')
+                if q is not None and q is not True:
+                    if not isinstance(q, dict) or set(q) - {'x', 'y'} \
+                            or not all(k in q for k in ('x', 'y')):
+                        p0.append(f"{tag}: scatter quadrants must be true or "
+                                  f"{{'x': v, 'y': v}} — got {q!r}")
+                    else:
+                        for ax, vals in (('x', xs), ('y', ys)):
+                            v = q[ax]
+                            if isinstance(v, bool) or not isinstance(v, (int, float)):
+                                p0.append(f"{tag}: scatter quadrant {ax}={v!r} "
+                                          f"is not a number")
+                            elif vals and nums_ok and not (min(vals) <= v <= max(vals)):
+                                p0.append(f"{tag}: scatter quadrant {ax}={v:g} "
+                                          f"outside the {ax} data range "
+                                          f"{min(vals):g}-{max(vals):g} — a "
+                                          f"reference line outside the cloud "
+                                          f"divides nothing")
+                hl = ch.get('highlight')
+                if hl is not None and not (isinstance(hl, int) and not isinstance(hl, bool)
+                                           and 0 <= hl < len(cats)):
+                    p0.append(f"{tag}: scatter highlight {hl} outside the points")
             else:
                 if len(ch.get('categories', [])) > cap['categories']:
                     p0.append(f"{tag}: chart categories > {cap['categories']}")

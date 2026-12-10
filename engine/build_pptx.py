@@ -884,7 +884,7 @@ class Deck:
 
     def _data_tail(self, slide, item):
         """Shared tail for shape-drawn data pages (funnel, waffle, slope, dumbbell,
-        waterfall, composition, donut, lollipop): side reading, source line, footer, notes."""
+        waterfall, composition, donut, lollipop, scatter): side reading, source line, footer, notes."""
         side = item.get('side') or item.get('takeaway')
         if side:
             sbox = add_text(slide, Inches(9.35), self._data_y + Inches(0.3),
@@ -1124,6 +1124,22 @@ class Deck:
             if -m * step <= v:
                 return float(-m * step)
         return float(-10 * step)
+
+    @staticmethod
+    def _nice_floor_pos(v):
+        """Largest 1/2/5/10 x power-of-ten <= v (v positive) — the low
+        end of a scatter domain, where the axis must NOT be forced to 0
+        (a 17-41 range plotted from 0 wastes two thirds of the plot and
+        hides the spread; diagram-design: don't include zero when the
+        range is tiny and far from zero)."""
+        import math
+        if v <= 0:
+            return 0.0
+        step = 10 ** math.floor(math.log10(v))
+        for m in (10, 5, 2, 1):
+            if m * step <= v:
+                return float(m * step)
+        return float(step)
 
     def _dumbbell(self, slide, item, y):
         """Dumbbell chart: one before/after pair per entity, both dots
@@ -1388,6 +1404,246 @@ class Deck:
                      [{'text': f"{v:g}{unit}", 'size': 10, 'color': self.s['muted'],
                        'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
                        'align': al}], align=al)
+
+    def _scatter(self, slide, item, y):
+        """Scatter / bubble chart: the positioning chart — each category
+        is one point placed by two numbers (x, y), so the cloud itself
+        is the argument (clusters, outliers, who sits in the attractive
+        quadrant). Series are the axes, not the entities: series[0] is
+        the x values (its name is the x-axis title, unit included),
+        series[1] the y values, and an optional series[2] turns it into
+        a bubble chart — the third value sizes the bubble by AREA
+        (diameter ∝ sqrt(value), diagram-design's bubble contract; a
+        value twice as large gets twice the area, not twice the
+        diameter). No gridlines, no legend: both axes carry three ticks
+        (lo / mid / hi) with the unit in the axis title, every point is
+        directly labelled by name (labels spread vertically so close
+        neighbours never stack, with a hairline leader when a label
+        drifts off its point's row). Optional "quadrants": true draws
+        dashed hairline reference lines at the axis midpoints, or
+        {"x": v, "y": v} at meaningful thresholds (a target, a
+        benchmark — never an arbitrary midpoint); the lines divide the
+        plot, they never fill it (open composition: no quadrant fills,
+        no card array). With "highlight": i the story point keeps the
+        accent and every other point goes context gray — the
+        chart-highlight rule, same as bar/funnel/slope/dumbbell; without
+        a highlight every point is accent (points are small, the accent
+        stays inside the 60-30-10 budget)."""
+        import math
+        from pptx.enum.dml import MSO_LINE_DASH_STYLE
+        ch = item['chart']
+        cats = [str(c) for c in ch['categories']]
+        sers = ch['series']
+        xs = [float(v) for v in sers[0]['values']]
+        ys = [float(v) for v in sers[1]['values']]
+        sizes = ([float(v) for v in sers[2]['values']]
+                 if len(sers) == 3 else None)
+        xlab = str(sers[0].get('name', ''))
+        ylab = str(sers[1].get('name', ''))
+        hl = ch.get('highlight')
+        gray_ctx = ('D9D9D9' if _lum(self.s['bg']) >= 0.25
+                    else _mix(self.s['bg'], self.s['ink'], 0.38))
+        line_col = self.s.get('line', 'D9D9D9')
+        n = len(cats)
+
+        def domain(vals):
+            lo_v, hi_v = min(vals), max(vals)
+            pad = (hi_v - lo_v) * 0.10 or 1.0
+            if lo_v >= 0:
+                # positive data: 0 when the data hugs it, else a nice
+                # floor below the data (never force 0 on a 17-41 range)
+                lo = 0.0 if lo_v - pad <= 0 else self._nice_floor_pos(lo_v - pad)
+            else:
+                # negative data: a nice floor below the data — 0 is
+                # inside the plot here, never the low end
+                lo = self._nice_floor(lo_v - pad)
+            hi = self._nice_ceil(hi_v + pad)
+            if hi <= lo:
+                hi = lo + 1.0
+            return lo, hi
+
+        xlo, xhi = domain(xs)
+        ylo, yhi = domain(ys)
+        # all geometry below is plain float inches (y arrives as EMU —
+        # never re-wrap an EMU Length in Inches(), it multiplies twice)
+        y0 = y / 914400.0
+        px0, px1 = 1.30, 9.00
+        ptop, pbot = y0 + 0.40, y0 + 3.85
+
+        def X(v):
+            return px0 + (v - xlo) / (xhi - xlo) * (px1 - px0)
+
+        def Y(v):
+            return pbot - (v - ylo) / (yhi - ylo) * (pbot - ptop)
+
+        drawn, labels = [], []
+        # quadrant reference lines first (under the points): dashed
+        # hairlines at the axis midpoints, or at the given thresholds
+        q = ch.get('quadrants')
+        if q is not None:
+            if q is True:
+                qx, qy = (xlo + xhi) / 2, (ylo + yhi) / 2
+            else:
+                qx, qy = float(q.get('x')), float(q.get('y'))
+            for (ax, ay, bx, by) in ((X(qx), ptop, X(qx), pbot),
+                                     (px0, Y(qy), px1, Y(qy))):
+                conn = slide.shapes.add_connector(
+                    MSO_CONNECTOR.STRAIGHT,
+                    Inches(ax), Inches(ay), Inches(bx), Inches(by))
+                conn.line.color.rgb = C(line_col)
+                conn.line.width = Pt(0.75)
+                conn.line.dash_style = MSO_LINE_DASH_STYLE.DASH
+                conn.shadow.inherit = False
+                drawn.append(conn)
+        # axes: hairlines on the plot's left and bottom edges (no grid)
+        add_rect(slide, Inches(px0), Inches(ptop), Pt(0.75),
+                 Inches(pbot - ptop), line_col)
+        add_rect(slide, Inches(px0), Inches(pbot), Inches(px1 - px0),
+                 Pt(0.75), line_col)
+        # ticks: lo / mid / hi per axis (the unit lives in the axis title);
+        # the mid tick is rounded to a whole number when both ends are
+        # whole (a "100.5" mid tick is exact but reads as noise) — the
+        # label sits at the rounded value's true position
+        def mid_tick(lo, hi):
+            m = (lo + hi) / 2
+            if lo == int(lo) and hi == int(hi) and m != int(m):
+                r = math.floor(m + 0.5)
+                if lo < r < hi:
+                    return float(r)
+            return m
+
+        xmid, ymid = mid_tick(xlo, xhi), mid_tick(ylo, yhi)
+        for v, al in ((xlo, PP_ALIGN.LEFT), (xmid, PP_ALIGN.CENTER),
+                      (xhi, PP_ALIGN.RIGHT)):
+            ax = px0 if al == PP_ALIGN.LEFT else (
+                px1 - 1.0 if al == PP_ALIGN.RIGHT else (px0 + px1) / 2 - 0.5)
+            add_text(slide, Inches(ax), Inches(pbot + 0.06), Inches(1.0),
+                     Inches(0.26),
+                     [{'text': f"{v:g}", 'size': 10, 'color': self.s['muted'],
+                       'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
+                       'align': al}], align=al)
+        for v in (ylo, ymid, yhi):
+            add_text(slide, Inches(px0 - 0.68), Inches(Y(v) - 0.13),
+                     Inches(0.6), Inches(0.26),
+                     [{'text': f"{v:g}", 'size': 10, 'color': self.s['muted'],
+                       'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
+                       'align': PP_ALIGN.RIGHT}], align=PP_ALIGN.RIGHT,
+                     anchor=MSO_ANCHOR.MIDDLE)
+        # bubble diameters: area ∝ value, clamped to a readable band;
+        # a plain scatter is one fixed dot size
+        if sizes is not None:
+            smin, smax = min(sizes), max(sizes)
+
+            def diam(s):
+                if smax <= smin:
+                    return 0.30
+                return 0.16 + 0.46 * math.sqrt((s - smin) / (smax - smin))
+        else:
+            def diam(s):
+                return 0.16
+
+        pts = []
+        for i, (name, xv, yv) in enumerate(zip(cats, xs, ys)):
+            story = hl is not None and i == hl
+            if hl is not None and not story:
+                col, lab_col = gray_ctx, self.s['muted']
+            elif story:
+                col, lab_col = self.s['accent'], self.s['ink']
+            else:
+                col, lab_col = self.s['accent'], self.s['ink']
+            d = diam(sizes[i]) if sizes is not None else 0.16
+            cx, cy = X(xv), Y(yv)
+            dot = slide.shapes.add_shape(
+                MSO_SHAPE.OVAL, Inches(cx - d / 2), Inches(cy - d / 2),
+                Inches(d), Inches(d))
+            dot.fill.solid()
+            dot.fill.fore_color.rgb = C(col)
+            dot.line.fill.background()
+            dot.shadow.inherit = False
+            drawn.append(dot)
+            pts.append({'i': i, 'name': name, 'cx': cx, 'cy': cy, 'd': d,
+                        'story': story, 'col': lab_col})
+        # labels: right of the dot, left when the dot hugs the right
+        # edge; then a vertical de-collision pass (labels only float —
+        # the dots stay on their true coordinates)
+        LW, LH, GAP = 1.70, 0.26, 0.28
+        items = []
+        for p in pts:
+            if p['cx'] + p['d'] / 2 + 0.06 + LW > px1 + 0.10:
+                lx, al = p['cx'] - p['d'] / 2 - 0.06 - LW, PP_ALIGN.RIGHT
+            else:
+                lx, al = p['cx'] + p['d'] / 2 + 0.06, PP_ALIGN.LEFT
+            items.append(dict(p, lx=lx, al=al, ly=p['cy']))
+        items.sort(key=lambda t: t['ly'])
+        for k in range(1, len(items)):
+            if items[k]['ly'] < items[k - 1]['ly'] + GAP:
+                items[k]['ly'] = items[k - 1]['ly'] + GAP
+        # if the chain ran past the bottom, shift the whole chain up
+        # (labels spread across the full band, leaders carry the rest);
+        # if that pushes the first label above the top, shift back down
+        # and re-enforce the gap — with <=12 labels the band always fits
+        if items and items[-1]['ly'] > pbot - LH / 2:
+            sh = items[-1]['ly'] - (pbot - LH / 2)
+            for t in items:
+                t['ly'] -= sh
+        if items and items[0]['ly'] < ptop + LH / 2:
+            sh = (ptop + LH / 2) - items[0]['ly']
+            for t in items:
+                t['ly'] += sh
+            for k in range(1, len(items)):
+                if items[k]['ly'] < items[k - 1]['ly'] + GAP:
+                    items[k]['ly'] = items[k - 1]['ly'] + GAP
+        for t in items:
+            t['ly'] = max(ptop + LH / 2, min(pbot - LH / 2, t['ly']))
+        for t in items:
+            lbox = add_text(
+                slide, Inches(t['lx']), Inches(t['ly'] - LH / 2),
+                Inches(LW), Inches(LH),
+                [{'text': t['name'], 'size': 11.5, 'bold': t['story'],
+                  'color': t['col'], 'font': self.s['body_font'],
+                  'ea': self.s.get('ea_font'), 'align': t['al']}],
+                align=t['al'], anchor=MSO_ANCHOR.MIDDLE)
+            labels.append(lbox)
+            # leader: only when the label drifted off its dot's row, so
+            # the reader never has to guess which dot a name belongs to;
+            # it runs from the dot's near edge to the label's near edge
+            if abs(t['ly'] - t['cy']) > 0.08:
+                if t['al'] == PP_ALIGN.LEFT:  # label right of the dot
+                    near_x, far_x = t['lx'], t['cx'] + t['d'] / 2
+                else:  # label left of the dot
+                    near_x, far_x = t['lx'] + LW, t['cx'] - t['d'] / 2
+                conn = slide.shapes.add_connector(
+                    MSO_CONNECTOR.STRAIGHT,
+                    Inches(far_x), Inches(t['cy']),
+                    Inches(near_x), Inches(t['ly']))
+                conn.line.color.rgb = C(self.s['muted'])
+                conn.line.width = Pt(0.75)
+                conn.shadow.inherit = False
+                drawn.append(conn)
+        self.anim_step(*drawn, effect='fade', dur=0.6, delay=0.1)
+        self.anim_step(*labels, effect='fade', dur=0.4, delay=0.2)
+        # axis titles: x title centred under the ticks (with the bubble
+        # size key appended when there is one); y title rotated on the
+        # left edge, like matrix's y-axis poles
+        caption = xlab
+        if sizes is not None:
+            caption += f" · 气泡大小 = {sers[2].get('name', '')}"
+        add_text(slide, Inches(px0), Inches(pbot + 0.34), Inches(px1 - px0),
+                 Inches(0.26),
+                 [{'text': caption, 'size': 11, 'color': self.s['muted'],
+                   'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
+                   'align': PP_ALIGN.CENTER}], align=PP_ALIGN.CENTER)
+        if ylab:
+            box = add_text(slide, Inches(-0.35),
+                           Inches((ptop + pbot) / 2 - 0.65),
+                           Inches(2.2), Inches(0.26),
+                           [{'text': ylab, 'size': 11, 'color': self.s['muted'],
+                             'font': self.s['body_font'],
+                             'ea': self.s.get('ea_font'),
+                             'align': PP_ALIGN.CENTER}], align=PP_ALIGN.CENTER)
+            box.text_frame.word_wrap = False
+            box.rotation = 270
+            self.anim_step(box, effect='fade', dur=0.4, delay=0.2)
 
     def _waterfall(self, slide, item, y):
         """Waterfall / bridge chart: a start total bridged to an end total
@@ -1806,6 +2062,10 @@ class Deck:
             return
         if ch.get('type') == 'lollipop':
             self._lollipop(slide, item, y)
+            self._data_tail(slide, item)
+            return
+        if ch.get('type') == 'scatter':
+            self._scatter(slide, item, y)
             self._data_tail(slide, item)
             return
         cd = CategoryChartData()

@@ -238,5 +238,55 @@
   "display": "91%",
   "source": "由会员系统全年数据（41%）与 2027 会员目标（45%）推算",
   "value": 91
+ },
+ "scatter_south_rev": {
+  "display": "41",
+  "source": "门店系统年度台账，华南单店月均营收，万元",
+  "value": 41
+ },
+ "scatter_north_rev": {
+  "display": "36",
+  "source": "门店系统年度台账，华北单店月均营收，万元",
+  "value": 36
+ },
+ "scatter_central_rev": {
+  "display": "34",
+  "source": "门店系统年度台账，华中单店月均营收，万元",
+  "value": 34
+ },
+ "scatter_east_total": {
+  "display": "1968",
+  "source": "门店系统年度台账，华东区域月营收总额（门店数 × 单店月均营收），万元",
+  "value": 1968
+ },
+ "scatter_south_total": {
+  "display": "1230",
+  "source": "门店系统年度台账，华南区域月营收总额（门店数 × 单店月均营收），万元",
+  "value": 1230
+ },
+ "scatter_southwest_total": {
+  "display": "672",
+  "source": "门店系统年度台账，西南区域月营收总额（门店数 × 单店月均营收），万元",
+  "value": 672
+ },
+ "scatter_north_total": {
+  "display": "684",
+  "source": "门店系统年度台账，华北区域月营收总额（门店数 × 单店月均营收），万元",
+  "value": 684
+ },
+ "scatter_central_total": {
+  "display": "578",
+  "source": "门店系统年度台账，华中区域月营收总额（门店数 × 单店月均营收），万元",
+  "value": 578
+ },
+ "scatter_top2_total": {
+  "display": "3198",
+  "source": "门店系统年度台账，华东加华南区域月营收总额，万元",
+  "value": 3198
+ },
+ "scatter_all_total": {
+  "display": "5132",
+  "source": "门店系统年度台账，五区月营收总额，万元",
+  "value": 5132
  }
 }
