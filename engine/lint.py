@@ -12,7 +12,10 @@ P1 (warn): generic (non-assertion) titles, anti-slop phrases, missing speaker no
            same layout on consecutive slides (AI-flavor monotony), image not
            registered in assets.json, CC image without attribution credit,
            mixed number formats across the deck (thousands separators, units,
-           decimal places, minus signs, percent writing), photo direction
+           decimal places, minus signs, percent writing), mixed CJK/Latin
+           typesetting (half-width punctuation against Chinese, missing
+           CJK-Latin/number spacing, straight quotes, dash/ellipsis forms),
+           photo direction
            (effective resolution under the floor, cover-crop discarding most
            of the frame, oversized embedded file, EXIF rotation not baked,
            duotone inverting on a dark-ground style, image page without a
@@ -263,6 +266,103 @@ def check_number_format(deck):
     if NUMFMT_FULLWIDTH.search(text):
         out.append("deck: 数字格式：出现全角数字（如 １２８）——全册用半角"
                    "数字，见 METHOD「数字格式」")
+    return out
+
+
+# Mixed CJK/Latin typesetting (v1.41.0, METHOD「中西文混排」): the deck's
+# Chinese text follows GB/T 15834 punctuation (full-width marks in Chinese
+# sentences) plus pangu spacing (a space between Chinese and Latin words /
+# numbers). What lint can measure in the source text is P1, never P0 — a
+# spacing slip is a polish item the author may own for a proper noun.
+# What it cannot measure is stated in METHOD as a known limit: line-start
+# punctuation (避头尾) and hanging punctuation depend on the renderer's
+# line breaking, which python-pptx does not control, so they stay a
+# render-check item, not a source-text gate.
+TYPESET_SKIP_KEYS = {  # machine fields, not on-page text
+    'layout', 'type', 'icon', 'image', 'photo', 'svg', 'file', 'tone',
+    'kind', 'mask', 'see_appendix', 'source', 'date', 'start', 'end',
+    'data_ref', 'value_ref', 'pct_ref', 'data_file', 'format',
+}
+_CJK = r'[\u3400-\u9fff\uf900-\ufaff]'
+
+
+def _typeset_text(deck):
+    """On-page text only: speaker notes, source lines and machine fields
+    (layout/icon/image paths/dates) are not typeset for the reader."""
+    out = []
+    def walk(o, top=False):
+        if isinstance(o, str):
+            out.append(o)
+        elif isinstance(o, dict):
+            for k, v in o.items():
+                if k in TYPESET_SKIP_KEYS or (k == 'note' and top):
+                    continue
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+    for slide in deck.get('slides', []):
+        walk(slide, top=True)
+    text = '\n'.join(out)
+    # URLs, e-mail addresses and `code spans` keep their own punctuation
+    text = re.sub(r'https?://\S+|[\w.+-]+@[\w-]+\.[\w.]+|`[^`]*`', ' ', text)
+    return text
+
+
+def _snippet(text, m):
+    lo, hi = max(0, m.start() - 8), min(len(text), m.end() + 8)
+    return text[lo:hi].replace('\n', ' ')
+
+
+def check_mixed_typesetting(deck):
+    """Deck-level P1 only (never P0), one line per dimension, each with
+    the offending snippet: half-width punctuation against Chinese,
+    full-width Latin letters, missing CJK-Latin / CJK-number spacing,
+    straight quotes in Chinese text, mixed quote styles, dash and
+    ellipsis forms, spacing around full-width punctuation, doubled
+    punctuation, mixed middots, ideographic spaces. Canonical forms are
+    in METHOD「中西文混排」; exceptions that stay silent: digit:digit
+    times (12:30), thousands commas, decimals, (+8) delta labels,
+    number ranges with an en dash (2025–2026), % and degree signs
+    hugging their number, apostrophes inside Latin words."""
+    text = _typeset_text(deck)
+    if not re.search(_CJK, text):
+        return []  # a Latin-only deck has no mixed typesetting to check
+    out = []
+    def flag(pattern, msg, haystack=None):
+        m = re.search(pattern, text if haystack is None else haystack)
+        if m:
+            src = text if haystack is None else haystack
+            out.append(f"deck: 中西文混排：{msg}（如「{_snippet(src, m)}」）"
+                       f"——见 METHOD「中西文混排」")
+    # half-width , ; : ! ? . right after Chinese (digit:digit and
+    # thousands commas never match: the char before is Chinese)
+    flag(_CJK + r'[,;:!?]|' + _CJK + r'\.(?!\d)',
+         '中文后贴半角标点，中文句中一律全角（，。；：！？）',
+         haystack=text.replace('...', '…'))  # ... gets its own line below
+    flag(r'\(' + _CJK + r'|' + _CJK + r'\)',
+         '中文括号用了半角 ( )，一律全角（ ）（(+8) 变化量除外）')
+    flag(r'[Ａ-Ｚａ-ｚ]', '出现全角拉丁字母，一律半角')
+    flag(_CJK + r'[A-Za-z]|[A-Za-z]' + _CJK,
+         '中文与英文词之间缺空格（盘古间距，如「用 PPT 汇报」）')
+    flag(_CJK + r'\d|\d' + _CJK,
+         '中文与数字之间缺空格（如「128 家」「2027 年」；41% 的 % 不加）')
+    flag(r'"|' + _CJK + r"'|'" + _CJK,
+         '中文里用了直引号，改弯引号“ ”或直角引号「 」（全册一种）')
+    if re.search(r'[“”]', text) and re.search(r'[「」]', text):
+        out.append('deck: 中西文混排：引号混用（“ ”与「 」并存）——全册只用'
+                   '一种，见 METHOD「中西文混排」')
+    flag(r'--|' + _CJK + r' - ' + _CJK + r'|' + _CJK + r'–' + _CJK,
+         '破折号写成了 -- / - / –，一律单长 —（数字区间才用 –）')
+    flag(r'\.\.\.|。。。', '省略号写成了 ... / 。。。，一律 ……')
+    flag(r'[ \t][，。；：！？、）」』]|[（「『][ \t]',
+         '全角标点前后多余空格（标点自带字身空隙，不再加）')
+    flag(r'，，|(?<!。)。。(?!。)|；；|：：|、、', '标点重复')
+    middots = {c for c in '·•・' if c in text}
+    if len(middots) > 1:
+        out.append('deck: 中西文混排：间隔号混用（' + ' / '.join(sorted(middots)) +
+                   ' 并存）——全册统一 ·，见 METHOD「中西文混排」')
+    flag(r'\u3000', '出现全角空格，一律半角空格')
     return out
 
 
@@ -1815,6 +1915,7 @@ def lint(project, style_name):
     # places, minus signs and percent writing must not mix. Dates and years
     # are stripped first (a plan date is metadata, not a number).
     p1.extend(check_number_format(deck))
+    p1.extend(check_mixed_typesetting(deck))
     # eyebrow discipline: a kicker above every heading
     # is a template reflex — kickers mark real chapters, not every page.
     # Appendix pages are reference, not the talk — their kickers (usually

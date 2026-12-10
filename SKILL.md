@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.40.0
+version: 1.41.0
 license: MIT
 ---
 
@@ -40,6 +40,10 @@ license: MIT
 6. **数字格式全册统一**：千分位、金额单位（万 / 万元）、小数位、负数写法、
    百分比写法，同一类数字全册只许一种（见 METHOD「数字格式」）；
    lint 以 P1 报混排，不新增 P0，修法是统一其中一种写法。
+   中西文混排同规：中文标点一律全角、中文与英文词/数字之间加半角
+   空格（用 PPT 汇报，共 128 家）、引号全册一种、破折号单长 —、
+   省略号 ……（见 METHOD「中西文混排」）；lint 以 P1 报，避头尾
+   （行首落标点）是渲染层已知限制，靠逐页渲染检查。
 7. **图片必须有来源**：取图优先级——用户自备 > 文生图生成 > 明确免费商用
    图库（Wikimedia Commons / Openverse / Unsplash / Pexels 等）。每张图登记
    `assets.json`（source / license，CC 类还要 credit 署名）；来源不明的网图
@@ -676,6 +680,7 @@ python3 engine/render_regression.py                    # 全量渲染回归：�
 - 有没有标题上方的全大写小标签、超大装饰数字？lint 的精神就是拦这些，绕过去 = 翻车。
 - 有没有「赋能 / 颠覆 / 综上所述 / 值得一提的是」？lint P1 有词表，逐条改掉。
 - 数字格式有没有混排：百分比小数位、金额单位（万 / 万元）、千分位、负数写法，同一类数字两种写法会被 lint P1 报出（见 METHOD「数字格式」），统一其中一种再交。
+- 中西文混排有没有露怯：半角标点贴中文（增长,复购）、中文与英文/数字粘连（用PPT汇报、共128家）、直引号、-- 代替破折号，lint P1 会报（见 METHOD「中西文混排」）；渲染图上另看行首有没有落，。）」这类标点（避头尾 lint 查不到）。
 - 图表选型对不对：类别比较用柱状、时序用折线、占比构成用 waffle（一格=1%，2–5 份）、前后对比与排名易位用 slope、两期位移大小用 dumbbell、单组排名座次用 lollipop（2–12 类、细梗 + 圆点、行按值排）、两轴定位与聚类用 scatter（3–12 个点、系列就是两条轴、第 3 条做气泡大小、象限线只画在有意义的阈值上）、量与率同页用 combo（柱 = 量左轴从 0 起、线 = 率右轴可不起 0、两轴都标名带单位、线点逐点直标、highlight 只讲一个时点）、起止总量之间的增减桥用 waterfall（账必须平）、跨组比构成用 composition（一根条一组、每行合计 100，2–5 份 × 1–3 行）、单组构成 + 圆心故事数字用 donut（2–5 份、highlight 必填）、KPI 进度用 kpi 的 progress（bar 并排比、ring 单项强调，环不是仪表盘）、同一事物改造前后对比用 before-after（发丝竖线分两半、before 退灰、中央可放变化标记）、组织架构与团队页用 org（root 可省、2–5 组并列、正交发丝线连接不画卡片、照片只给 root 与负责人、成员名录一行一人、highlight 只讲一条线）、客户/伙伴背书用 logo-wall（4–12 家、logo 引擎统一单色化不带品牌色、行间发丝线不画卡片盒、无文件用 wordmark、highlight 只讲一家）、两轴四象限用 matrix（禁卡片阵列）、里程碑时间轴用 timeline（3–6 个节点，单轴 + 上下交错标签，不画卡片）、项目排期用 gantt（3–8 个任务、条长 ∝ 工期、依赖只许 finish-to-start、今日线 muted 虚线、开始 = 结束是里程碑菱形）、行列都是数字、要一眼看到高低时用 table + heat（同色相单调刻度、数字墨字、逐列归一、红绿双色禁）、KPI 用 kpi 版式不用仪表盘；整本总览用 exec-summary（结论 + 三条支撑 + 动作，只放 deck 开头、至多 1 页），备查数据进附录（分节页 + `"appendix": true`，正文用 `see_appendix` 指过去）；实心饼图仍禁。
 - 每页有没有讲稿备注？没有的页，讲的人会卡住 — 补上（目的/要点/转场各一句）。
 
