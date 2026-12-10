@@ -288,6 +288,19 @@
     },
     {
       "page": 24,
+      "layout": "table",
+      "title": "华东店多、单店强、复购高，三项全领跑",
+      "capacity": {
+        "title": 56,
+        "rows": 7,
+        "cols": 6,
+        "cell": 24
+      },
+      "locked": false,
+      "suggest_if_overflow": "data"
+    },
+    {
+      "page": 25,
       "layout": "data",
       "title": "华东华南店多单店强，两区月营收占全网六成",
       "capacity": {
@@ -299,7 +312,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 25,
+      "page": 26,
       "layout": "statement",
       "title": "2027 年再开 30 家店，只进跑通的城市",
       "capacity": {
@@ -311,7 +324,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 26,
+      "page": 27,
       "layout": "closing",
       "title": "明年只做对三件事",
       "capacity": {

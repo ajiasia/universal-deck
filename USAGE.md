@@ -50,7 +50,7 @@ Muse 会自动走完：问清场景 → 登记数字 → 选风格 → 排版 �
 | `gantt` | 项目排期（任务计划、扩张排期） | tasks（3–8 个，每任务 name + start/end（YYYY-MM-DD），任务名 ≤14 字）, range{start, end}（可省，缺省按任务首末月取）, dependencies[{from, to}]（只许 finish-to-start）, today（可省，muted 虚线 + `今日`）, highlight, takeaway |
 | `before-after` | 同一事物改造前后对比（同一门店/流程/产品改版前后） | before{label, items ≤5 条}, after{label, items ≤5 条}（每条 ≤28 字）, delta（≤12 字，分隔线中部的变化标记）, highlight（0=before、1=after，缺省 1）, takeaway |
 | `data` | 图表页 | chart{type（bar/line/hbar/waffle/slope/dumbbell/waterfall/composition/donut/lollipop/scatter/combo）, categories, series, highlight, labels, icon（waffle 点阵图标）, quadrants（scatter 象限线：true 或 {x, y}）}, side, source |
-| `table` | 表格页 | table{headers, rows}（≤7 行 × 6 列）, source |
+| `table` | 表格页 | table{headers, rows}（≤7 行 × 6 列）, source；加 `heat: {columns, scale}` 变热力表（数值列上同色相深浅刻度，缺省逐列归一）, highlight 指故事行 |
 | `kpi` | 关键数字页 | kpis（≤4 个，每个带 source）, takeaway；kpi 项可加 `progress: {pct, kind: bar\|ring, target}` 讲距目标的进度 |
 | `quote` | 引用页 | quote（≤90 字）, attribution |
 | `image` | 图文页 | image, bullets, caption |

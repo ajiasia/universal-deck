@@ -338,5 +338,30 @@
   "display": "122",
   "source": "门店系统月度台账，家，11 月",
   "value": 122
+ },
+ "heat_east_repurchase_2026": {
+  "display": "51%",
+  "source": "2026 年区域经营月报，华东复购率，2026 年均值",
+  "value": 51
+ },
+ "heat_south_repurchase_2026": {
+  "display": "46%",
+  "source": "2026 年区域经营月报，华南复购率，2026 年均值",
+  "value": 46
+ },
+ "heat_southwest_repurchase_2026": {
+  "display": "40%",
+  "source": "2026 年区域经营月报，西南复购率，2026 年均值",
+  "value": 40
+ },
+ "heat_north_repurchase_2026": {
+  "display": "43%",
+  "source": "2026 年区域经营月报，华北复购率，2026 年均值",
+  "value": 43
+ },
+ "heat_central_repurchase_2026": {
+  "display": "38%",
+  "source": "2026 年区域经营月报，华中复购率，2026 年均值",
+  "value": 38
  }
 }

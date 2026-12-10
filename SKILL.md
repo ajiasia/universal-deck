@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.24.0
+version: 1.25.0
 license: MIT
 ---
 
@@ -92,7 +92,7 @@ license: MIT
     {"layout": "gantt", "title": "结论句", "kicker": "计划", "range": {"start": "2026-12-01", "end": "2027-12-31"}, "tasks": [{"name": "供应链中台上线", "start": "2026-12-01", "end": "2026-12-31"}, {"name": "进驻两个新城市", "start": "2027-04-01", "end": "2027-06-30"}], "dependencies": [{"from": 0, "to": 1}], "today": "2026-12-10", "highlight": 1, "takeaway": "…"},
     {"layout": "before-after", "title": "结论句", "kicker": "小店模型", "before": {"label": "改造前", "items": ["…"]}, "after": {"label": "改造后", "items": ["…"]}, "delta": "26 → 17 个月", "highlight": 1, "takeaway": "…"},
     {"layout": "data",    "title": "结论句", "chart": {"type": "bar|line|hbar|waffle|slope|dumbbell|waterfall|composition|donut|lollipop|scatter|combo", "categories": [], "series": [{"name": "…", "values": []}], "highlight": 0, "labels": false}, "side": "侧栏解读", "source": "数据来源：…"},
-    {"layout": "table",   "title": "结论句", "table": {"headers": [], "rows": [[]]}, "source": "…"},
+    {"layout": "table",   "title": "结论句", "table": {"headers": [], "rows": [[]], "heat": {"columns": [1], "scale": "column"}}, "highlight": 0, "source": "…"},
     {"layout": "kpi",     "title": "结论句", "kpis": [{"value": "32%", "label": "…", "source": "…", "progress": {"pct": 81, "kind": "bar|ring", "target": "目标 158 家"}}], "takeaway": "…"},
     {"layout": "quote",   "quote": "…", "attribution": "…"},
     {"layout": "image",   "title": "结论句", "image": "assets/x.png", "bullets": [], "caption": "图注"},
@@ -137,7 +137,10 @@ gantt 任务（tasks）3–8 个、任务名 ≤14 字、日期须是 YYYY-MM-DD
 highlight 只许 0–（任务数−1）；range 跨 14 个月以上报 P1；
 before-after 两侧（before/after）都必须有、每侧 1–5 条、每条 ≤28 字、
 侧标签 ≤10 字、delta ≤12 字、highlight 只许 0 或 1（缺省=1，高亮 after）；
-table ≤7 行 × 6 列；kpi ≤4 个，带 progress 时 pct 须是 0–100 的整数、
+table ≤7 行 × 6 列；heat 列只许数字（可带 % 与千分位逗号）、不许含第 0 列
+（行标签列）、`scale` 只许 `column`（缺省，每列各按自己的最小/最大值归一）
+或 `table`（全表共用一把刻度，只用于同单位列）、无变化的列报 P1、
+highlight 指故事行序号（故事行标签留 accent）；kpi ≤4 个，带 progress 时 pct 须是 0–100 的整数、
 kind 只许 bar 或 ring（缺省 bar）、target ≤10 字；quote ≤90 字；
 statement 巨字 ≤8 字、正文 ≤110 字。完整表在 `engine/lint.py` 的 `CAPACITY`。
 
@@ -213,6 +216,17 @@ deck 顺序排，故事份尽量放两端（只有首尾段在各行之间共享
 讲时用 waffle，不用 donut；`"highlight": 份序号` 必填（不填 lint 直接
 拦：没有故事份的环图就是饼图），故事份留 accent、其余段退灰。实心饼图
 仍禁；两个环图不并排比变化（变化用 composition）；不比绝对量。
+行列都是数字、要一眼看到哪格高哪格低时用 `table` + `"heat"`：`heat` 是
+`true`（除标签列外每列都上刻度）或 `{"columns": [1, 2], "scale":
+"column"}`——底色深浅 ∝ 数值（同色相单调刻度，不引入新色相：底色从页底
+色起、向 accent 单调加深，最小格贴页底、最大格是最深一档）；数字永远是
+墨字（刻度顶端取数字仍可读的最深一档、不走到满 accent、不反白，lint
+按 4.5 对比逐格验算）；`"scale": "column"`（缺省）每列各按自己的最小/
+最大值归一——各列单位不同时必须用它，`"table"` 全表共用一把刻度、只用于
+同单位列；`"highlight": 行序号` 把故事行的标签留 accent，其余行不动
+（刻度不为高亮改色，数据诚实优先）；无变化的列（全相等）lint 报 P1——
+没有可比性的列不上刻度。素表格只能查准数，高低要心算；红绿双色刻度
+禁（第二色相 + 色盲不友好）；满底色块禁（数字反白、对比失守）。
 关键数字 + 距目标的进度用 kpi 的 `"progress"`：每个 kpi 项可加
 `{"pct": 81, "kind": "bar", "target": "目标 158 家"}`——pct 是已完成的
 整数百分比（0–100，写小数 lint 直接拦：条/环填到几分之几，眼睛验不
@@ -336,6 +350,7 @@ Tabler 单线、单色随风格变。
 | 并列要点（≤6 条，无内部关系） | `bullets` | 最后才选它；能升格成上面任何一种就升格 |
 | 一句观点 / 原话引用 | `quote` | 必须带 attribution，无出处不引 |
 | 精确数值查阅（预算、清单） | `table` | 查阅型内容才进表格，叙事型别进 |
+| 行×列都是数字、要一眼看到哪格高哪格低（区域×指标、季度×渠道） | `table` + `heat` | 底色深浅 ∝ 数值、同色相单调刻度、数字仍是墨字；每列单位不同时逐列归一（缺省），同单位列才共用一把刻度；highlight 只讲故事行，其余行不动 |
 | 一张图 + 解读 | `image` | 图是证据，文字只做解读；可 mask 成自由形状 |
 | 一个词 / 数字 / 年份就是全部主张 | `statement` | 巨字承重页：转折、宣言、目标页专用 |
 | 章节转场 / 情绪页 | `image-full` / `section` | 全幅图或色场，给观众换气 |
@@ -457,7 +472,7 @@ python3 engine/audit_color.py <name> <slide-png-dir> --deck <project>/deck.json
 - 缩到最小看像不像 AI 模板预览图？逐条对照 METHOD「去 AI 味清单」：渐变、默认蓝、emoji、等长排比、连续同版式、AI 文案词，命中哪条改哪条（lint 已自动查后五类）。
 - 有没有标题上方的全大写小标签、超大装饰数字？lint 的精神就是拦这些，绕过去 = 翻车。
 - 有没有「赋能 / 颠覆 / 综上所述 / 值得一提的是」？lint P1 有词表，逐条改掉。
-- 图表选型对不对：类别比较用柱状、时序用折线、占比构成用 waffle（一格=1%，2–5 份）、前后对比与排名易位用 slope、两期位移大小用 dumbbell、单组排名座次用 lollipop（2–12 类、细梗 + 圆点、行按值排）、两轴定位与聚类用 scatter（3–12 个点、系列就是两条轴、第 3 条做气泡大小、象限线只画在有意义的阈值上）、量与率同页用 combo（柱 = 量左轴从 0 起、线 = 率右轴可不起 0、两轴都标名带单位、线点逐点直标、highlight 只讲一个时点）、起止总量之间的增减桥用 waterfall（账必须平）、跨组比构成用 composition（一根条一组、每行合计 100，2–5 份 × 1–3 行）、单组构成 + 圆心故事数字用 donut（2–5 份、highlight 必填）、KPI 进度用 kpi 的 progress（bar 并排比、ring 单项强调，环不是仪表盘）、同一事物改造前后对比用 before-after（发丝竖线分两半、before 退灰、中央可放变化标记）、两轴四象限用 matrix（禁卡片阵列）、里程碑时间轴用 timeline（3–6 个节点，单轴 + 上下交错标签，不画卡片）、项目排期用 gantt（3–8 个任务、条长 ∝ 工期、依赖只许 finish-to-start、今日线 muted 虚线、开始 = 结束是里程碑菱形）、KPI 用 kpi 版式不用仪表盘；实心饼图仍禁。
+- 图表选型对不对：类别比较用柱状、时序用折线、占比构成用 waffle（一格=1%，2–5 份）、前后对比与排名易位用 slope、两期位移大小用 dumbbell、单组排名座次用 lollipop（2–12 类、细梗 + 圆点、行按值排）、两轴定位与聚类用 scatter（3–12 个点、系列就是两条轴、第 3 条做气泡大小、象限线只画在有意义的阈值上）、量与率同页用 combo（柱 = 量左轴从 0 起、线 = 率右轴可不起 0、两轴都标名带单位、线点逐点直标、highlight 只讲一个时点）、起止总量之间的增减桥用 waterfall（账必须平）、跨组比构成用 composition（一根条一组、每行合计 100，2–5 份 × 1–3 行）、单组构成 + 圆心故事数字用 donut（2–5 份、highlight 必填）、KPI 进度用 kpi 的 progress（bar 并排比、ring 单项强调，环不是仪表盘）、同一事物改造前后对比用 before-after（发丝竖线分两半、before 退灰、中央可放变化标记）、两轴四象限用 matrix（禁卡片阵列）、里程碑时间轴用 timeline（3–6 个节点，单轴 + 上下交错标签，不画卡片）、项目排期用 gantt（3–8 个任务、条长 ∝ 工期、依赖只许 finish-to-start、今日线 muted 虚线、开始 = 结束是里程碑菱形）、行列都是数字、要一眼看到高低时用 table + heat（同色相单调刻度、数字墨字、逐列归一、红绿双色禁）、KPI 用 kpi 版式不用仪表盘；实心饼图仍禁。
 - 每页有没有讲稿备注？没有的页，讲的人会卡住 — 补上（目的/要点/转场各一句）。
 
 方法论细节（网格、字号下限、图表选型表、逐页自检表）在 METHOD.md。

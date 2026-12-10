@@ -27,7 +27,8 @@ from pptx.oxml import parse_xml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from motion import resolve_config, transition_xml, timing_xml
-from lint import lum as _lum, mix as _mix, contrast as _contrast  # single source for color math
+from lint import lum as _lum, mix as _mix, contrast as _contrast, \
+    heat_num as _heat_num, heat_cap as _heat_cap  # single source for color math
 
 ROOT = Path(__file__).resolve().parent.parent
 EMU_W, EMU_H = Inches(13.333), Inches(7.5)
@@ -2536,7 +2537,17 @@ class Deck:
         self.notes(slide, item)
 
     def lay_table(self, item):
-        slide = self.new_slide(self.page_bg(item))
+        """Plain table, or a heat table when table['heat'] is set: dense
+        numbers get a same-hue depth scale — fill = mix(page_bg, accent,
+        t * heat_cap), t = (value - lo) / (hi - lo) per column ('column'
+        scale, the default, for columns in different units) or across all
+        heat cells ('table' scale, only when they share a unit). The scale
+        top is the deepest tint whose number stays readable in ink (see
+        lint.heat_cap); the number is always ink, never reversed out, and
+        the minimum cell is exactly the page ground. slide-level
+        'highlight' is a row index: the story row's label goes accent."""
+        pbg = self.page_bg(item)
+        slide = self.new_slide(pbg)
         y = self.header(slide, item['title'], item.get('kicker'))
         t = item['table']
         rows, cols = len(t['rows']) + 1, len(t['headers'])
@@ -2544,6 +2555,8 @@ class Deck:
                                     Inches(11.49), Inches(0.5 * rows))
         self.anim_step(gf, effect='fade', dur=0.55, delay=0.15)
         table = gf.table
+        fills = self._heat_fills(pbg, t)
+        hl = item.get('highlight')
         for j, htxt in enumerate(t['headers']):
             cell = table.cell(0, j)
             cell.text = ''
@@ -2557,16 +2570,62 @@ class Deck:
                 cell = table.cell(i, j)
                 cell.text = ''
                 p = cell.text_frame.paragraphs[0]
-                set_run(p.add_run(), str(val), 13, j == 0, self.s['ink'],
+                color = self.s['accent'] if (j == 0 and isinstance(hl, int)
+                                             and not isinstance(hl, bool)
+                                             and i - 1 == hl) else self.s['ink']
+                set_run(p.add_run(), str(val), 13, j == 0, color,
                         self.s['body_font'], self.s.get('ea_font'))
                 cell.fill.solid()
-                cell.fill.fore_color.rgb = C(self.s.get('surface', 'F2F2F2') if i % 2 == 0 else self.s['bg'])
+                fill = fills.get((i, j))
+                cell.fill.fore_color.rgb = C(fill if fill else
+                    (self.s.get('surface', 'F2F2F2') if i % 2 == 0 else self.s['bg']))
         if item.get('source'):
             add_text(slide, MARGIN, Inches(6.62), Inches(11.5), Inches(0.3),
                      [{'text': item['source'], 'size': 9.5, 'color': self.s['muted'],
                        'font': self.s['body_font'], 'ea': self.s.get('ea_font')}])
         self.footer(slide)
         self.notes(slide, item)
+
+    def _heat_fills(self, pbg, t):
+        """Heat fills for a table: {(data_row, col): hex fill}. Invalid spec
+        (bad index, non-numeric cell) leaves the cell unpainted — lint is
+        the gate that reports it, the builder never crashes a deck."""
+        heat = t.get('heat')
+        if heat is None:
+            return {}
+        if heat is True:
+            cols, scale = list(range(1, len(t.get('headers', [])))), 'column'
+        elif isinstance(heat, dict):
+            cols, scale = heat.get('columns', []), heat.get('scale', 'column')
+        else:
+            return {}
+        if not isinstance(cols, list) or scale not in ('column', 'table'):
+            return {}
+        headers, rows = t.get('headers', []), t.get('rows', [])
+        vals = {}
+        for cj in cols:
+            if not isinstance(cj, int) or isinstance(cj, bool) \
+                    or not 0 <= cj < len(headers):
+                continue
+            for i, row in enumerate(rows, 1):
+                if cj >= len(row):
+                    continue
+                v = _heat_num(row[cj])
+                if v is not None:
+                    vals[(i, cj)] = v
+        if not vals:
+            return {}
+        cap = _heat_cap(self.s, pbg)
+        fills = {}
+        for (i, cj), v in vals.items():
+            if scale == 'table':
+                lo, hi = min(vals.values()), max(vals.values())
+            else:
+                cvs = [vv for (rr, cc), vv in vals.items() if cc == cj]
+                lo, hi = min(cvs), max(cvs)
+            tt = 0.5 if hi == lo else (v - lo) / (hi - lo)
+            fills[(i, cj)] = _mix(pbg, self.s['accent'], tt * cap)
+        return fills
 
     def _progress_ring(self, slide, cx, cy, d, pct, track, bg):
         """A progress ring at KPI scale: one accent arc on a muted track

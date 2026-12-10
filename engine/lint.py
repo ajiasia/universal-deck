@@ -79,6 +79,37 @@ def mix(h1, h2, t):
                    for i in (0, 2, 4))
 
 
+def heat_num(cell):
+    """Parse a table cell for heat scaling: '45%', '1,280', '-8' -> float,
+    anything else -> None. Booleans are not numbers."""
+    if isinstance(cell, bool) or cell is None:
+        return None
+    try:
+        return float(str(cell).strip().replace(',', '').rstrip('%').strip())
+    except (ValueError, TypeError):
+        return None
+
+
+def heat_cap(style, page_bg):
+    """Deepest heat tint whose number stays readable in ink: the largest t
+    such that EVERY tint in [0, t] of the page_bg -> accent ramp keeps
+    ink contrast >= 4.5. The scan stops at the first failure — the ramp
+    crosses a luminance band where neither ink nor page-bg text reaches
+    4.5 in 22 of 23 styles (only bold-editorial reads in ink all the way
+    to full accent), so the largest passing t would jump the dead band
+    and paint unreadable middle cells. The number is therefore always
+    ink, never reversed out; the scale top is the deepest readable tint,
+    not full accent. Worst case across styles is 0.40 (chalkboard)."""
+    cap = 0.0
+    for i in range(101):
+        t = i / 100
+        if contrast(style['ink'], mix(page_bg, style['accent'], t)) >= 4.5:
+            cap = t
+        else:
+            break
+    return cap
+
+
 def all_text(item):
     out = []
     def walk(o):
@@ -847,6 +878,101 @@ def lint(project, style_name):
             t = s.get('table', {})
             if len(t.get('rows', [])) > cap['rows'] or len(t.get('headers', [])) > cap['cols']:
                 p0.append(f"{tag}: table exceeds {cap['rows']} rows / {cap['cols']} cols")
+            hl = s.get('highlight')
+            if hl is not None and not (isinstance(hl, int) and not isinstance(hl, bool)
+                                       and 0 <= hl < len(t.get('rows', []))):
+                p0.append(f"{tag}: table highlight {hl} outside the rows "
+                          f"(a heat table's story row, 0-based)")
+            heat = t.get('heat')
+            if heat is not None:
+                # heat table: dense numbers get a same-hue depth scale —
+                # fill = mix(page_bg, accent, t * heat_cap), number always ink.
+                # heat is true (every column but the label column) or
+                # {columns: [...], scale: 'column'|'table'}; 'column' (the
+                # default) normalizes each column on its own min/max, for
+                # columns in different units; 'table' shares one min/max
+                # across all heat cells, only when they share a unit.
+                if heat is True:
+                    cols = list(range(1, len(t.get('headers', []))))
+                    scale = 'column'
+                elif isinstance(heat, dict):
+                    cols, scale = heat.get('columns'), heat.get('scale', 'column')
+                else:
+                    p0.append(f"{tag}: table heat must be true or "
+                              f"{{columns, scale?}}, got {heat!r}")
+                    cols, scale = None, None
+                if cols is not None:
+                    if scale not in ('column', 'table'):
+                        p0.append(f"{tag}: table heat scale must be 'column' or "
+                                  f"'table', got {scale!r}")
+                    if not isinstance(cols, list) or not cols:
+                        p0.append(f"{tag}: table heat columns must be a non-empty "
+                                  f"list of column indices, got {cols!r}")
+                    else:
+                        headers, rows = t.get('headers', []), t.get('rows', [])
+                        vals = {}
+                        for cj in cols:
+                            if not isinstance(cj, int) or isinstance(cj, bool):
+                                p0.append(f"{tag}: table heat column {cj!r} "
+                                          f"is not an index")
+                                continue
+                            if cj == 0:
+                                p0.append(f"{tag}: table heat must not include "
+                                          f"column 0 — the row labels are text, "
+                                          f"not values")
+                                continue
+                            if not 0 <= cj < len(headers):
+                                p0.append(f"{tag}: table heat column {cj} outside "
+                                          f"the {len(headers)} columns")
+                                continue
+                            col_vals = []
+                            for ri, row in enumerate(rows):
+                                if cj >= len(row):
+                                    p0.append(f"{tag}: table row {ri} has no cell "
+                                              f"for heat column {cj}")
+                                    continue
+                                v = heat_num(row[cj])
+                                if v is None:
+                                    p0.append(f"{tag}: table heat cell row {ri} "
+                                              f"col {cj} '{row[cj]}' is not a number "
+                                              f"— a heat column holds numbers only")
+                                else:
+                                    vals[(ri, cj)] = v
+                                    col_vals.append(v)
+                            if col_vals and scale == 'column' \
+                                    and len(set(col_vals)) == 1:
+                                p1.append(f"{tag}: table heat column {cj} "
+                                          f"({headers[cj]}) has no variation "
+                                          f"(all {col_vals[0]}) — a heat column "
+                                          f"with nothing to compare is decoration")
+                        if vals and scale == 'table' \
+                                and len(set(vals.values())) == 1:
+                            p1.append(f"{tag}: table heat has no variation across "
+                                      f"all heat cells (all {next(iter(vals.values()))}) "
+                                      f"— a heat table with nothing to compare is "
+                                      f"decoration")
+                        if vals and scale in ('column', 'table'):
+                            # readability, recomputed with the builder's own
+                            # cap math: every painted fill must keep its ink
+                            # number at contrast >= 4.5
+                            pbg = style.get('surface', style['bg']) \
+                                if s.get('tone') == 'surface' else style['bg']
+                            hc = heat_cap(style, pbg)
+                            for (ri, cj), v in vals.items():
+                                if scale == 'table':
+                                    lo = min(vals.values())
+                                    hi = max(vals.values())
+                                else:
+                                    cvs = [vv for (rr, cc), vv in vals.items()
+                                           if cc == cj]
+                                    lo, hi = min(cvs), max(cvs)
+                                tt = 0.5 if hi == lo else (v - lo) / (hi - lo)
+                                fill = mix(pbg, style['accent'], tt * hc)
+                                cr = contrast(style['ink'], fill)
+                                if cr < 4.5:
+                                    p0.append(f"{tag}: table heat cell row {ri} "
+                                              f"col {cj} fill {fill} keeps ink at "
+                                              f"contrast {cr:.2f} < 4.5")
         if lay == 'kpi' and len(s.get('kpis', [])) > cap['kpis']:
             p0.append(f"{tag}: kpis > {cap['kpis']}")
         if lay == 'kpi':
