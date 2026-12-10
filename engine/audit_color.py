@@ -23,6 +23,12 @@ Usage: python3 engine/audit_color.py <style_name> <png_dir_or_files...>
            [--page N]        # normal-vision audit: the same pairwise
                              # CIEDE2000 check without any simulation, for the
                              # categorical palette itself (v1.28.0).
+       python3 engine/audit_color.py <style_name> --gray --deck <deck.json>
+           [--page N]        # grayscale / print audit: chart colors must
+                             # stay apart by lightness (ΔL*) alone when the
+                             # deck is printed as a handout, plus dark-ground,
+                             # hairline and speaker-notes coverage notes
+                             # (v1.37.0, METHOD 「讲义/打印形态」).
 Exit code is always 0 — this is an audit report, not a gate.
 """
 import json, sys
@@ -274,6 +280,29 @@ def chart_colors(chart, style):
     return names, [pal[i % len(pal)] for i in range(len(names))]
 
 
+def _data_pages(deck_path, page=None):
+    """(slides, [(page_no, title, chart), ...]) with workbook bindings and
+    data_file CSVs resolved — shared by the cvd/vision/gray audits."""
+    deck = json.loads(Path(deck_path).read_text(encoding='utf-8'))
+    for e in resolve_deck(deck, Path(deck_path).parent):
+        print(f'⚠ data pipeline: {e}')
+    slides = deck.get('slides', [])
+    data_pages = []
+    for i, s in enumerate(slides, 1):
+        if page is not None and i != page:
+            continue
+        ch = s.get('chart') or (s.get('data') or {}).get('chart')
+        if not ch:
+            continue
+        if ch.get('data_file'):
+            base = Path(deck_path).parent
+            cats, sers = _load_chart_csv(base / ch['data_file'])
+            ch = dict(ch)
+            ch['categories'], ch['series'] = cats, sers
+        data_pages.append((i, s.get('title', ''), ch))
+    return slides, data_pages
+
+
 def cvd_audit(style_name, deck_path, page=None, deficiency=None, vision=False):
     """Simulate color-vision deficiency on every data page's real chart
     colors and report pairs too close to tell apart. page is 1-based;
@@ -298,23 +327,7 @@ def cvd_audit(style_name, deck_path, page=None, deficiency=None, vision=False):
         print(f"unknown style {style_name!r} — see styles/ for the 24 names")
         return
     style = _effective_style(style_name, deck_path)
-    deck = json.loads(Path(deck_path).read_text(encoding='utf-8'))
-    for e in resolve_deck(deck, Path(deck_path).parent):
-        print(f'⚠ data pipeline: {e}')
-    slides = deck.get('slides', [])
-    data_pages = []
-    for i, s in enumerate(slides, 1):
-        if page is not None and i != page:
-            continue
-        ch = s.get('chart') or (s.get('data') or {}).get('chart')
-        if not ch:
-            continue
-        if ch.get('data_file'):
-            base = Path(deck_path).parent
-            cats, sers = _load_chart_csv(base / ch['data_file'])
-            ch = dict(ch)
-            ch['categories'], ch['series'] = cats, sers
-        data_pages.append((i, s.get('title', ''), ch))
+    slides, data_pages = _data_pages(deck_path, page)
     print((f"normal-vision audit · {style_name}" if vision else
             f"colorblind audit · {style_name}")
           + f" · {len(data_pages)} data page"
@@ -368,6 +381,107 @@ def cvd_audit(style_name, deck_path, page=None, deficiency=None, vision=False):
               + ("普通视觉下全过" if vision else "三档色盲模拟下全过"))
 
 
+# --- grayscale / print audit (v1.37.0) ------------------------------------
+#
+# A handout printed on an office laser printer keeps only lightness: hue
+# identity is gone, so chart roles that differ in color but sit at the same
+# L* print as the same gray. Same reconstruction as the cvd audit (the
+# builder's real chart colors), scored by |ΔL*| instead of ΔE00.
+# Thresholds: ΔL* < 6 撞值 (prints as one gray), 6–12 勉强 (separable side
+# by side, dot gain on cheap paper eats the rest). Calibration on the
+# example deck × all 24 styles: the highlight pair (accent vs context gray)
+# bottoms out at ΔL* 16.5, so story-vs-rest survives grayscale everywhere;
+# the categorical five-rung sequence was fitted for ΔE00, not L*, and some
+# adjacent rungs land within ΔL* 0.1–6 of each other (grid-tech rungs 2/3
+# differ by 0.1) — those are the real collisions this audit exists to name.
+# Style-level print notes ride along: a dark ground prints as a near-solid
+# page, hairlines within ΔL* 10 of the ground may drop out, surface panels
+# within ΔL* 5 vanish as structure (content unaffected), heat tables keep
+# their order by construction, and pages without speaker notes print as a
+# bare slide in notes-page handouts. Audit, not a gate — exit code 0.
+GRAY_THRESHOLD = 6
+GRAY_WARN = 12
+
+
+def _lightness(hexstr):
+    return _rgb_to_lab(hexrgb(hexstr))[0]
+
+
+def gray_audit(style_name, deck_path, page=None):
+    """Grayscale/print audit: chart roles must stay apart by lightness
+    alone, plus style-level print notes and speaker-notes coverage.
+    page is 1-based. Exit code is always 0 — audit, not a gate."""
+    if deck_path is None:
+        print("grayscale audit needs --deck <deck.json> (no pixels involved)")
+        return
+    style_path = ROOT / 'styles' / style_name / 'style.json'
+    if not style_path.exists():
+        print(f"unknown style {style_name!r} — see styles/ for the 24 names")
+        return
+    style = _effective_style(style_name, deck_path)
+    slides, data_pages = _data_pages(deck_path, page)
+    print(f"grayscale audit · {style_name} · {len(data_pages)} data page"
+          + ("s" if len(data_pages) != 1 else "")
+          + (f" · p{page}" if page else "")
+          + f" · ΔL* < {GRAY_THRESHOLD:g} 撞值，"
+            f"{GRAY_THRESHOLD:g}–{GRAY_WARN:g} 勉强")
+    bg_l = _lightness(style['bg'])
+    if bg_l < 35:
+        print(f"  WARN 深底风格（bg L*={bg_l:.0f}）：整页打印近乎满版墨，"
+              f"讲义建议换浅色风格重建（内容零改动）或只打备注页")
+    if 'line' in style:
+        d = abs(_lightness(style['line']) - bg_l)
+        if d < 10:
+            print(f"  提示 发丝线与页底 ΔL*={d:.1f}：灰度打印可能断线，"
+                  f"靠线分隔的版式（matrix/before-after/logo-wall）先打一页样张")
+    if 'surface' in style:
+        d = abs(_lightness(style['surface']) - bg_l)
+        if d < 5:
+            print(f"  提示 面板底与页底 ΔL*={d:.1f}：灰度下色块结构消失，"
+                  f"内容不受影响，靠色块分区的页打印前先看样张")
+    n_fail = n_warn = 0
+    for i, title, ch in data_pages:
+        typ = ch.get('type', 'bar')
+        labels, colors = chart_colors(ch, style)
+        cover, note = CVD_LABEL_COVER.get(typ, ('none', ''))
+        pairs = []
+        for a in range(len(colors)):
+            for b in range(a + 1, len(colors)):
+                pairs.append((labels[a], labels[b],
+                              abs(_lightness(colors[a])
+                                  - _lightness(colors[b]))))
+        bad = [p for p in pairs if p[2] < GRAY_THRESHOLD]
+        marg = [p for p in pairs if GRAY_THRESHOLD <= p[2] < GRAY_WARN]
+        n_fail += len(bad)
+        n_warn += len(marg)
+        print(f"  p{i} {typ} · {len(sorted(set(colors)))} 色"
+              + (f" · {title[:18]}" if title else ""))
+        for la, lb, d in bad:
+            print(f"    撞值 {la} ~ {lb} · ΔL*={d:.1f} —— {note}")
+        for la, lb, d in marg:
+            print(f"    勉强 {la} ~ {lb} · ΔL*={d:.1f}（并排可分，"
+                  f"便宜纸网点扩张后易混）")
+        if not bad and not marg:
+            print("    OK（灰度下靠深浅可分）")
+    heat_pages = [i for i, s in enumerate(slides, 1)
+                  if (page is None or i == page)
+                  and s.get('layout') == 'table'
+                  and (s.get('heat') or (s.get('table') or {}).get('heat'))]
+    for i in heat_pages:
+        print(f"  p{i} heat 表 · 同色相单调刻度，灰度下深浅序不变，数字墨字——OK")
+    if page is None and slides:
+        missing = [i for i, s in enumerate(slides, 1) if not s.get('note')]
+        print(f"  讲稿备注覆盖 {len(slides) - len(missing)}/{len(slides)} 页"
+              + (f"，缺备注：{missing}（备注页讲义上是光秃秃一页）"
+                 if missing else "，备注页讲义可直接打"))
+    if n_fail or n_warn:
+        print(f"  WARN 撞值 {n_fail} 对，勉强 {n_warn} 对——"
+              f"直标兜底的页可读，标「须改色」的页加 highlight、减类别或换风格；"
+              f"highlight 页的故事色与退灰 ΔL* 全风格 ≥16.5，灰度下天然可分")
+    else:
+        print("  OK — 图表色在灰度下靠深浅全过")
+
+
 if __name__ == '__main__':
     args = sys.argv[1:]
     deck = None
@@ -397,6 +511,15 @@ if __name__ == '__main__':
             page = int(args[i + 1])
             del args[i:i + 2]
         cvd_audit(args[0], deck, page=page, vision=True)
+        sys.exit(0)
+    if '--gray' in args:
+        args.remove('--gray')
+        page = None
+        if '--page' in args:
+            i = args.index('--page')
+            page = int(args[i + 1])
+            del args[i:i + 2]
+        gray_audit(args[0], deck, page=page)
         sys.exit(0)
     style = args[0]
     paths = []

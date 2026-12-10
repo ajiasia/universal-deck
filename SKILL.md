@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.36.0
+version: 1.37.0
 license: MIT
 ---
 
@@ -85,7 +85,9 @@ license: MIT
       直标兜底的页可留（见 METHOD「色盲检验」）。分类色是各风格的
       categorical 五色序（accent 同色相的深浅与灰阶，见 METHOD「分类配色」，
       不是 ink/muted/accent2 轮用）；普通视觉的可分性查 `--vision`。
-      评审不过不交付
+      要打讲义/留纸质版的另跑灰度检验 `--gray`（撞值 ΔL\* < 6 且无直标
+      兜底的页加 highlight 或换风格，深底风格换浅色重建，见 METHOD
+      「讲义/打印形态」）。评审不过不交付
 - [ ] 9. 交付：.pptx + 一句话说明（风格、页数、数字出处、还差什么素材）
 ```
 
@@ -631,6 +633,10 @@ python3 engine/audit_color.py <name> --cvd --deck <project>/deck.json
 python3 engine/audit_color.py <name> --vision --deck <project>/deck.json
                                                        # 普通视觉检验：同一套成对 CIEDE2000，
                                                        # 不做色盲模拟，查分类色序本身可不可分
+python3 engine/audit_color.py <name> --gray --deck <project>/deck.json
+                                                       # 灰度/打印检验：图表色靠明度 ΔL* 可不可分，
+                                                       # 另报深底/发丝线/讲稿备注覆盖（打讲义前跑，
+                                                       # 自检非门禁，见 METHOD「讲义/打印形态」）
 python3 engine/render_regression.py                    # 全量渲染回归：示例 deck × 全 24 风格
                                                        # 渲染成图与基线逐页像素比对，出差异报告
                                                        # （改引擎后一键复跑；审计工具，非门禁，
