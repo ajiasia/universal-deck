@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.25.0
+version: 1.26.0
 license: MIT
 ---
 
@@ -37,7 +37,10 @@ license: MIT
    「故事线检验」与 METHOD「标题纪律」。
 5. **P0 不过不交付**：`engine/lint.py` 的 P0（占位符泄露、对比度、容量溢出、
    未登记数字、字体超过 3 种、图片缺失或未授权）任何一条失败，先修再交。
-6. **图片必须有来源**：取图优先级——用户自备 > 文生图生成 > 明确免费商用
+6. **数字格式全册统一**：千分位、金额单位（万 / 万元）、小数位、负数写法、
+   百分比写法，同一类数字全册只许一种（见 METHOD「数字格式」）；
+   lint 以 P1 报混排，不新增 P0，修法是统一其中一种写法。
+7. **图片必须有来源**：取图优先级——用户自备 > 文生图生成 > 明确免费商用
    图库（Wikimedia Commons / Openverse / Unsplash / Pexels 等）。每张图登记
    `assets.json`（source / license，CC 类还要 credit 署名）；来源不明的网图
    一律不许扒进 deck。用户自己的图片在 user_data 页豁免登记。
@@ -55,7 +58,7 @@ license: MIT
       尽量写结构化对象 {purpose, points≤5, transition, seconds}，seconds
       汇总就是全场时长预算，超预算先砍页再砍字
 - [ ] 3. 登记 facts.json：引用的外部数字写清 value / display / source；用户提供的数据标 user_data 豁免，不登记不标注
-- [ ] 3b. 登记 assets.json：每张配图写清 source / license（见铁律 6）；没有图先按优先级取图，不许用来源不明的网图
+- [ ] 3b. 登记 assets.json：每张配图写清 source / license（见铁律 7）；没有图先按优先级取图，不许用来源不明的网图
 - [ ] 4. 选风格：按信号自动推荐（见下表）；拿不准就用同 1 页内容出 3 种样张让用户挑
 - [ ] 5. 规划：engine/plan.py 生成 plan.json，容量超限在大纲阶段就换版式
 - [ ] 6. 构建：engine/build_pptx.py 生成 .pptx（可 --gallery 一次出全部 23 种）；
@@ -472,6 +475,7 @@ python3 engine/audit_color.py <name> <slide-png-dir> --deck <project>/deck.json
 - 缩到最小看像不像 AI 模板预览图？逐条对照 METHOD「去 AI 味清单」：渐变、默认蓝、emoji、等长排比、连续同版式、AI 文案词，命中哪条改哪条（lint 已自动查后五类）。
 - 有没有标题上方的全大写小标签、超大装饰数字？lint 的精神就是拦这些，绕过去 = 翻车。
 - 有没有「赋能 / 颠覆 / 综上所述 / 值得一提的是」？lint P1 有词表，逐条改掉。
+- 数字格式有没有混排：百分比小数位、金额单位（万 / 万元）、千分位、负数写法，同一类数字两种写法会被 lint P1 报出（见 METHOD「数字格式」），统一其中一种再交。
 - 图表选型对不对：类别比较用柱状、时序用折线、占比构成用 waffle（一格=1%，2–5 份）、前后对比与排名易位用 slope、两期位移大小用 dumbbell、单组排名座次用 lollipop（2–12 类、细梗 + 圆点、行按值排）、两轴定位与聚类用 scatter（3–12 个点、系列就是两条轴、第 3 条做气泡大小、象限线只画在有意义的阈值上）、量与率同页用 combo（柱 = 量左轴从 0 起、线 = 率右轴可不起 0、两轴都标名带单位、线点逐点直标、highlight 只讲一个时点）、起止总量之间的增减桥用 waterfall（账必须平）、跨组比构成用 composition（一根条一组、每行合计 100，2–5 份 × 1–3 行）、单组构成 + 圆心故事数字用 donut（2–5 份、highlight 必填）、KPI 进度用 kpi 的 progress（bar 并排比、ring 单项强调，环不是仪表盘）、同一事物改造前后对比用 before-after（发丝竖线分两半、before 退灰、中央可放变化标记）、两轴四象限用 matrix（禁卡片阵列）、里程碑时间轴用 timeline（3–6 个节点，单轴 + 上下交错标签，不画卡片）、项目排期用 gantt（3–8 个任务、条长 ∝ 工期、依赖只许 finish-to-start、今日线 muted 虚线、开始 = 结束是里程碑菱形）、行列都是数字、要一眼看到高低时用 table + heat（同色相单调刻度、数字墨字、逐列归一、红绿双色禁）、KPI 用 kpi 版式不用仪表盘；实心饼图仍禁。
 - 每页有没有讲稿备注？没有的页，讲的人会卡住 — 补上（目的/要点/转场各一句）。
 

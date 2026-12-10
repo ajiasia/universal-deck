@@ -8,7 +8,9 @@ P0 (fail): placeholder leak, contrast below WCAG floor, layout capacity overflow
 P1 (warn): generic (non-assertion) titles, anti-slop phrases, missing speaker notes,
            missing source on data/table/kpi slides, near-identical bullet lengths,
            same layout on consecutive slides (AI-flavor monotony), image not
-           registered in assets.json, CC image without attribution credit.
+           registered in assets.json, CC image without attribution credit,
+           mixed number formats across the deck (thousands separators, units,
+           decimal places, minus signs, percent writing).
 
 Usage: python3 engine/lint.py <project_dir> [--style <name>]
 Exit code 1 when any P0 fails.
@@ -146,6 +148,93 @@ def load_chart_csv(path):
                'values': [float(r[i].replace(',', '').replace('%', '')) for r in body]}
               for i in range(1, len(header))]
     return cats, series
+
+
+NUMFMT_DATES = re.compile(
+    r'\d{4}-\d{1,2}(?:-\d{1,2})?|\d{4} 年|\d{1,2} 月|\d{4} Q[1-4]|\b(?:19|20)\d{2}\b')
+NUMFMT_FULLWIDTH = re.compile(r'[０-９]')
+
+
+def _dec_places(nums):
+    return {len(n.split('.')[1]) if '.' in n else 0 for n in nums}
+
+
+def check_number_format(deck):
+    """Deck-level P1 only (never P0): one deck, one way of writing each
+    kind of number. Dates and years are stripped first (a plan date or a
+    year label is metadata, not a number), and the scan covers the same
+    text surface as the provenance probe (source lines and speaker notes
+    excluded — the reader never sees them on the page). Six dimensions,
+    each with one canonical form in METHOD「数字格式」:
+    percent decimals (41% vs 41.0% must not mix), percent writing
+    (数字 + % vs 百分之…), 百分点 decimals, money units (bare 万 vs
+    万元), thousands separators (2,400 vs 2400), minus glyphs
+    (全角 − is canonical, matching the builder's dumbbell/waterfall
+    delta labels; 半角 -, en dash, 括号, 负字 must not mix with it),
+    and full-width digits."""
+    text = '\n'.join(all_text(s) for s in deck.get('slides', []))
+    text = NUMFMT_DATES.sub(' ', text)
+    out = []
+    pcts = re.findall(r'(\d+(?:\.\d+)?)\s*%', text)
+    decs = _dec_places(pcts)
+    if len(decs) > 1:
+        shown = []
+        for d in sorted(decs):
+            for p in pcts:
+                if (len(p.split('.')[1]) if '.' in p else 0) == d:
+                    shown.append(p + '%')
+                    break
+        out.append("deck: 数字格式：百分比小数位混排（" + " / ".join(shown) +
+                   "）——全册统一 0 位或 1 位小数，见 METHOD「数字格式」")
+    if '百分之' in text and pcts:
+        out.append("deck: 数字格式：百分比写法混排（「百分之…」与 % 并存）"
+                   "——全册统一用数字 + %，见 METHOD「数字格式」")
+    pts = re.findall(r'(\d+(?:\.\d+)?)\s*个百分点', text)
+    if len(_dec_places(pts)) > 1:
+        out.append("deck: 数字格式：「百分点」小数位混排——与百分比同规，"
+                   "全册统一 0 位或 1 位小数，见 METHOD「数字格式」")
+    money = re.findall(r'(\d+(?:\.\d+)?)\s*(万元|亿元|万|亿|元)', text)
+    units = {u for _, u in money}
+    if '万' in units and '万元' in units:
+        out.append("deck: 数字格式：金额单位混排（裸「万」与「万元」并存）"
+                   "——≥1 万的金额全册统一用「万元」，见 METHOD「数字格式」")
+    if '亿' in units and '亿元' in units:
+        out.append("deck: 数字格式：金额单位混排（裸「亿」与「亿元」并存）"
+                   "——≥1 亿的金额全册统一用「亿元」，见 METHOD「数字格式」")
+    for u in sorted(units):
+        if len(_dec_places([n for n, uu in money if uu == u])) > 1:
+            out.append(f"deck: 数字格式：「{u}」金额小数位混排——同一单位"
+                       f"全册统一小数位，见 METHOD「数字格式」")
+    grouped = re.findall(r'\d{1,3}(?:,\d{3})+(?:\.\d+)?', text)
+    bare_big = re.findall(r'(?<![\d,.])\d{5,}(?!\d)', text)
+    if grouped and bare_big:
+        out.append(f"deck: 数字格式：千分位混排（带逗号如 {grouped[0]}，"
+                   f"与不带逗号的 {bare_big[0]} 并存）——全册二选一，大数"
+                   f"优先换算成「万/万元」，见 METHOD「数字格式」")
+    for tok in set(re.findall(r'\d[\d,]*', text)):
+        if ',' in tok and not re.fullmatch(r'\d{1,3}(?:,\d{3})+(?:\.\d+)?', tok):
+            out.append(f"deck: 数字格式：千分位分组错误「{tok}」——逗号"
+                       f"只许每三位一组，见 METHOD「数字格式」")
+            break
+    neg = set()
+    if re.search(r'(?<!\d)-(?=\d)', text):
+        neg.add('半角 -')
+    if re.search(r'−(?=\d)', text):
+        neg.add('全角 −')
+    if re.search(r'(?<!\d)–(?=\d)', text):
+        neg.add('en dash –')
+    if re.search(r'\(\s*-?\d+(?:\.\d+)?\s*\)', text):
+        neg.add('括号 (8)')
+    if re.search(r'负\s*\d', text):
+        neg.add('「负」字')
+    if len(neg) > 1:
+        out.append("deck: 数字格式：负数写法混排（" + "、".join(sorted(neg)) +
+                   " 并存）——全册统一用全角减号 −，变化量写 (+8) / (−8)，"
+                   "见 METHOD「数字格式」")
+    if NUMFMT_FULLWIDTH.search(text):
+        out.append("deck: 数字格式：出现全角数字（如 １２８）——全册用半角"
+                   "数字，见 METHOD「数字格式」")
+    return out
 
 
 def lint(project, style_name):
@@ -1157,6 +1246,11 @@ def lint(project, style_name):
         p1.append(f"deck: {len(tilted)}/{n_slides} slides carry a tilt — a break "
                   f"on every page is not a break, it is noise; keep one tilted "
                   f"element on at most a third of the pages")
+    # number-format consistency (P1 only, never P0): one deck, one way of
+    # writing each kind of number — thousands separators, units, decimal
+    # places, minus signs and percent writing must not mix. Dates and years
+    # are stripped first (a plan date is metadata, not a number).
+    p1.extend(check_number_format(deck))
     # eyebrow discipline: a kicker above every heading
     # is a template reflex — kickers mark real chapters, not every page
     content = [s for s in deck.get('slides', [])
