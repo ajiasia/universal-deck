@@ -51,7 +51,7 @@ logo（主版/反白版、放置角、出现页、高度与留白）和禁用色
 | `timeline` | 里程碑时间轴（路线图、扩张计划） | milestones（3–6 个，每节点 date + title + desc，日期 ≤10 字、标题 ≤14 字、说明 ≤28 字）, highlight, takeaway |
 | `gantt` | 项目排期（任务计划、扩张排期） | tasks（3–8 个，每任务 name + start/end（YYYY-MM-DD），任务名 ≤14 字）, range{start, end}（可省，缺省按任务首末月取）, dependencies[{from, to}]（只许 finish-to-start）, today（可省，muted 虚线 + `今日`）, highlight, takeaway |
 | `before-after` | 同一事物改造前后对比（同一门店/流程/产品改版前后） | before{label, items ≤5 条}, after{label, items ≤5 条}（每条 ≤28 字）, delta（≤12 字，分隔线中部的变化标记）, highlight（0=before、1=after，缺省 1）, takeaway |
-| `data` | 图表页 | chart{type（bar/line/hbar/waffle/slope/dumbbell/waterfall/composition/donut/lollipop/scatter/combo/small-multiples/sankey）, categories, series, highlight, labels, kind（small-multiples 面板形态 bar/line，缺省 bar）, icon（waffle 点阵图标）, quadrants（scatter 象限线：true 或 {x, y}）, annotations（标注层：band/bracket/callout，只许 bar/line/combo/waterfall），nodes+flows（sankey 专用，替代 categories/series）}, side, source |
+| `data` | 图表页 | chart{type（bar/line/hbar/waffle/slope/dumbbell/waterfall/composition/donut/lollipop/scatter/combo/small-multiples/sankey）, categories, series, highlight, labels, kind（small-multiples 面板形态 bar/line，缺省 bar）, icon（waffle 点阵图标）, quadrants（scatter 象限线：true 或 {x, y}）, annotations（标注层：band/bracket/callout，只许 bar/line/combo/waterfall），semantic（语义色：true=cn 红涨绿跌 / {convention: intl}=绿涨红跌 / false=退出整册默认，只许 waterfall/dumbbell/slope/lollipop/单系列 bar/hbar；deck 顶层同字段是整册默认），nodes+flows（sankey 专用，替代 categories/series）}, side, source |
 | `org` | 组织架构 / 团队页 | root{name, role, photo}（可省，省了是团队页）, groups（2–5 组，每组 label + leader{name, role, photo} + members ≤5 人{name, role}）, highlight, takeaway；照片只给 root 与 leader |
 | `logo-wall` | 客户 / 伙伴 logo 墙 | logos（4–12 家，每家 name 必填 + image 可选 + note 可选；只有名字可写字符串）, highlight, takeaway；logo 图片自动单色化 |
 | `exec-summary` | 执行摘要（一页总览，放 deck 开头） | title（结论句 ≤28 字）, supports（2–4 条、3 条为标准，每条 heading ≤12 字 + evidence ≤28 字）, actions（1–2 条，每条 ≤28 字）, source；每本 deck 至多 1 页 |
@@ -148,6 +148,11 @@ logo（主版/反白版、放置角、出现页、高度与留白）和禁用色
   起止总量之间的增减桥用 `type: "waterfall"`（categories 是 3–8 个步骤，
   首尾是期初/期末总量、中间是带符号的增减，series 只许 1 条、末值须等于
   首值加全部增减，`highlight` 指故事步骤、其余柱退灰）；
+  增减即含义时给增减图型加 `semantic: true`（红涨绿跌，`{convention:
+  "intl"}` 切绿涨红跌，deck 顶层同字段作整册默认、单图 `false` 退出）：
+  waterfall/dumbbell/slope/lollipop/单系列 bar/hbar 按符号或方向上色，
+  总量保持 ink、零/持平/前值退灰，highlight 不退灰靠描边/线宽/加粗；
+  存量排名与构成图不开，色对由引擎按页底派生、不用选色）；
   跨组比构成用 `type: "composition"`（categories 是 2–5 份，series 是一行
   一组、1–3 行，每行值是百分比、合计必须正好 100，`highlight` 指故事份、
   其余段退灰；段内直标值、条下 0/50/100 刻度）；

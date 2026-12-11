@@ -257,3 +257,98 @@ def categorical_palette(style):
                     for c in seq)):
         return [c.upper() for c in seq]
     return _derive(style)
+
+
+# --- semantic up/down colors (v1.50.0) -------------------------------------
+#
+# Opt-in red/green for signed-change charts ("semantic": true on a chart,
+# or deck-level as the default for every supported chart). The pair is
+# DERIVED from the effective ground, never stored per style, so a brand
+# bg override re-derives it and a brand accent override cannot break it:
+# red always sits ~16 L* darker than green, on light and dark grounds
+# alike. That deliberate lightness gap is the colorblind design — under
+# protanopia/deuteranopia simulation the pair still measures ΔE00 >= 23
+# on every style (the hue collapses, the lightness order does not), and
+# in grayscale the two read as a dark mark vs a light mark; the signed
+# direct labels every supported chart already carries are the final
+# fallback. Convention only swaps which MEANING each color carries:
+# cn = 红涨绿跌 (up red), intl = 绿涨红跌 (up green); the colors
+# themselves never move, so "darker = red" holds deck-wide either way.
+# Warning/amber is deliberately NOT defined here: risk pages grade by
+# dot scale + word (v1.46.0, no 红黄绿 traffic light), and a third
+# semantic hue would spend the accent budget on alarm the title should
+# carry. See METHOD「语义色」.
+
+SEMANTIC_TYPES = ('waterfall', 'dumbbell', 'slope', 'lollipop',
+                  'bar', 'hbar', 'column')
+SEMANTIC_CONVENTIONS = ('cn', 'intl')
+
+
+def _semantic_lab(L, hue, chroma):
+    """Lab (L, hue, chroma) as hex, chroma stepped down until the color
+    is inside the sRGB gamut (channel clamping would shift L* and hue,
+    breaking the lightness gap the pair is built on)."""
+    while chroma > 5:
+        a = chroma * math.cos(math.radians(hue))
+        b = chroma * math.sin(math.radians(hue))
+        rgb = lab_to_rgb(L, a, b)
+        lab = _rgb_to_lab(rgb)
+        if abs(lab[0] - L) < 1.2 and math.hypot(lab[1] - a, lab[2] - b) < 3:
+            return hexstr(rgb)
+        chroma -= 2
+    a = chroma * math.cos(math.radians(hue))
+    b = chroma * math.sin(math.radians(hue))
+    return hexstr(lab_to_rgb(L, a, b))
+
+
+def semantic_pair(style):
+    """(red, green) for the style's ground. Light grounds (all 17 light
+    styles, bg L* 93-100): red L*38 / green L*54 — both clear contrast
+    3.0 against bg and surface (worst green 3.25 on riso-duotone bg).
+    Dark grounds (7 styles, bg L* 0-22): red L*56 / green L*72 (worst
+    red 3.40 on chalkboard). A mid-tone ground (no shipped style; only
+    a brand bg override can land there) splits wider around the ground
+    so both sides still clear 3.0 — lint reports the pair if it cannot."""
+    Lbg = _rgb_to_lab(hexrgb(style['bg']))[0]
+    # marks can also sit on surface / surface2 (tone pages, dark
+    # appendix): derive against the most extreme ground the style
+    # carries, shifting both rungs together so the 16 L* gap survives
+    grounds = [Lbg] + [_rgb_to_lab(hexrgb(style[k]))[0]
+                       for k in ('surface', 'surface2') if style.get(k)]
+    if Lbg >= 65:
+        shift = max(0.0, 93.0 - min(grounds))
+        return (_semantic_lab(38 - shift, 35, 62),
+                _semantic_lab(54 - shift, 150, 58))
+    if Lbg <= 35:
+        shift = max(0.0, max(grounds) - 22.0)
+        return (_semantic_lab(56 + shift, 35, 58),
+                _semantic_lab(72 + shift, 150, 50))
+    return (_semantic_lab(max(12.0, Lbg - 32), 35, 55),
+            _semantic_lab(min(88.0, Lbg + 34), 150, 45))
+
+
+def semantic_colors(style, convention='cn'):
+    """(up, down) hexes: cn 红涨绿跌, intl 绿涨红跌."""
+    red, green = semantic_pair(style)
+    return (red, green) if convention != 'intl' else (green, red)
+
+
+def resolve_semantic(chart, deck=None):
+    """The convention in force for a chart — 'cn' / 'intl' / None.
+    Chart-level "semantic" wins over the deck-level default; true means
+    cn, {"convention": "intl"} switches, false opts the chart out of a
+    deck default. Tolerant of malformed values (returns None): lint is
+    the gate that reports them, the builder must not crash on them."""
+    for src in (chart, deck):
+        if not isinstance(src, dict) or 'semantic' not in src:
+            continue
+        v = src['semantic']
+        if v is True:
+            return 'cn'
+        if v is False:
+            return None
+        if isinstance(v, dict):
+            c = v.get('convention', 'cn')
+            return c if c in SEMANTIC_CONVENTIONS else None
+        return None
+    return None

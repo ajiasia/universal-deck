@@ -76,6 +76,8 @@ CHROME = {
         'cost': '代价',
         'verdict': '推荐与代价',
         'risk_cols': ['风险', '概率', '影响', '应对', '责任人'],
+        'up': '涨',
+        'down': '跌',
     },
     'en': {
         'see_appendix': 'See appendix {ref}',
@@ -97,6 +99,8 @@ CHROME = {
         'cost': 'Cost',
         'verdict': 'Recommendation & price',
         'risk_cols': ['Risk', 'Prob.', 'Impact', 'Response', 'Owner'],
+        'up': 'Up',
+        'down': 'Down',
     },
 }
 

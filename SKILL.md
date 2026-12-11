@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.49.0
+version: 1.50.0
 license: MIT
 ---
 
@@ -111,6 +111,7 @@ license: MIT
 {
   "meta": {"title": "…", "short_title": "页脚短标题", "speaker": "…", "org": "…", "date": "…"},
   "data": {"files": {"sales": "data/sales.xlsx", "ops": "data/ops.csv"}},
+  "semantic": true,
   "slides": [
     {"layout": "cover",   "variant": "giant|quiet|image", "kicker": "…", "title": "…", "subtitle": "…", "image": "assets/x.jpg", "note": "讲稿"},
     {"layout": "agenda",  "variant": "columns|giant", "title": "…", "items": ["…", {"text": "…", "icon": "…", "target": "目标页标题或页码"}]},
@@ -121,7 +122,7 @@ license: MIT
     {"layout": "timeline", "title": "结论句", "kicker": "路线图", "milestones": [{"date": "2026 Q4", "title": "供应链中台上线", "desc": "三城一仓"}, {"date": "2027 Q1", "title": "会员体系二期", "desc": "复购目标 45%"}], "highlight": 0, "takeaway": "…"},
     {"layout": "gantt", "title": "结论句", "kicker": "计划", "range": {"start": "2026-12-01", "end": "2027-12-31"}, "tasks": [{"name": "供应链中台上线", "start": "2026-12-01", "end": "2026-12-31"}, {"name": "进驻两个新城市", "start": "2027-04-01", "end": "2027-06-30"}], "dependencies": [{"from": 0, "to": 1}], "today": "2026-12-10", "highlight": 1, "takeaway": "…"},
     {"layout": "before-after", "title": "结论句", "kicker": "小店模型", "before": {"label": "改造前", "items": ["…"]}, "after": {"label": "改造后", "items": ["…"]}, "delta": "26 → 17 个月", "highlight": 1, "takeaway": "…"},
-    {"layout": "data",    "title": "结论句", "chart": {"type": "bar|line|hbar|waffle|slope|dumbbell|waterfall|composition|donut|lollipop|scatter|combo|small-multiples|sankey", "kind": "bar|line（small-multiples 面板形态，缺省 bar）", "categories": [], "series": [{"name": "…", "values": []}], "highlight": 0, "labels": false, "nodes": [{"name": "…", "column": 0}], "flows": [{"from": 0, "to": 1, "value": 0}], "annotations": [{"kind": "band|bracket", "from": 0, "to": 2, "text": "…"}, {"kind": "callout", "at": 3, "text": "…", "story": true}]}, "side": "侧栏解读", "source": "数据来源：…"},
+    {"layout": "data",    "title": "结论句", "chart": {"type": "bar|line|hbar|waffle|slope|dumbbell|waterfall|composition|donut|lollipop|scatter|combo|small-multiples|sankey", "kind": "bar|line（small-multiples 面板形态，缺省 bar）", "categories": [], "series": [{"name": "…", "values": []}], "highlight": 0, "labels": false, "nodes": [{"name": "…", "column": 0}], "flows": [{"from": 0, "to": 1, "value": 0}], "annotations": [{"kind": "band|bracket", "from": 0, "to": 2, "text": "…"}, {"kind": "callout", "at": 3, "text": "…", "story": true}], "semantic": {"convention": "cn|intl"}}, "side": "侧栏解读", "source": "数据来源：…"},
     {"layout": "data",    "title": "结论句", "chart": {"type": "bar", "data_ref": {"file": "sales", "sheet": "月度", "range": "A1:C7"}, "highlight": 0}, "side": "侧栏解读", "source": "数据来源：…"},
     {"layout": "table",   "title": "结论句", "table": {"headers": [], "rows": [[]], "heat": {"columns": [1], "scale": "column"}}, "highlight": 0, "source": "…"},
     {"layout": "table",   "title": "结论句", "table": {"data_ref": {"file": "sales", "sheet": "区域", "range": "A1:D6"}, "heat": true}, "highlight": 0, "source": "…"},
@@ -194,6 +195,10 @@ sankey 节点（nodes）3–10 个、2–3 列（column 0/1/2、每列 1–5 个
 categories/series/data_ref）；单条流占总量 <1% 报 P1；图表标注 annotations ≤3 条（只许
 bar/line/combo/waterfall，band/bracket 文字 ≤12 字、callout ≤20 字、
 callout ≤2 条、band 与 bracket 各自不许重叠、括号至少跨 2 类）；
+语义色 semantic 只许 waterfall/dumbbell/slope/lollipop/bar/hbar（chart 级
+true=cn 红涨绿跌、{"convention": "intl"}=绿涨红跌、false=退出整册默认；
+deck 顶层同字段是整册默认，chart 级覆盖；bar/hbar 只许 1 个系列且不与
+highlight 同用；两种惯例混册报 P1、bar/lollipop 全同号报 P1）；
 matrix 正好 4 个象限（顺序左上/右上/左下/右下）、每象限 ≤5 条、每条 ≤28 字、
 象限名 ≤12 字、轴签 ≤10 字、highlight 只许 0–3；
 timeline 节点（milestones）3–6 个、日期 ≤10 字、标题 ≤14 字、说明 ≤28 字、
@@ -329,6 +334,22 @@ categories/series，chart 里写 `nodes`（`{"name", "column": 0|1|2}`，
 细线承接累计值，每柱直标值（增减带 +/− 号）；`"highlight": 步骤序号`
 把故事步骤留本色、其余柱退灰——账怎么从期初走到期末，一眼读完。
 少于 3 步是柱状图的活，多于 8 步进表格。
+增减本身就是含义时可开语义色 `semantic`（opt-in，缺省仍是 accent + 灰、
+默认长相不变）：chart 级 `"semantic": true` 是国内惯例红涨绿跌，
+`{"convention": "intl"}` 切国际惯例绿涨红跌，deck 顶层同字段作整册默认、
+单图 `"semantic": false` 退出。只许增减型图型——waterfall 增/减步、
+dumbbell 行方向（前值点退灰，图例改标前值/涨/跌）、slope 首末方向、
+lollipop 与单系列 bar/hbar 的带符号值（存量排名不开：水平值不是变化，
+全同号 lint 报 P1）；combo（柱是量、线是率）、line/composition/donut/
+waffle/scatter/funnel（颜色担身份不担符号）不许开，lint 直接拦。
+语义色对由引擎按页底深浅派生（红恒比绿深约 16 个 L*，浅底/深底各一档，
+全 24 风格对比 ≥3.0），红绿色盲与灰度打印靠明度差 + 带符号直标兜底，
+不需要作者选色；惯例只换含义映射、颜色本身不变，全册只许一种惯例
+（混用 lint 报 P1）。highlight 在语义模式下不退灰（退灰会抹掉符号含义）：
+故事步/行/线靠墨色描边（waterfall）、加粗线宽与标签标出，总量保持
+ink、零/持平/前值退 context gray（muted 与语义色同明度、色盲下撞）。bar/hbar 的 highlight 是系列级的，与语义色同用 lint 拦。
+警告色不定义：风险页仍用圆点刻度 + 字，不上红黄绿。选法与色盲依据见
+METHOD「语义色」。
 图表要「指着讲」时加标注层 `chart.annotations`（bar / line / combo /
 waterfall 四种有类别横轴的图）：`{"kind": "band", "from": i, "to": j,
 "text": "三季度爬坡"}` 用一层淡底纹 + 两侧发丝线圈出一段时期；
@@ -559,6 +580,7 @@ Tabler 单线、单色随风格变。
 | 单组排名 / 座次（2–12 类，一组数排大小） | `data`（lollipop） | 细梗 + 圆点从零线长出，点旁直标值；行按值从大到小排，highlight 只讲领跑的那行；柱子太重时换它 |
 | 两轴定位 / 聚类与离群值（3–12 个点，两轴都是真数字） | `data`（scatter） | 点按两轴落位、点旁直标名，第三变量可做气泡大小（面积 ∝ 值）；象限线只画在有意义的阈值上，highlight 只讲右上象限的那点；一轴没意义时用 lollipop，象限定性归类时用 matrix |
 | 起止总量之间的增减桥（期初 → 增减 → 期末） | `data`（waterfall） | 首尾总量柱立在零基线上，中间步上浮/下挂，细线承接累计值；账必须平，highlight 只讲关键一步 |
+| 增减即含义（涨跌/正负要一眼分开） | 上列增减图型 + `semantic` | opt-in 红涨绿跌（cn 缺省）/绿涨红跌（intl），整册默认 + 单图可退；只许 waterfall/dumbbell/slope/lollipop/单系列 bar/hbar，highlight 不退灰靠描边线宽加粗；存量与构成不开 |
 | 图表要指着讲（圈一段时期 / 组一段跨度 / 指一个点说为什么） | `data`（bar/line/combo/waterfall）+ `chart.annotations` | band 淡底纹圈时期、bracket 发丝线组跨度、callout 引线指点；每图 ≤3 条、缺省 muted、只有 story 一条留 accent；标注只指不讲，句子归标题与侧栏 |
 | 跨组比构成（2–5 份 × 1–3 组，如今年 vs 明年） | `data`（composition） | 一根条是一组的一整个，条等长只比构成；段内直标值、条下 0/50/100 刻度；highlight 只讲一份，其余退灰；不画饼图、不比总量 |
 | 单组构成 + 圆心要放故事数字（2–5 份、只讲一份） | `data`（donut） | 环形 + 圆心故事数字、份外直标名与 %；highlight 必填，其余退灰；实心饼图仍禁 |

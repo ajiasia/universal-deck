@@ -36,7 +36,8 @@ from lint import lum as _lum, mix as _mix, contrast as _contrast, \
     heat_num as _heat_num, heat_cap as _heat_cap, \
     nav_targets as _nav_targets  # single source for color math + nav links
 from pptx.opc.constants import RELATIONSHIP_TYPE as _RT
-from palette import categorical_palette  # multi-category sequence (v1.28.0)
+from palette import (SEMANTIC_TYPES, categorical_palette,  # noqa: E402
+                     resolve_semantic, semantic_colors)  # v1.28.0 / v1.50.0
 from data_pipeline import resolve_deck  # workbook bindings (v1.30.0)
 from brand import (LOGO_MAX_WIDTH_IN, apply_brand, load_brand,  # noqa: E402
                    logo_on_page, validate_brand)  # client VI (v1.31.0)
@@ -1749,6 +1750,23 @@ class Deck:
                    'color': self.s['muted'],
                    'font': self.s['body_font'], 'ea': self.s.get('ea_font')}])
 
+    def _semantic(self, ch):
+        """(up, down) hexes when this chart opted into semantic colors
+        (v1.50.0: chart "semantic": true|{"convention": "cn"|"intl"},
+        or the deck-level default; chart false opts out), else None.
+        Only signed-change chart types qualify — deck-level defaults
+        skip other types silently, chart-level misuse is lint's P0.
+        In semantic mode sign colors are never grayed out by highlight
+        (that would erase the meaning the author opted into); the story
+        mark is weight / outline / bold instead. Totals stay ink;
+        zero / unchanged / before marks take the context gray (muted
+        sits at the semantic pair's lightness and collides with one
+        direction under CVD/grayscale — gray_ctx separates by L*)."""
+        conv = resolve_semantic(ch, self.d)
+        if conv is None or ch.get('type', 'bar') not in SEMANTIC_TYPES:
+            return None
+        return semantic_colors(self.s, conv)
+
     def _slope(self, slide, item, y):
         """Slope chart: entities drawn as native straight connectors between
         2-4 time-point columns — the before/after chart: change and rank
@@ -1770,8 +1788,18 @@ class Deck:
         gray_ctx = ('D9D9D9' if _lum(self.s['bg']) >= 0.25
                     else _mix(self.s['bg'], self.s['ink'], 0.38))
         palette = categorical_palette(self.s)
+        sem = self._semantic(ch)
+        sem_col = {}
+        if sem is not None:
+            for i, s_ in enumerate(sers):
+                v = [float(x) for x in s_['values'][:ncols]]
+                d = v[-1] - v[0] if len(v) == ncols else 0
+                sem_col[i] = (sem[0] if d > 0 else
+                              sem[1] if d < 0 else gray_ctx)
 
         def scol(i):
+            if sem is not None:
+                return sem_col[i]
             if hl is not None:
                 return self.s['accent'] if i == hl else gray_ctx
             return palette[i % len(palette)]
@@ -1961,9 +1989,16 @@ class Deck:
         def X(v):
             return Inches(x0 + (v - lo) / (hi - lo) * (x1 - x0))
 
-        # two-dot key: muted dot = before, accent dot = after
-        for k, (c, col) in enumerate(((cats[0], self.s['muted']),
-                                      (cats[1], self.s['accent']))):
+        # two-dot key: muted dot = before, accent dot = after. Semantic
+        # mode: the after dot's color varies by row direction, so the key
+        # names the directions instead (before / up / down); the after
+        # value + signed delta label carries which point is which.
+        sem = self._semantic(ch)
+        key = ((cats[0], gray_ctx),
+               (chrome(self.lang, 'up'), sem[0]),
+               (chrome(self.lang, 'down'), sem[1])) if sem else \
+            ((cats[0], self.s['muted']), (cats[1], self.s['accent']))
+        for k, (c, col) in enumerate(key):
             kx = 3.55 + 1.85 * k
             dot = slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(kx),
                                          y + Inches(0.30), Inches(0.13), Inches(0.13))
@@ -1982,7 +2017,15 @@ class Deck:
         for r, (i, name, a, b) in enumerate(rows):
             cy = y_first + pitch * r
             story = hl is not None and i == hl
-            if hl is not None and not story:
+            if sem is not None:
+                d0 = b - a
+                dir_col = (sem[0] if d0 > 0 else
+                           sem[1] if d0 < 0 else gray_ctx)
+                conn_col, dot_b_col, dot_a_col = (dir_col, gray_ctx,
+                                                  dir_col)
+                lab_col = (self.s['ink'] if story or hl is None
+                           else self.s['muted'])
+            elif hl is not None and not story:
                 conn_col, dot_b_col, dot_a_col = gray_ctx, gray_ctx, gray_ctx
                 lab_col = self.s['muted']
             elif story:
@@ -2022,14 +2065,16 @@ class Deck:
             lv, rv = min(a, b), max(a, b)
             d = b - a
             dstr = f"+{num(d)}" if d > 0 else (f"−{num(abs(d))}" if d < 0 else "0")
-            lbox = add_text(slide, X(lv) - Inches(0.69), cy - Inches(0.15),
-                            Inches(0.62), Inches(0.3),
-                            [{'text': f"{num(lv)}{unit}", 'size': 11.5,
-                              'bold': story, 'color': lab_col,
-                              'font': self.s['body_font'],
-                              'ea': self.s.get('ea_font'), 'align': PP_ALIGN.RIGHT}],
-                            align=PP_ALIGN.RIGHT, anchor=MSO_ANCHOR.MIDDLE)
-            labels.append(lbox)
+            if a != b:  # flat row: the right label already says value (0)
+                lbox = add_text(slide, X(lv) - Inches(0.69), cy - Inches(0.15),
+                                Inches(0.62), Inches(0.3),
+                                [{'text': f"{num(lv)}{unit}", 'size': 11.5,
+                                  'bold': story, 'color': lab_col,
+                                  'font': self.s['body_font'],
+                                  'ea': self.s.get('ea_font'),
+                                  'align': PP_ALIGN.RIGHT}],
+                                align=PP_ALIGN.RIGHT, anchor=MSO_ANCHOR.MIDDLE)
+                labels.append(lbox)
             rbox = add_text(slide, X(rv) + Inches(0.07), cy - Inches(0.15),
                             Inches(1.05), Inches(0.3),
                             [{'text': f"{num(rv)}{unit} ({dstr})", 'size': 11.5,
@@ -2088,6 +2133,7 @@ class Deck:
             hi = lo + 1.0
         # lanes sorted by value, biggest first; ties keep deck order so
         # the order is deterministic
+        sem = self._semantic(ch)
         rows = sorted(enumerate(zip(cats, vals)), key=lambda r: (-r[1][1], r[0]))
         x0, x1 = 2.85, 8.15
         top, bot = y + Inches(0.55), y + Inches(4.10)
@@ -2106,7 +2152,12 @@ class Deck:
         for r, (i, (name, v)) in enumerate(rows):
             cy = y_first + pitch * r
             story = hl is not None and i == hl
-            if hl is not None and not story:
+            if sem is not None:
+                stem_col = dot_col = (sem[0] if v > 0 else
+                                      sem[1] if v < 0 else gray_ctx)
+                lab_col = (self.s['ink'] if story or hl is None
+                           else self.s['muted'])
+            elif hl is not None and not story:
                 stem_col, dot_col = gray_ctx, gray_ctx
                 lab_col = self.s['muted']
             elif story:
@@ -2150,7 +2201,7 @@ class Deck:
             if v >= 0:
                 lx, al = X(v) + Inches(0.07), PP_ALIGN.LEFT
             elif X(v) - Inches(1.02) < Inches(2.78):
-                lx, al = X(v) + Inches(0.07), PP_ALIGN.LEFT
+                lx, al = X(v) + Inches(0.12), PP_ALIGN.LEFT
             else:
                 lx, al = X(v) - Inches(1.02), PP_ALIGN.RIGHT
             if v < 0:
@@ -3026,6 +3077,7 @@ class Deck:
         hl = ch.get('highlight')
         gray_ctx = ('D9D9D9' if _lum(self.s['bg']) >= 0.25
                     else _mix(self.s['bg'], self.s['ink'], 0.38))
+        sem = self._semantic(ch)
         n = len(cats)
         # running totals: R[0] is the start level, each step lands on the
         # next level, R[-1] is the end level (== values[-1] by the lint)
@@ -3066,19 +3118,24 @@ class Deck:
                 vtxt = f"{num(v)}{unit}"
             elif v > 0:
                 y_top, y_bot = Y(run[i]), Y(run[i - 1])
-                col = self.s['accent']
+                col = sem[0] if sem else self.s['accent']
                 vtxt = f"+{num(v)}{unit}"
             else:
                 y_top, y_bot = Y(run[i - 1]), Y(run[i])
-                col = self.s['muted']
+                col = sem[1] if sem else self.s['muted']
                 vtxt = f"−{num(abs(v))}{unit}"
             if y_bot < y_top:
                 y_top, y_bot = y_bot, y_top
             anchors.append((cx, y_top / 914400.0))
             story = hl is not None and i == hl
-            fill = col if hl is None or story else gray_ctx
+            # semantic mode never grays a step (sign is the meaning);
+            # the story bar takes an ink outline instead
+            fill = col if hl is None or story or sem else gray_ctx
             rect = add_rect(slide, Inches(left), y_top, Inches(bar_w),
-                            max(y_bot - y_top, Pt(1)), fill)
+                            max(y_bot - y_top, Pt(1)), fill,
+                            line=self.s['ink'] if sem and story else None)
+            if sem and story:
+                rect.line.width = Pt(1.5)
             drawn.append(rect)
             # connector: the running total carried to the next bar, at the
             # level the next bar starts from
@@ -3105,7 +3162,7 @@ class Deck:
             # step name under the bar, on the baseline
             cbox = add_text(slide, Inches(cx - pitch / 2), bot + Inches(0.08),
                             Inches(pitch), Inches(0.3),
-                            [{'text': c, 'size': 11.5,
+                            [{'text': c, 'size': 11.5, 'bold': bool(sem and story),
                               'color': self.s['ink'],
                               'font': self.s['body_font'],
                               'ea': self.s.get('ea_font'), 'align': PP_ALIGN.CENTER}],
@@ -3485,11 +3542,24 @@ class Deck:
             else:
                 ser.format.fill.solid()
                 ser.format.fill.fore_color.rgb = C(col)
+        # semantic bar/hbar (v1.50.0): single series only (lint P0
+        # otherwise — sign color would erase series identity), each
+        # point painted by its sign, zero muted. highlight is
+        # series-level on native charts, so semantic + highlight is
+        # lint P0 too; story marking lives on the shape-drawn types.
+        sem = self._semantic(ch) if not is_line else None
+        if sem is not None and len(ch['series']) == 1:
+            for pt, v in zip(chart.series[0].points,
+                             ch['series'][0]['values']):
+                v = float(v)
+                pt.format.fill.solid()
+                pt.format.fill.fore_color.rgb = C(
+                    sem[0] if v > 0 else sem[1] if v < 0 else gray_ctx)
         try:
             plot = chart.plots[0]
             if not is_line:
                 plot.gap_width = 70
-            if ch.get('labels', hl is not None):  # direct labels beat axis-reading;
+            if ch.get('labels', hl is not None or sem is not None):  # direct labels beat axis-reading;
                     # default ON when a highlight story is set (2026 data-viz norm)
                 plot.has_data_labels = True
                 dl = plot.data_labels

@@ -49,8 +49,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from palette import (categorical_palette, ciede2000, hexrgb,  # noqa: E402
-                     _rgb_to_lab)
+from palette import (SEMANTIC_TYPES, categorical_palette, ciede2000,  # noqa: E402
+                     hexrgb, resolve_semantic, semantic_pair, _rgb_to_lab)
 
 COLOR_TOKENS = {'bg', 'ink', 'muted', 'accent', 'accent2', 'surface',
                 'surface2',
@@ -342,6 +342,16 @@ def validate_brand(brand, proj, style, deck=None):
         # here too, it can land on a banned color by itself)
         used += [(c, f'categorical[{i}]')
                  for i, c in enumerate(categorical_palette(eff))]
+        # semantic up/down pair (v1.50.0): derived from the effective
+        # ground, painted only when a supported chart opts in — a VI
+        # that bans that red/green must catch it here, exact and near
+        if deck is not None and any(
+                resolve_semantic(s_.get('chart') or {}, deck)
+                and (s_.get('chart') or {}).get('type', 'bar')
+                in SEMANTIC_TYPES
+                for s_ in deck.get('slides', []) if isinstance(s_, dict)):
+            used += [(c, f'semantic {nm}') for nm, c in
+                     zip(('red', 'green'), semantic_pair(eff))]
         if deck is not None:
             used += [(h, f'deck.json {where}')
                      for h, where in _deck_hexes(deck)]
@@ -362,7 +372,7 @@ def validate_brand(brand, proj, style, deck=None):
                         p0.append(f"brand: forbidden color #{fhex} "
                                   f"({label}) used in {where} — the VI "
                                   f"bans it; pick another color")
-                elif where.startswith(('token', 'categorical')):
+                elif where.startswith(('token', 'categorical', 'semantic')):
                     de = ciede2000(_rgb_to_lab(hexrgb(hexv)),
                                    _rgb_to_lab(hexrgb(fhex)))
                     if de < NEAR_FORBIDDEN_DE \

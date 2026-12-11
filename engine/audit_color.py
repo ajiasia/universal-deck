@@ -37,7 +37,8 @@ from pathlib import Path
 from PIL import Image
 
 from palette import (CVD_MATRICES, CVD_THRESHOLD, CVD_WARN,  # noqa: E402
-                     categorical_palette, ciede2000, hexrgb,
+                     SEMANTIC_TYPES, categorical_palette, ciede2000, hexrgb,
+                     resolve_semantic, semantic_colors,
                      worst_pair_de, _rgb_to_lab, _simulate_cvd)
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -65,6 +66,19 @@ def _effective_style(style_name, deck_path=None):
 def audit(style_name, pngs, deck_path=None):
     style = _effective_style(style_name, deck_path)
     tokens = [(g, hexrgb(style[k])) for k, g in GROUPS if k in style]
+    if deck_path:
+        # semantic up/down marks (v1.50.0) spend the accent budget —
+        # classify the pair as accent so a red/green page cannot hide
+        # its color mass in image/other
+        try:
+            _deck = json.loads(Path(deck_path).read_text(encoding='utf-8'))
+            _convs = {resolve_semantic(s_.get('chart') or {}, _deck)
+                      for s_ in _deck.get('slides', [])}
+            for _conv in _convs - {None}:
+                for _hex in semantic_colors(style, _conv):
+                    tokens.append(('10 accent', hexrgb(_hex)))
+        except Exception:
+            pass  # lint is the gate for a malformed deck
     if deck_path:
         layouts = [s.get('layout', 'bullets')
                    for s in json.loads(Path(deck_path).read_text(encoding='utf-8'))['slides']]
@@ -206,7 +220,7 @@ def _load_chart_csv(path):
     return cats, series
 
 
-def chart_colors(chart, style):
+def chart_colors(chart, style, deck=None):
     """Reconstruct the (label, hex) pairs the builder actually paints to tell
     categories/series apart on this chart, mirroring build_pptx.py exactly.
     Returns (labels, colors) with one entry per color ROLE that must be told
@@ -223,6 +237,51 @@ def chart_colors(chart, style):
     gray = _gray_ctx(style)
     pal = _palette(style)
     accent = style['accent']
+    conv = resolve_semantic(chart, deck)
+    if conv and typ in SEMANTIC_TYPES:
+        # semantic mode (v1.50.0): roles are directions, never grayed
+        # by highlight; only directions actually present are roles.
+        up, down = semantic_colors(style, conv)
+        roles = {}
+
+        def role(name, hexv):
+            roles.setdefault(name, hexv)
+        try:
+            if typ == 'waterfall':
+                vals = [float(v) for v in sers[0]['values']]
+                role('期初/期末总量', style['ink'])
+                for v in vals[1:-1]:
+                    role('增加', up) if v > 0 else role('减少', down)
+            elif typ == 'dumbbell':
+                role('前值', gray)
+                for s_ in sers:
+                    a, b = (float(s_['values'][0]), float(s_['values'][1]))
+                    if b > a:
+                        role('涨', up)
+                    elif b < a:
+                        role('跌', down)
+            elif typ == 'slope':
+                for s_ in sers:
+                    v = [float(x) for x in s_['values']]
+                    if v[-1] > v[0]:
+                        role('涨', up)
+                    elif v[-1] < v[0]:
+                        role('跌', down)
+                    else:
+                        role('持平', gray)
+            else:  # lollipop / bar / hbar / column: sign of each value
+                for v in sers[0]['values']:
+                    v = float(v)
+                    if v > 0:
+                        role('正值', up)
+                    elif v < 0:
+                        role('负值', down)
+                    else:
+                        role('零', gray)
+        except (IndexError, KeyError, TypeError, ValueError):
+            pass  # malformed data is lint's P0; audit what resolved
+        if roles:
+            return list(roles), list(roles.values())
 
     def hl_roles(labels, h):
         # Story role keeps the accent, everything else is one gray role.
@@ -353,7 +412,7 @@ def _data_pages(deck_path, page=None):
             ch = dict(ch)
             ch['categories'], ch['series'] = cats, sers
         data_pages.append((i, s.get('title', ''), ch))
-    return slides, data_pages
+    return slides, data_pages, deck
 
 
 def cvd_audit(style_name, deck_path, page=None, deficiency=None, vision=False):
@@ -380,7 +439,7 @@ def cvd_audit(style_name, deck_path, page=None, deficiency=None, vision=False):
         print(f"unknown style {style_name!r} — see styles/ for the 24 names")
         return {'error': f'unknown style {style_name!r}'}
     style = _effective_style(style_name, deck_path)
-    slides, data_pages = _data_pages(deck_path, page)
+    slides, data_pages, deck = _data_pages(deck_path, page)
     print((f"normal-vision audit · {style_name}" if vision else
             f"colorblind audit · {style_name}")
           + f" · {len(data_pages)} data page"
@@ -391,8 +450,11 @@ def cvd_audit(style_name, deck_path, page=None, deficiency=None, vision=False):
     findings = []  # structured twin of the printed lines (scorecard, v1.48.0)
     for i, title, ch in data_pages:
         typ = ch.get('type', 'bar')
-        labels, colors = chart_colors(ch, style)
+        labels, colors = chart_colors(ch, style, deck)
         cover, note = CVD_LABEL_COVER.get(typ, ('none', ''))
+        if resolve_semantic(ch, deck) and typ in SEMANTIC_TYPES:
+            cover, note = ('full', '语义色对靠明度差（ΔL*≈16）+ 带符号'
+                           '直标兜底，红绿撞色也读得出方向')
         pairs = []
         for a in range(len(colors)):
             for b in range(a + 1, len(colors)):
@@ -483,7 +545,7 @@ def gray_audit(style_name, deck_path, page=None):
         print(f"unknown style {style_name!r} — see styles/ for the 24 names")
         return {'error': f'unknown style {style_name!r}'}
     style = _effective_style(style_name, deck_path)
-    slides, data_pages = _data_pages(deck_path, page)
+    slides, data_pages, deck = _data_pages(deck_path, page)
     print(f"grayscale audit · {style_name} · {len(data_pages)} data page"
           + ("s" if len(data_pages) != 1 else "")
           + (f" · p{page}" if page else "")
@@ -512,8 +574,11 @@ def gray_audit(style_name, deck_path, page=None):
     findings = []  # structured twin of the printed lines (scorecard, v1.48.0)
     for i, title, ch in data_pages:
         typ = ch.get('type', 'bar')
-        labels, colors = chart_colors(ch, style)
+        labels, colors = chart_colors(ch, style, deck)
         cover, note = CVD_LABEL_COVER.get(typ, ('none', ''))
+        if resolve_semantic(ch, deck) and typ in SEMANTIC_TYPES:
+            cover, note = ('full', '语义色对靠明度差（ΔL*≈16）+ 带符号'
+                           '直标兜底，红绿撞色也读得出方向')
         pairs = []
         for a in range(len(colors)):
             for b in range(a + 1, len(colors)):

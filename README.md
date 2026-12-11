@@ -11,7 +11,8 @@
 图表不止柱状/折线：waffle、slope、dumbbell、waterfall、composition、
 donut、lollipop、scatter、combo、小多图（small-multiples，多主体各自
 走势并排比、共同尺度）、桑基图（sankey，守恒总量的流向分配、带宽即
-流量）等图型都按内容选型、原生形状绘制。
+流量）等图型都按内容选型、原生形状绘制。增减图可 opt-in 语义色
+（红涨绿跌/绿涨红跌可切换，明度差 + 带符号直标过色盲与灰度审计）。
 
 ## 为什么又做一个 PPT skill
 

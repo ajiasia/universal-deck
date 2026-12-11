@@ -40,6 +40,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from data_pipeline import resolve_deck  # noqa: E402  (workbook bindings, v1.30.0)
 from brand import apply_brand, load_brand, validate_brand  # noqa: E402  (client VI, v1.31.0)
 from i18n import RISK_LEVELS, deck_languages, resolve_lang, text_width, validate_slots  # noqa: E402  (bilingual, v1.49.0)
+from palette import (SEMANTIC_CONVENTIONS, SEMANTIC_TYPES,  # noqa: E402
+                     resolve_semantic, semantic_pair)  # semantic colors (v1.50.0)
 
 CAPACITY = {  # layout -> hard limits (borrowed mechanism: capacity declared per layout)
     'cover':   {'title': 60},
@@ -576,6 +578,26 @@ def check_photo(tag, proj, img, lay, style, duotone=False):
     return out
 
 
+def _semantic_form_errors(v, where):
+    """P0s for a malformed "semantic" value (deck- or chart-level):
+    true (cn 红涨绿跌) / false (opt out) / {"convention": "cn"|"intl"}
+    are the only forms — a string like "cn" or an unknown key is a typo
+    that would silently not paint, so it gates like annotations do."""
+    if v is True or v is False:
+        return []
+    if isinstance(v, dict):
+        out = [f"{where}: semantic has unknown key '{k}' "
+               f"(only 'convention' — a typo would silently not paint)"
+               for k in sorted(set(v) - {'convention'})]
+        c = v.get('convention', 'cn')
+        if c not in SEMANTIC_CONVENTIONS:
+            out.append(f"{where}: semantic convention {c!r} is not "
+                       f"'cn' （红涨绿跌） or 'intl' （绿涨红跌）")
+        return out
+    return [f"{where}: semantic must be true, false or "
+            f"{{\"convention\": \"cn\"|\"intl\"}}, got {v!r}"]
+
+
 def lint(project, style_name):
     """Gate a project. A bilingual deck (engine/i18n.py) is gated
     edition by edition — slot structure first, then every gate below
@@ -641,6 +663,36 @@ def _lint_deck(proj, deck, style_name, width=False):
     p0.extend(bp0)
     p1.extend(bp1)
     style = apply_brand(style, brand)
+
+    # semantic colors (v1.50.0): deck-level "semantic" is the default
+    # for every supported chart, chart-level overrides / opts out.
+    # Form errors gate here (deck) and per chart (below); two
+    # conventions in one deck warn — the reader learns 红涨 or 绿涨
+    # once, a mid-deck swap reads as data. The derived pair's contrast
+    # is checked once when any chart actually paints it (a brand
+    # mid-tone bg is the only way it can fall under 3.0).
+    if 'semantic' in deck:
+        p0 += _semantic_form_errors(deck['semantic'], 'deck')
+    _sem_convs = set()
+    for _s in deck.get('slides', []):
+        _ch = _s.get('chart') or {}
+        _conv = resolve_semantic(_ch, deck)
+        if _conv and _ch.get('type', 'bar') in SEMANTIC_TYPES:
+            _sem_convs.add(_conv)
+    if len(_sem_convs) > 1:
+        p1.append("deck: semantic charts mix cn （红涨绿跌） and intl "
+                  "（绿涨红跌） conventions — pick one per deck, the "
+                  "reader learns the mapping once")
+    if _sem_convs:
+        for _nm, _hex in zip(('red', 'green'), semantic_pair(style)):
+            for _gname, _g in (('bg', style['bg']),
+                               ('surface', style.get('surface', style['bg']))):
+                _cr = contrast(_hex, _g)
+                if _cr < 3.0:
+                    p1.append(f"style {style_name}: semantic {_nm} "
+                              f"#{_hex} contrast {_cr:.2f} < 3.0 on "
+                              f"{_gname} — the up/down marks would "
+                              f"wash out (brand mid-tone ground?)")
 
     # style-level gates (on the effective style when brand.json present)
     fonts = {style.get('title_font'), style.get('body_font'), style.get('display_font')}
@@ -1167,6 +1219,58 @@ def _lint_deck(proj, deck, style_name, width=False):
             p0.append(f"{tag}: agenda items > {cap['items']}")
         if lay in ('data', 'funnel'):
             ch = s.get('chart', {})
+            if 'semantic' in ch:
+                p0 += _semantic_form_errors(ch['semantic'], tag)
+            _sem = resolve_semantic(ch, deck)
+            if _sem:
+                _ct = ch.get('type', 'bar')
+                if 'semantic' in ch and ch['semantic'] is not False \
+                        and _ct not in SEMANTIC_TYPES:
+                    p0.append(f"{tag}: semantic colors are not supported "
+                              f"on '{_ct}' charts — sign/direction is "
+                              f"the meaning only on waterfall/dumbbell/"
+                              f"slope/lollipop/bar/hbar (combo bars are "
+                              f"levels, line/composition/donut/waffle/"
+                              f"scatter/funnel colors carry identity, "
+                              f"not sign); drop semantic or change type")
+                elif _ct in ('bar', 'hbar', 'column'):
+                    if len(ch.get('series', [])) != 1:
+                        p0.append(f"{tag}: semantic bar takes exactly 1 "
+                                  f"series, got {len(ch.get('series', []))}"
+                                  f" — sign color would erase series "
+                                  f"identity; split the series or opt "
+                                  f"out with \"semantic\": false")
+                    if ch.get('highlight') is not None:
+                        p0.append(f"{tag}: semantic bar cannot take "
+                                  f"highlight — highlight is series-level "
+                                  f"on native charts and there is one "
+                                  f"series; mark the story in the title/"
+                                  f"side, or use waterfall/dumbbell/"
+                                  f"slope/lollipop where highlight marks "
+                                  f"an entity")
+                    _vals = [v for v in (ch.get('series') or [{}])[0]
+                             .get('values', [])
+                             if isinstance(v, (int, float))
+                             and not isinstance(v, bool)]
+                    if _vals and not (any(v > 0 for v in _vals)
+                                      and any(v < 0 for v in _vals)):
+                        p1.append(f"{tag}: semantic bar but every value "
+                                  f"has the same sign — levels are not "
+                                  f"changes; semantic colors belong on "
+                                  f"signed deltas （同比增减）, otherwise "
+                                  f"drop semantic")
+                elif _ct == 'lollipop':
+                    _vals = [v for v in (ch.get('series') or [{}])[0]
+                             .get('values', [])
+                             if isinstance(v, (int, float))
+                             and not isinstance(v, bool)]
+                    if _vals and not (any(v > 0 for v in _vals)
+                                      and any(v < 0 for v in _vals)):
+                        p1.append(f"{tag}: semantic lollipop but every "
+                                  f"value has the same sign — levels are "
+                                  f"not changes; semantic colors belong "
+                                  f"on signed deltas （同比增减）, "
+                                  f"otherwise drop semantic")
             if ch.get('annotations') is not None:
                 # annotation layer (v1.40.0): band / bracket / callout —
                 # the pointing commentary beyond direct labels. Only on
