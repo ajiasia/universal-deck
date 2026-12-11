@@ -362,19 +362,19 @@ def cvd_audit(style_name, deck_path, page=None, deficiency=None, vision=False):
     not a gate."""
     if deck_path is None:
         print("colorblind audit needs --deck <deck.json> (no pixels involved)")
-        return
+        return {'error': 'needs --deck'}
     defs = ['normal'] if vision else list(CVD_MATRICES)
     if deficiency:
         defi = CVD_ALIASES.get(deficiency, deficiency)
         if defi not in CVD_MATRICES:
             print(f"unknown deficiency {deficiency!r} — "
                   f"pick protanopia / deuteranopia / tritanopia")
-            return
+            return {'error': f'unknown deficiency {deficiency!r}'}
         defs = [defi]
     style_path = ROOT / 'styles' / style_name / 'style.json'
     if not style_path.exists():
         print(f"unknown style {style_name!r} — see styles/ for the 24 names")
-        return
+        return {'error': f'unknown style {style_name!r}'}
     style = _effective_style(style_name, deck_path)
     slides, data_pages = _data_pages(deck_path, page)
     print((f"normal-vision audit · {style_name}" if vision else
@@ -384,6 +384,7 @@ def cvd_audit(style_name, deck_path, page=None, deficiency=None, vision=False):
           + (f" · p{page}" if page else "")
           + f" · ΔE00 < {CVD_THRESHOLD:g} 撞色，{CVD_THRESHOLD:g}–{CVD_WARN:g} 勉强")
     n_fail = n_warn = 0
+    findings = []  # structured twin of the printed lines (scorecard, v1.48.0)
     for i, title, ch in data_pages:
         typ = ch.get('type', 'bar')
         labels, colors = chart_colors(ch, style)
@@ -412,6 +413,12 @@ def cvd_audit(style_name, deck_path, page=None, deficiency=None, vision=False):
                 if CVD_THRESHOLD <= d < CVD_WARN]
         n_fail += len(bad)
         n_warn += len(marg)
+        findings += [{'page': i, 'type': typ, 'cover': cover, 'kind': 'fail',
+                      'a': la, 'b': lb, 'deficiency': defi, 'de': round(d, 1)}
+                     for la, lb, defi, d in bad]
+        findings += [{'page': i, 'type': typ, 'cover': cover, 'kind': 'warn',
+                      'a': la, 'b': lb, 'deficiency': defi, 'de': round(d, 1)}
+                     for la, lb, defi, d in marg]
         distinct = sorted(set(colors))
         print(f"  p{i} {typ} · {len(distinct)} 色"
               + (f" · {title[:18]}" if title else ""))
@@ -428,6 +435,10 @@ def cvd_audit(style_name, deck_path, page=None, deficiency=None, vision=False):
     else:
         print("  OK — 多类别图型在"
               + ("普通视觉下全过" if vision else "三档色盲模拟下全过"))
+    return {'pages': len(data_pages), 'fail': n_fail, 'warn': n_warn,
+            'fail_hard': sum(1 for f in findings
+                             if f['kind'] == 'fail' and f['cover'] != 'full'),
+            'findings': findings}
 
 
 # --- grayscale / print audit (v1.37.0) ------------------------------------
@@ -462,11 +473,11 @@ def gray_audit(style_name, deck_path, page=None):
     page is 1-based. Exit code is always 0 — audit, not a gate."""
     if deck_path is None:
         print("grayscale audit needs --deck <deck.json> (no pixels involved)")
-        return
+        return {'error': 'needs --deck'}
     style_path = ROOT / 'styles' / style_name / 'style.json'
     if not style_path.exists():
         print(f"unknown style {style_name!r} — see styles/ for the 24 names")
-        return
+        return {'error': f'unknown style {style_name!r}'}
     style = _effective_style(style_name, deck_path)
     slides, data_pages = _data_pages(deck_path, page)
     print(f"grayscale audit · {style_name} · {len(data_pages)} data page"
@@ -474,21 +485,27 @@ def gray_audit(style_name, deck_path, page=None):
           + (f" · p{page}" if page else "")
           + f" · ΔL* < {GRAY_THRESHOLD:g} 撞值，"
             f"{GRAY_THRESHOLD:g}–{GRAY_WARN:g} 勉强")
+    style_notes = []
     bg_l = _lightness(style['bg'])
     if bg_l < 35:
+        style_notes.append(f"深底风格（bg L*={bg_l:.0f}）：整页打印近乎满版墨，"
+                           f"讲义建议换浅色风格重建或只打备注页")
         print(f"  WARN 深底风格（bg L*={bg_l:.0f}）：整页打印近乎满版墨，"
               f"讲义建议换浅色风格重建（内容零改动）或只打备注页")
     if 'line' in style:
         d = abs(_lightness(style['line']) - bg_l)
         if d < 10:
+            style_notes.append(f"发丝线与页底 ΔL*={d:.1f}：灰度打印可能断线")
             print(f"  提示 发丝线与页底 ΔL*={d:.1f}：灰度打印可能断线，"
                   f"靠线分隔的版式（matrix/before-after/logo-wall）先打一页样张")
     if 'surface' in style:
         d = abs(_lightness(style['surface']) - bg_l)
         if d < 5:
+            style_notes.append(f"面板底与页底 ΔL*={d:.1f}：灰度下色块结构消失")
             print(f"  提示 面板底与页底 ΔL*={d:.1f}：灰度下色块结构消失，"
                   f"内容不受影响，靠色块分区的页打印前先看样张")
     n_fail = n_warn = 0
+    findings = []  # structured twin of the printed lines (scorecard, v1.48.0)
     for i, title, ch in data_pages:
         typ = ch.get('type', 'bar')
         labels, colors = chart_colors(ch, style)
@@ -503,6 +520,10 @@ def gray_audit(style_name, deck_path, page=None):
         marg = [p for p in pairs if GRAY_THRESHOLD <= p[2] < GRAY_WARN]
         n_fail += len(bad)
         n_warn += len(marg)
+        findings += [{'page': i, 'type': typ, 'cover': cover, 'kind': 'fail',
+                      'a': a, 'b': b, 'dl': round(d, 1)} for a, b, d in bad]
+        findings += [{'page': i, 'type': typ, 'cover': cover, 'kind': 'warn',
+                      'a': a, 'b': b, 'dl': round(d, 1)} for a, b, d in marg]
         print(f"  p{i} {typ} · {len(sorted(set(colors)))} 色"
               + (f" · {title[:18]}" if title else ""))
         for la, lb, d in bad:
@@ -518,6 +539,7 @@ def gray_audit(style_name, deck_path, page=None):
                   and (s.get('heat') or (s.get('table') or {}).get('heat'))]
     for i in heat_pages:
         print(f"  p{i} heat 表 · 同色相单调刻度，灰度下深浅序不变，数字墨字——OK")
+    missing = []
     if page is None and slides:
         missing = [i for i, s in enumerate(slides, 1) if not s.get('note')]
         print(f"  讲稿备注覆盖 {len(slides) - len(missing)}/{len(slides)} 页"
@@ -529,6 +551,11 @@ def gray_audit(style_name, deck_path, page=None):
               f"highlight 页的故事色与退灰 ΔL* 全风格 ≥16.5，灰度下天然可分")
     else:
         print("  OK — 图表色在灰度下靠深浅全过")
+    return {'pages': len(data_pages), 'fail': n_fail, 'warn': n_warn,
+            'fail_hard': sum(1 for f in findings
+                             if f['kind'] == 'fail' and f['cover'] != 'full'),
+            'findings': findings, 'style_notes': style_notes,
+            'notes_missing': missing, 'notes_total': len(slides)}
 
 
 if __name__ == '__main__':

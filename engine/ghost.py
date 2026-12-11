@@ -274,6 +274,80 @@ def slide_density(s):
     return score, ('高' if score > 260 else '中')
 
 
+def storyline_check(slides):
+    """Machine-detectable storyline + density signals, structured
+    (scorecard, v1.48.0): title-chain hints, pages without an evidence
+    anchor, density tiers and rhythm hints. Same rules the printed
+    ghost sections use — one source, two renderings."""
+    appendix_idx = set()
+    _n = 0
+    for _i, _s in enumerate(slides):
+        if _s.get('appendix') and _s.get('layout') != 'appendix':
+            _n += 1
+            appendix_idx.add(_i)
+    chain = [(i, s) for i, s in enumerate(slides, 1)
+             if s.get('layout', 'bullets') not in CHAIN_SKIP
+             and (i - 1) not in appendix_idx]
+    hints = []
+    for (i1, s1), (i2, s2) in zip(chain, chain[1:]):
+        t1, t2 = _clean(slide_title(s1)), _clean(slide_title(s2))
+        if not t1 or not t2:
+            continue
+        common = 0
+        for a, b in zip(t1, t2):
+            if a == b:
+                common += 1
+            else:
+                break
+        if t1 == t2 or t1 in t2 or t2 in t1 or common >= 6:
+            hints.append(f"提示：第 {i1}、{i2} 页标题疑似重复（「{slide_title(s1)}」/「{slide_title(s2)}」）"
+                         f"——同一结论讲了两遍，合并或改写其中一页")
+    for i, s in chain:
+        t = (slide_title(s) or '').strip()
+        if t.lower() in GENERIC_TITLES or len(t) < 6:
+            hints.append(f"提示：第 {i} 页标题是话题词不是结论句（「{t}」）"
+                         f"——改写成带结论的断言句（lint 同款 P1 规则，这里只提示）")
+    missing = [i for i, s in chain if not evidence_anchor(s)]
+    tiers = []
+    for i, s in enumerate(slides, 1):
+        score, tier = slide_density(s)
+        is_app = (i - 1) in appendix_idx or s.get('layout') == 'appendix'
+        tiers.append((i, tier, is_app, score))
+    body = [(i, t) for i, t, a, _ in tiers if not a]
+    rhythm = []
+    run = []
+    for i, t in body + [(None, None)]:
+        if t == '高':
+            run.append(i)
+        else:
+            if len(run) >= 3:
+                rhythm.append(f"提示：第 {run[0]}–{run[-1]} 页连续 {len(run)} 页"
+                              f"高密度——拆一页、砍一页，或在中间插呼吸页"
+                              f"（巨字/引言/章节）让听众喘口气")
+            run = []
+    content = [(i, t) for i, t in body
+               if slides[i - 1].get('layout', 'bullets') != 'cover']
+    if len(content) >= 8 and not any(t == '呼吸' for _, t in content):
+        rhythm.append(f"提示：正文 {len(content)} 页没有一页呼吸页——全程一个"
+                      f"密度讲到底，听众没有转场与消化的地方；把最重要"
+                      f"的结论抽一页巨字，或按章节插入章节页")
+    else:
+        stretch = []
+        for i, t in content + [(None, '呼吸')]:
+            if t != '呼吸':
+                stretch.append(i)
+            else:
+                if len(stretch) >= 13:
+                    rhythm.append(f"提示：第 {stretch[0]}–{stretch[-1]} 页连续 "
+                                  f"{len(stretch)} 页无呼吸页——中段插一页"
+                                  f"巨字/引言/章节，或把一页内容页做轻")
+                stretch = []
+    counts = {t: sum(1 for _, x in body if x == t) for t in ('呼吸', '中', '高')}
+    return {'chain_pages': len(chain), 'hints': hints, 'missing': missing,
+            'tiers': tiers, 'body_pages': len(body), 'counts': counts,
+            'rhythm': rhythm}
+
+
 def main():
     proj = Path(sys.argv[1] if len(sys.argv) > 1 else '.')
     deck = json.loads((proj / 'deck.json').read_text(encoding='utf-8'))
@@ -325,25 +399,8 @@ def main():
             '（分节页与附录页）不进链，附录另列在下面一节。']
     for i, s in chain:
         out.append(f"{i:02d} {slide_title(s)}")
-    hints = []
-    for (i1, s1), (i2, s2) in zip(chain, chain[1:]):
-        t1, t2 = _clean(slide_title(s1)), _clean(slide_title(s2))
-        if not t1 or not t2:
-            continue
-        common = 0
-        for a, b in zip(t1, t2):
-            if a == b:
-                common += 1
-            else:
-                break
-        if t1 == t2 or t1 in t2 or t2 in t1 or common >= 6:
-            hints.append(f"提示：第 {i1}、{i2} 页标题疑似重复（「{slide_title(s1)}」/「{slide_title(s2)}」）"
-                         f"——同一结论讲了两遍，合并或改写其中一页")
-    for i, s in chain:
-        t = (slide_title(s) or '').strip()
-        if t.lower() in GENERIC_TITLES or len(t) < 6:
-            hints.append(f"提示：第 {i} 页标题是话题词不是结论句（「{t}」）"
-                         f"——改写成带结论的断言句（lint 同款 P1 规则，这里只提示）")
+    check = storyline_check(slides)
+    hints = check['hints']
     out.append('横向三问（人来判断，机器判不了）：'
                '① 每页标题单独读是不是一句结论？'
                '② 相邻两页之间有没有逻辑跳跃（缺了中间一环）？'
@@ -353,13 +410,12 @@ def main():
     out += ['', '## 故事线检验（纵向：标题 ↔ 内容）',
             '每页标题下面应当有撑得起它的东西：结论条、首条要点、高亮的',
             '图表目标、KPI、表头——读一行就知道这页靠什么证明标题。']
-    missing = []
+    missing = check['missing']
     for i, s in chain:
         anchor = evidence_anchor(s)
         if anchor:
             out.append(f"{i:02d} {slide_title(s)} → {anchor}")
         else:
-            missing.append(i)
             out.append(f"{i:02d} {slide_title(s)} → ⚠ 无可核对的证据锚点"
                        f"（无结论条/要点/高亮目标——标题靠什么立住？）")
     out.append('纵向三问（人来判断）：① 这页内容能不能证明本页标题？'
@@ -375,47 +431,15 @@ def main():
             '转场的地方，高密度页（>260，接近容量上限）是费脑子的地方。',
             '附录页列出但不进节奏判断（台账密是本职）；figure / image 的',
             '图内元素不在 deck.json 里，其密度分只是下限。']
-    tiers = []
-    for i, s in enumerate(slides, 1):
-        score, tier = slide_density(s)
-        is_app = (i - 1) in appendix_labels or s.get('layout') == 'appendix'
-        tiers.append((i, tier, is_app))
+    tiers = check['tiers']
+    for i, tier, is_app, score in tiers:
+        s = slides[i - 1]
         bar = '█' * max(1, min(20, round(score / 20)))
         out.append(f"{i:02d} [{s.get('layout', 'bullets')}] {bar} {score} {tier}"
                    + ('（附录，不计节奏）' if is_app else ''))
-    body = [(i, t) for i, t, a in tiers if not a]
-    rhythm = []
-    # 连续高密度：3 页以上费脑子页连排，中间没有喘气的地方
-    run = []
-    for i, t in body + [(None, None)]:
-        if t == '高':
-            run.append(i)
-        else:
-            if len(run) >= 3:
-                rhythm.append(f"提示：第 {run[0]}–{run[-1]} 页连续 {len(run)} 页"
-                              f"高密度——拆一页、砍一页，或在中间插呼吸页"
-                              f"（巨字/引言/章节）让听众喘口气")
-            run = []
-    # 无呼吸页：封面不算（开场不算喘气），正文 8 页以上一页呼吸都没有
-    content = [(i, t) for i, t in body
-               if slides[i - 1].get('layout', 'bullets') != 'cover']
-    if len(content) >= 8 and not any(t == '呼吸' for _, t in content):
-        rhythm.append(f"提示：正文 {len(content)} 页没有一页呼吸页——全程一个"
-                      f"密度讲到底，听众没有转场与消化的地方；把最重要"
-                      f"的结论抽一页巨字，或按章节插入章节页")
-    else:
-        # 长段无呼吸：有呼吸页但间隔太远，同样累人
-        stretch = []
-        for i, t in content + [(None, '呼吸')]:
-            if t != '呼吸':
-                stretch.append(i)
-            else:
-                if len(stretch) >= 13:
-                    rhythm.append(f"提示：第 {stretch[0]}–{stretch[-1]} 页连续 "
-                                  f"{len(stretch)} 页无呼吸页——中段插一页"
-                                  f"巨字/引言/章节，或把一页内容页做轻")
-                stretch = []
-    counts = {t: sum(1 for _, x in body if x == t) for t in ('呼吸', '中', '高')}
+    body = [(i, t) for i, t, a, _ in tiers if not a]
+    rhythm = check['rhythm']
+    counts = check['counts']
     out.append(f"正文 {len(body)} 页：呼吸 {counts['呼吸']} / 中 {counts['中']} / "
                f"高 {counts['高']}。节奏一问（人来判断）：高密度页是不是都"
                f"值得费脑子，呼吸页是不是落在转折处而不是凑数？")
