@@ -75,6 +75,28 @@ def evidence_anchor(s):
         return '两栏首条：' + ' / '.join(parts) if parts else ''
     if lay in ('data', 'funnel'):
         ch = s.get('chart', {})
+        if ch.get('type') == 'sankey':
+            # highlight 指流序号；无高亮时锚点是最大的一条流
+            nodes = ch.get('nodes', [])
+            flows = [f for f in ch.get('flows', [])
+                     if isinstance(f, dict)]
+            names = [str(n.get('name', '')) if isinstance(n, dict)
+                     else '' for n in nodes]
+            hi = ch.get('highlight')
+            if flows and isinstance(hi, int) and 0 <= hi < len(flows):
+                f, lbl = flows[hi], '高亮流'
+            elif flows:
+                f = max(flows, key=lambda f: f.get('value', 0)
+                        if isinstance(f.get('value'), (int, float))
+                        else 0)
+                lbl = '最大流'
+            else:
+                return f"侧栏解读：{_short(s.get('side', ''))}" \
+                    if s.get('side') else ''
+            a = names[f['from']] if 0 <= f.get('from', -1) < len(names) else ''
+            b = names[f['to']] if 0 <= f.get('to', -1) < len(names) else ''
+            return (f"{lbl}：{_short(a, 8)}→{_short(b, 8)} "
+                    f"{f.get('value', '')}{ch.get('unit', '')}")
         hi = ch.get('highlight')
         cats = ch.get('categories', [])
         sers = ch.get('series', [])

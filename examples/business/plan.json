@@ -244,6 +244,18 @@
     },
     {
       "page": 20,
+      "layout": "data",
+      "title": "每 100 元营收最后剩 20 元净利，原料与租金人力吃掉 68 元",
+      "capacity": {
+        "title": 56,
+        "categories": 8,
+        "series": 3
+      },
+      "locked": false,
+      "suggest_if_overflow": null
+    },
+    {
+      "page": 21,
       "layout": "gantt",
       "title": "扩张排期：中台先行，新城四月再进",
       "capacity": {
@@ -255,7 +267,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 21,
+      "page": 22,
       "layout": "data",
       "title": "西南单店月均营收一年涨 8 万元，增幅全网第一",
       "capacity": {
@@ -267,7 +279,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 22,
+      "page": 23,
       "layout": "quote",
       "title": "",
       "capacity": {
@@ -277,7 +289,7 @@
       "suggest_if_overflow": "bullets"
     },
     {
-      "page": 23,
+      "page": 24,
       "layout": "data",
       "title": "华东 41 家领跑，五个区域合计 128 家",
       "capacity": {
@@ -289,7 +301,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 24,
+      "page": 25,
       "layout": "kpi",
       "title": "三项 2027 目标都已过八成，复购离目标最近",
       "capacity": {
@@ -302,7 +314,7 @@
       "suggest_if_overflow": "data"
     },
     {
-      "page": 25,
+      "page": 26,
       "layout": "data",
       "title": "西南单店营收四季度连爬，华东全年稳在高位",
       "capacity": {
@@ -314,7 +326,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 26,
+      "page": 27,
       "layout": "table",
       "title": "华东店多、单店强、复购高，三项全领跑",
       "capacity": {
@@ -327,7 +339,7 @@
       "suggest_if_overflow": "data"
     },
     {
-      "page": 27,
+      "page": 28,
       "layout": "data",
       "title": "华东华南店多单店强，两区月营收占全网六成",
       "capacity": {
@@ -339,7 +351,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 28,
+      "page": 29,
       "layout": "org",
       "title": "明年扩张有人扛：供应链先补齐，再进新城",
       "capacity": {
@@ -358,7 +370,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 29,
+      "page": 30,
       "layout": "logo-wall",
       "title": "进新城不缺伙伴：生豆、冷链与渠道八家已经就位",
       "capacity": {
@@ -371,7 +383,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 30,
+      "page": 31,
       "layout": "statement",
       "title": "2027 年再开 30 家店，只进跑通的城市",
       "capacity": {
@@ -383,7 +395,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 31,
+      "page": 32,
       "layout": "closing",
       "title": "明年只做对三件事",
       "capacity": {
@@ -395,7 +407,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 32,
+      "page": 33,
       "layout": "appendix",
       "title": "附录：备查数据",
       "capacity": {
@@ -408,7 +420,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 33,
+      "page": 34,
       "layout": "table",
       "title": "2026 年月度门店台账：新开 41 家、关闭 9 家，期末 128 家",
       "capacity": {

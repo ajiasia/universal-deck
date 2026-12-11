@@ -51,7 +51,7 @@ logo（主版/反白版、放置角、出现页、高度与留白）和禁用色
 | `timeline` | 里程碑时间轴（路线图、扩张计划） | milestones（3–6 个，每节点 date + title + desc，日期 ≤10 字、标题 ≤14 字、说明 ≤28 字）, highlight, takeaway |
 | `gantt` | 项目排期（任务计划、扩张排期） | tasks（3–8 个，每任务 name + start/end（YYYY-MM-DD），任务名 ≤14 字）, range{start, end}（可省，缺省按任务首末月取）, dependencies[{from, to}]（只许 finish-to-start）, today（可省，muted 虚线 + `今日`）, highlight, takeaway |
 | `before-after` | 同一事物改造前后对比（同一门店/流程/产品改版前后） | before{label, items ≤5 条}, after{label, items ≤5 条}（每条 ≤28 字）, delta（≤12 字，分隔线中部的变化标记）, highlight（0=before、1=after，缺省 1）, takeaway |
-| `data` | 图表页 | chart{type（bar/line/hbar/waffle/slope/dumbbell/waterfall/composition/donut/lollipop/scatter/combo/small-multiples）, categories, series, highlight, labels, kind（small-multiples 面板形态 bar/line，缺省 bar）, icon（waffle 点阵图标）, quadrants（scatter 象限线：true 或 {x, y}）, annotations（标注层：band/bracket/callout，只许 bar/line/combo/waterfall）}, side, source |
+| `data` | 图表页 | chart{type（bar/line/hbar/waffle/slope/dumbbell/waterfall/composition/donut/lollipop/scatter/combo/small-multiples/sankey）, categories, series, highlight, labels, kind（small-multiples 面板形态 bar/line，缺省 bar）, icon（waffle 点阵图标）, quadrants（scatter 象限线：true 或 {x, y}）, annotations（标注层：band/bracket/callout，只许 bar/line/combo/waterfall），nodes+flows（sankey 专用，替代 categories/series）}, side, source |
 | `org` | 组织架构 / 团队页 | root{name, role, photo}（可省，省了是团队页）, groups（2–5 组，每组 label + leader{name, role, photo} + members ≤5 人{name, role}）, highlight, takeaway；照片只给 root 与 leader |
 | `logo-wall` | 客户 / 伙伴 logo 墙 | logos（4–12 家，每家 name 必填 + image 可选 + note 可选；只有名字可写字符串）, highlight, takeaway；logo 图片自动单色化 |
 | `exec-summary` | 执行摘要（一页总览，放 deck 开头） | title（结论句 ≤28 字）, supports（2–4 条、3 条为标准，每条 heading ≤12 字 + evidence ≤28 字）, actions（1–2 条，每条 ≤28 字）, source；每本 deck 至多 1 页 |
@@ -138,6 +138,11 @@ logo（主版/反白版、放置角、出现页、高度与留白）和禁用色
   `"line"`；全图一个共同尺度、面板绝不各自缩放，类目标签只标最后一行，
   面板名 + 末值直标；`highlight` 指故事面板、其余退灰，无 highlight 全
   ink 单色）；
+  守恒总量的流向分配用 `type: "sankey"`（桑基图：chart 写 `nodes`
+  [{name, column 0|1|2}] 与 `flows` [{from, to, value}]，不用
+  categories/series；2–3 列、节点 3–10、流 2–12 只许相邻列、中间节点
+  流入=流出 lint 验算守恒；节点直标名与总量、够厚的流带中点直标值；
+  `highlight` 指故事流、其余带退灰，无 highlight 带按来源淡调上色）；
   起止总量之间的增减桥用 `type: "waterfall"`（categories 是 3–8 个步骤，
   首尾是期初/期末总量、中间是带符号的增减，series 只许 1 条、末值须等于
   首值加全部增减，`highlight` 指故事步骤、其余柱退灰）；

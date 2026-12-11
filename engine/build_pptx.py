@@ -1550,7 +1550,7 @@ class Deck:
 
     def _data_tail(self, slide, item):
         """Shared tail for shape-drawn data pages (funnel, waffle, slope, dumbbell,
-        waterfall, composition, donut, lollipop, small-multiples, scatter, combo): side reading, source line, footer, notes."""
+        waterfall, composition, donut, lollipop, small-multiples, sankey, scatter, combo): side reading, source line, footer, notes."""
         side = item.get('side') or item.get('takeaway')
         if side:
             sbox = add_text(slide, Inches(9.35), self._data_y + Inches(0.3),
@@ -2213,6 +2213,206 @@ class Deck:
                           'align': PP_ALIGN.CENTER}],
                         align=PP_ALIGN.CENTER))
         self.anim_step(*drawn, effect='fade', dur=0.6, delay=0.1)
+        self.anim_step(*labels, effect='fade', dur=0.4, delay=0.2)
+
+    def _sankey(self, slide, item, y):
+        """Sankey chart: the flow-allocation chart — where a conserved
+        total comes from and where it goes (revenue by channel into
+        uses, budget into programs, users through stages). Nodes are
+        vertical bars in 2 or 3 columns ("column": 0/1/2 on each
+        node), flows are native freeform bands whose thickness is
+        proportional to value, stacked along each node bar in the
+        order of the other endpoint's height so bands cross as
+        little as the deck order allows. Conservation is the
+        contract and lint enforces it: every middle node passes on
+        exactly what it receives and the source column totals the
+        sink column — a sankey that does not balance is two bar
+        charts pretending to be a flow. Node height is proportional
+        to the flow through it on ONE scale for all columns (the
+        columns share the same total, so the scale is set by the
+        column with the most node gaps). Every node is directly
+        labelled "name value+unit" beside its bar (left column
+        labels left, right column right, a middle column's label
+        sits on its node over a page-bg knockout); a flow thick
+        enough carries its value at the band midpoint, thin flows
+        stay unlabelled (the node totals still read). Without a
+        highlight each flow is tinted by its source node's
+        categorical slot (mix toward the page bg — bands are large
+        areas, full palette would blow the 60-30-10 accent budget);
+        with "highlight": i the story flow keeps the full accent
+        and its two endpoint bars, every other band goes context
+        gray — the chart-highlight rule, same as bar/funnel. Bands
+        are cubic-bezier edges sampled into line segments (python-
+        pptx freeform has no curve API): still one native, editable
+        freeform shape per flow."""
+        ch = item['chart']
+        nodes = ch['nodes']
+        flows = ch['flows']
+        unit = ch.get('unit', '')
+        hl = ch.get('highlight')
+        gray_ctx = ('D9D9D9' if _lum(self.s['bg']) >= 0.25
+                    else _mix(self.s['bg'], self.s['ink'], 0.38))
+        palette = categorical_palette(self.s)
+        page_bg = self.page_bg(item)
+        ncols = max(int(n['column']) for n in nodes) + 1
+        # node totals: flow through the node (in == out in the middle
+        # column by the conservation gate; ends take their one side)
+        inflow = [0.0] * len(nodes)
+        outflow = [0.0] * len(nodes)
+        for f in flows:
+            outflow[f['from']] += float(f['value'])
+            inflow[f['to']] += float(f['value'])
+        totals = [max(inflow[i], outflow[i]) for i in range(len(nodes))]
+        total = sum(totals[i] for i, n in enumerate(nodes)
+                    if int(n['column']) == 0)
+        # geometry in plain float inches (y arrives as EMU)
+        y0 = y / 914400.0
+        top, bot = y0 + 0.28, y0 + 4.18
+        bar_w, gap = 0.16, 0.22
+        col_x = [2.60, 7.30] if ncols == 2 else [2.45, 4.95, 7.30]
+        cols = [[i for i, n in enumerate(nodes) if int(n['column']) == c]
+                for c in range(ncols)]
+        scale = min((bot - top - gap * (len(col) - 1)) / total
+                    for col in cols)
+        # node bars: deck order within the column, column centered
+        pos = {}  # node index -> (x, y_top, height)
+        for c, col in enumerate(cols):
+            col_h = total * scale + gap * (len(col) - 1)
+            cy = top + (bot - top - col_h) / 2
+            for i in col:
+                h = totals[i] * scale
+                pos[i] = (col_x[c], cy, h)
+                cy += h + gap
+        center = {i: pos[i][1] + pos[i][2] / 2 for i in pos}
+        # stack each flow along its two node bars, ordered by the
+        # other endpoint's center (crossing-minimal for this layout)
+        src_off, dst_off = {}, {}
+        for i in range(len(nodes)):
+            out_f = sorted((fi for fi, f in enumerate(flows)
+                            if f['from'] == i),
+                           key=lambda fi: center[flows[fi]['to']])
+            acc = pos[i][1]
+            for fi in out_f:
+                src_off[fi] = acc
+                acc += float(flows[fi]['value']) * scale
+            in_f = sorted((fi for fi, f in enumerate(flows)
+                           if f['to'] == i),
+                          key=lambda fi: center[flows[fi]['from']])
+            acc = pos[i][1]
+            for fi in in_f:
+                dst_off[fi] = acc
+                acc += float(flows[fi]['value']) * scale
+        slot = {}  # palette slot: the node's order within its column
+        for col in cols:
+            for k, i in enumerate(col):
+                slot[i] = k
+
+        def flow_color(fi):
+            if hl is not None:
+                return self.s['accent'] if fi == hl else gray_ctx
+            src = flows[fi]['from']
+            return _mix(page_bg, palette[slot[src] % len(palette)], 0.55)
+
+        def bez(p0, p1, p2, p3, t):
+            u = 1 - t
+            return (u ** 3 * p0[0] + 3 * u * u * t * p1[0]
+                    + 3 * u * t * t * p2[0] + t ** 3 * p3[0],
+                    u ** 3 * p0[1] + 3 * u * u * t * p1[1]
+                    + 3 * u * t * t * p2[1] + t ** 3 * p3[1])
+
+        drawn, labels, pending = [], [], []
+        for fi, f in enumerate(flows):
+            xa = pos[f['from']][0] + bar_w
+            xb = pos[f['to']][0]
+            thick = float(f['value']) * scale
+            ya, yb = src_off[fi], dst_off[fi]
+            xm = (xa + xb) / 2
+            pts = [bez((xa, ya), (xm, ya), (xm, yb), (xb, yb), t / 24)
+                   for t in range(25)]
+            pts += [bez((xb, yb + thick), (xm, yb + thick),
+                        (xm, ya + thick), (xa, ya + thick), t / 24)
+                    for t in range(25)]
+            fb = slide.shapes.build_freeform(
+                round(pts[0][0] * 1000), round(pts[0][1] * 1000),
+                scale=Inches(1) / 1000)
+            fb.add_line_segments([(round(px * 1000), round(py * 1000))
+                                  for px, py in pts[1:]], close=True)
+            band = fb.convert_to_shape()
+            band.fill.solid()
+            band.fill.fore_color.rgb = C(flow_color(fi))
+            band.line.fill.background()
+            band.shadow.inherit = False
+            drawn.append(_no_shadow(band))
+            if thick >= 0.20:
+                pending.append((fi, xa, xb, ya, yb, thick))
+        self.anim_step(*drawn, effect='fade', dur=0.6, delay=0.1)
+        # flow values on the band centerline, drawn after every band
+        # so a crossing band never covers a number; a label that
+        # would collide with an already-placed one slides along its
+        # own band (t = 0.5 -> 0.32 / 0.68) instead of stacking
+        placed = []
+        for fi, xa, xb, ya, yb, thick in pending:
+            xm = (xa + xb) / 2
+            for t in (0.5, 0.32, 0.68, 0.2, 0.8):
+                lx, ly = bez((xa, ya), (xm, ya), (xm, yb), (xb, yb), t)
+                ly += thick / 2
+                if all(abs(lx - px) > 0.55 or abs(ly - py) > 0.30
+                       for px, py in placed):
+                    break
+            placed.append((lx, ly))
+            story = hl is not None and fi == hl
+            col = flow_color(fi)
+            tcol = (page_bg if story
+                    and _contrast(col, page_bg) >= 3.0
+                    else self.s['ink'])
+            labels.append(add_text(
+                slide, Inches(lx - 0.6), Inches(ly - 0.14),
+                Inches(1.2), Inches(0.28),
+                [{'text': num(float(flows[fi]['value'])), 'size': 10.5,
+                  'bold': story, 'color': tcol,
+                  'font': self.s['body_font'],
+                  'ea': self.s.get('ea_font'),
+                  'align': PP_ALIGN.CENTER}],
+                align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE))
+        # node bars over the band ends; story endpoints take accent
+        story_nodes = ({flows[hl]['from'], flows[hl]['to']}
+                       if hl is not None and 0 <= hl < len(flows)
+                       else set())
+        bars = []
+        for i, n in enumerate(nodes):
+            x, ny, h = pos[i]
+            bars.append(add_rect(
+                slide, Inches(x), Inches(ny), Inches(bar_w),
+                Inches(max(h, 0.02)),
+                self.s['accent'] if i in story_nodes else self.s['ink']))
+        self.anim_step(*bars, effect='fade', dur=0.5, delay=0.15)
+        # node labels: name bold + total with unit, beside the bar
+        for i, n in enumerate(nodes):
+            x, ny, h = pos[i]
+            c = int(n['column'])
+            txt = f"{n['name']}  {num(totals[i])}{unit}"
+            story = i in story_nodes
+            line = {'text': txt, 'size': 12.5, 'bold': story,
+                    'color': (self.s['accent'] if story
+                              else self.s['ink']),
+                    'font': self.s['body_font'],
+                    'ea': self.s.get('ea_font')}
+            if c == 0:
+                bx, bw, al = 0.92, x - 0.14 - 0.92, PP_ALIGN.RIGHT
+            elif c == ncols - 1:
+                bx, bw, al = x + bar_w + 0.14, 9.20 - x - bar_w - 0.14, \
+                    PP_ALIGN.LEFT
+            else:  # middle column: centered on the node, knocked out
+                bw = min(1.9, 0.30 + len(txt) * 0.115)
+                bx, al = x + bar_w / 2 - bw / 2, PP_ALIGN.CENTER
+                chip = add_rect(slide, Inches(bx), Inches(center[i] - 0.16),
+                                Inches(bw), Inches(0.32), page_bg)
+                labels.append(_no_shadow(chip))
+            line['align'] = al
+            labels.append(add_text(
+                slide, Inches(bx), Inches(center[i] - 0.15),
+                Inches(bw), Inches(0.3), [line], align=al,
+                anchor=MSO_ANCHOR.MIDDLE))
         self.anim_step(*labels, effect='fade', dur=0.4, delay=0.2)
 
     def _scatter(self, slide, item, y):
@@ -3124,6 +3324,10 @@ class Deck:
             return
         if ch.get('type') == 'small-multiples':
             self._small_multiples(slide, item, y)
+            self._data_tail(slide, item)
+            return
+        if ch.get('type') == 'sankey':
+            self._sankey(slide, item, y)
             self._data_tail(slide, item)
             return
         if ch.get('type') == 'scatter':

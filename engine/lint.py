@@ -1393,6 +1393,209 @@ def lint(project, style_name):
                                            and 0 <= hl < len(sers)):
                     p0.append(f"{tag}: small-multiples highlight {hl} "
                               f"outside the panels")
+            elif ch.get('type') == 'sankey':
+                # sankey: the flow-allocation chart — its own data
+                # model (nodes + flows, no categories/series, so a
+                # data_ref binding has nothing to bind and its
+                # injected categories/series land here as unknown
+                # keys). Discipline: 2-3 explicit columns (a 4th
+                # column is a process diagram, figure's job), 1-5
+                # nodes per column and 3-10 in all, 2-12 flows
+                # between ADJACENT columns only (a skipping flow
+                # bypasses the middle stage it claims to pass
+                # through), every value a positive number, no
+                # duplicate pair (merge them — one band per pair),
+                # every node carries flow, and CONSERVATION: each
+                # middle node passes on exactly what it receives
+                # and the source column totals the sink column — a
+                # sankey that does not balance is two bar charts
+                # pretending to be a flow. Highlight is a FLOW index.
+                # A flow under 1% of the total draws thinner than a
+                # hairline: P1, fold it into 其他.
+                for k in sorted(set(ch) - {'type', 'unit', 'highlight',
+                                           'nodes', 'flows'}):
+                    p0.append(f"{tag}: sankey chart has unknown key "
+                              f"'{k}' (a typo would silently not draw; "
+                              f"sankey takes nodes/flows, not "
+                              f"categories/series/data_ref)")
+                nodes = ch.get('nodes')
+                flows = ch.get('flows')
+                if not isinstance(nodes, list):
+                    p0.append(f"{tag}: sankey needs a nodes list "
+                              f"([{{name, column}}...])")
+                    nodes = []
+                if not isinstance(flows, list):
+                    p0.append(f"{tag}: sankey needs a flows list "
+                              f"([{{from, to, value}}...])")
+                    flows = []
+                if not 3 <= len(nodes) <= 10:
+                    p0.append(f"{tag}: sankey takes 3-10 nodes, got "
+                              f"{len(nodes)} — under 3 is a bar chart, "
+                              f"past 10 the bands turn to spaghetti; "
+                              f"fold the tail into 其他")
+                if not 2 <= len(flows) <= 12:
+                    p0.append(f"{tag}: sankey takes 2-12 flows, got "
+                              f"{len(flows)} — one flow is a KPI, "
+                              f"past 12 bands nobody can trace a path")
+                if len(str(ch.get('unit', ''))) > 6:
+                    p0.append(f"{tag}: sankey unit '{ch.get('unit')}' "
+                              f"longer than 6 chars — it rides on "
+                              f"every node label")
+                cols_of = []
+                for ni, n in enumerate(nodes):
+                    if not isinstance(n, dict):
+                        p0.append(f"{tag}: sankey node {ni} is not "
+                                  f"an object")
+                        cols_of.append(None)
+                        continue
+                    for k in sorted(set(n) - {'name', 'column'}):
+                        p0.append(f"{tag}: sankey node {ni} has "
+                                  f"unknown key '{k}' (a typo would "
+                                  f"silently not draw)")
+                    name = str(n.get('name', ''))
+                    if not name:
+                        p0.append(f"{tag}: sankey node {ni} needs a "
+                                  f"name — the name labels the bar, "
+                                  f"there is no legend")
+                    elif len(name) > 8:
+                        p0.append(f"{tag}: sankey node {ni} name "
+                                  f"'{name}' {len(name)} chars > 8 "
+                                  f"— the beside-bar label only fits "
+                                  f"a short name")
+                    col = n.get('column')
+                    if not (isinstance(col, int)
+                            and not isinstance(col, bool)
+                            and 0 <= col <= 2):
+                        p0.append(f"{tag}: sankey node {ni} column "
+                                  f"{col!r} — column is 0, 1 or 2 "
+                                  f"(2 or 3 stages; a 4th stage is "
+                                  f"a process diagram, use figure)")
+                        col = None
+                    cols_of.append(col)
+                present = sorted({c for c in cols_of if c is not None})
+                ncols = 0
+                if present:
+                    if present != list(range(len(present))) \
+                            or len(present) < 2:
+                        p0.append(f"{tag}: sankey columns "
+                                  f"{present} — columns run 0..1 or "
+                                  f"0..2 with no gaps (one column "
+                                  f"is not a flow)")
+                    else:
+                        ncols = len(present)
+                        for c in present:
+                            cnt = cols_of.count(c)
+                            if cnt > 5:
+                                p0.append(f"{tag}: sankey column "
+                                          f"{c} has {cnt} nodes > 5 "
+                                          f"— past 5 bars the labels "
+                                          f"collide; fold the tail "
+                                          f"into 其他")
+                inflow = [0.0] * len(nodes)
+                outflow = [0.0] * len(nodes)
+                seen_pairs = set()
+                flows_ok = True
+                for fi, f in enumerate(flows):
+                    if not isinstance(f, dict):
+                        p0.append(f"{tag}: sankey flow {fi} is not "
+                                  f"an object")
+                        flows_ok = False
+                        continue
+                    for k in sorted(set(f) - {'from', 'to', 'value'}):
+                        p0.append(f"{tag}: sankey flow {fi} has "
+                                  f"unknown key '{k}' (a typo would "
+                                  f"silently not draw)")
+                    a, b, v = f.get('from'), f.get('to'), f.get('value')
+                    idx_ok = True
+                    for lbl, ix in (('from', a), ('to', b)):
+                        if not (isinstance(ix, int)
+                                and not isinstance(ix, bool)
+                                and 0 <= ix < len(nodes)):
+                            p0.append(f"{tag}: sankey flow {fi} "
+                                      f"{lbl} {ix!r} outside the "
+                                      f"nodes (0-{len(nodes) - 1})")
+                            idx_ok = False
+                    if isinstance(v, bool) \
+                            or not isinstance(v, (int, float)):
+                        p0.append(f"{tag}: sankey flow {fi} value "
+                                  f"{v!r} is not a number")
+                        flows_ok = False
+                        continue
+                    if v <= 0:
+                        p0.append(f"{tag}: sankey flow {fi} value "
+                                  f"{v:g} must be > 0 — a zero or "
+                                  f"negative flow draws no band; "
+                                  f"drop it or fold it into 其他")
+                        flows_ok = False
+                        continue
+                    if not idx_ok:
+                        flows_ok = False
+                        continue
+                    if (a, b) in seen_pairs:
+                        p0.append(f"{tag}: sankey flow {fi} repeats "
+                                  f"{a}->{b} — one band per pair; "
+                                  f"merge the two values")
+                        flows_ok = False
+                    seen_pairs.add((a, b))
+                    ca, cb = cols_of[a], cols_of[b]
+                    if ca is not None and cb is not None \
+                            and cb != ca + 1:
+                        p0.append(f"{tag}: sankey flow {fi} goes "
+                                  f"column {ca}->{cb} — flows run "
+                                  f"between adjacent columns only "
+                                  f"(a skipping flow bypasses the "
+                                  f"stage it claims to pass "
+                                  f"through; a backwards flow is "
+                                  f"a cycle, use figure)")
+                        flows_ok = False
+                    outflow[a] += v
+                    inflow[b] += v
+                if flows_ok and ncols:
+                    for ni, n in enumerate(nodes):
+                        if inflow[ni] == 0 and outflow[ni] == 0:
+                            p0.append(f"{tag}: sankey node {ni} "
+                                      f"('{n.get('name', '')}') "
+                                      f"carries no flow — a bar "
+                                      f"with no band is dead weight; "
+                                      f"wire it or drop it")
+                    total = sum(outflow[i] for i in range(len(nodes))
+                                if cols_of[i] == 0)
+                    sink = sum(inflow[i] for i in range(len(nodes))
+                               if cols_of[i] == ncols - 1)
+                    tol = 1e-6 * max(total, 1.0)
+                    if abs(total - sink) > tol:
+                        p0.append(f"{tag}: sankey does not "
+                                  f"conserve: sources total "
+                                  f"{total:g}, sinks total "
+                                  f"{sink:g} — what flows in must "
+                                  f"flow out; fix the values or "
+                                  f"add the missing 其他 node")
+                    for ni, n in enumerate(nodes):
+                        if cols_of[ni] not in (0, ncols - 1) \
+                                and abs(inflow[ni] - outflow[ni]) > tol:
+                            p0.append(f"{tag}: sankey middle node "
+                                      f"{ni} ('{n.get('name', '')}') "
+                                      f"receives {inflow[ni]:g} "
+                                      f"but passes on "
+                                      f"{outflow[ni]:g} — a stage "
+                                      f"cannot create or swallow "
+                                      f"flow; balance it or add "
+                                      f"the leak as its own flow")
+                    if total > 0:
+                        for fi, f in enumerate(flows):
+                            if f['value'] < 0.01 * total:
+                                p1.append(f"{tag}: sankey flow {fi} "
+                                          f"is {f['value']:g} of "
+                                          f"{total:g} total (<1%) — "
+                                          f"the band draws thinner "
+                                          f"than a hairline; fold it "
+                                          f"into 其他")
+                hl = ch.get('highlight')
+                if hl is not None and not (isinstance(hl, int)
+                                           and not isinstance(hl, bool)
+                                           and 0 <= hl < len(flows)):
+                    p0.append(f"{tag}: sankey highlight {hl} "
+                              f"outside the flows")
             elif ch.get('type') == 'scatter':
                 # scatter/bubble: the positioning chart — its own
                 # discipline: series are the AXES (2 = scatter, 3 =
@@ -1946,6 +2149,9 @@ def lint(project, style_name):
             if lay == 'data' and 'chart' in probe:
                 ch2 = dict(probe['chart'])
                 ch2.pop('categories', None)
+                # sankey node names are labels like categories; the
+                # flow values and node totals join chart_nums below
+                ch2.pop('nodes', None)
                 probe = dict(probe, chart=ch2)
             if lay == 'table' and 'table' in probe:
                 probe = dict(probe, table={'headers': probe['table'].get('headers', [])})
@@ -1981,6 +2187,31 @@ def lint(project, style_name):
             if lay in ('data', 'funnel'):
                 for ser in s.get('chart', {}).get('series', []):
                     chart_nums |= {str(v) for v in ser.get('values', [])}
+                if s.get('chart', {}).get('type') == 'sankey':
+                    # flow values are the chart data; node totals are
+                    # their sums, printed beside every bar — a title
+                    # citing either is citing the chart, not a claim
+                    chs = s['chart']
+                    tot = {}
+                    for f in chs.get('flows', []):
+                        if isinstance(f, dict) and isinstance(
+                                f.get('value'), (int, float)) \
+                                and not isinstance(f.get('value'), bool):
+                            chart_nums.add(f"{f['value']:g}")
+                            for k in ('from', 'to'):
+                                tot[f.get(k)] = tot.get(f.get(k), 0) \
+                                    + f['value']
+                    # middle nodes count in+out; the printed total is
+                    # one side, half the accumulated sum
+                    cols = {i: n.get('column') for i, n in
+                            enumerate(chs.get('nodes', []))
+                            if isinstance(n, dict)}
+                    ncols = (max([c for c in cols.values()
+                                  if isinstance(c, int)], default=0) + 1)
+                    for i, t in tot.items():
+                        chart_nums.add(f"{t:g}")
+                        if cols.get(i) not in (0, ncols - 1):
+                            chart_nums.add(f"{t / 2:g}")
             for n in nums:
                 nn = n.replace(' ', '')
                 if nn in chart_nums or any(nn in d.replace(' ', '') for d in fact_displays if d):

@@ -10,7 +10,8 @@
 `deck.json`，引擎把它渲染成 24 种风格，并用 lint 硬门禁逐页检查。
 图表不止柱状/折线：waffle、slope、dumbbell、waterfall、composition、
 donut、lollipop、scatter、combo、小多图（small-multiples，多主体各自
-走势并排比、共同尺度）等图型都按内容选型、原生形状绘制。
+走势并排比、共同尺度）、桑基图（sankey，守恒总量的流向分配、带宽即
+流量）等图型都按内容选型、原生形状绘制。
 
 ## 为什么又做一个 PPT skill
 

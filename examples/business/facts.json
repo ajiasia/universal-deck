@@ -109,6 +109,31 @@
   "source": "门店财务模型，月",
   "value": 26
  },
+  "sankey_cogs": {
+   "display": "38",
+   "source": "财务年报口径，每 100 元营收的原料成本，元",
+   "value": 38
+  },
+  "sankey_cogs_rent": {
+   "display": "68",
+   "source": "由财务年报口径推算：原料成本 38 元加租金人力 30 元，每 100 元营收",
+   "value": 68
+  },
+  "sankey_marketing": {
+   "display": "12",
+   "source": "财务年报口径，每 100 元营收的营销费用，元",
+   "value": 12
+  },
+  "sankey_net": {
+   "display": "20",
+   "source": "财务年报口径，每 100 元营收的净利，元",
+   "value": 20
+  },
+  "sankey_rent_labor": {
+   "display": "30",
+   "source": "财务年报口径，每 100 元营收的租金与人力，元",
+   "value": 30
+  },
  "repurchase": {
   "display": "41%",
   "source": "会员系统全年数据",

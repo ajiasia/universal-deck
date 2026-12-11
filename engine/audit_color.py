@@ -158,6 +158,7 @@ CVD_LABEL_COVER = {
     'scatter': ('full', '每点直标名——直标兜底'),
     'combo': ('full', '柱线形态不同，线点逐点直标值——直标兜底'),
     'small-multiples': ('full', '每面板直标名+末值，身份靠位置与面板名——直标兜底'),
+    'sankey': ('full', '每节点直标名+总量、够厚的流直标值，流向靠带的位置——直标兜底'),
     'bar': ('none', '系列身份只靠图例色块——加 highlight 或减系列数'),
     'hbar': ('none', '系列身份只靠图例色块——加 highlight 或减系列数'),
     'line': ('none', '系列身份只靠图例色块——加 highlight 或减系列数'),
@@ -285,6 +286,35 @@ def chart_colors(chart, style):
         return ['点'] if hl is None else ['故事点', '其他点'], cols
     if typ == 'combo':
         return ['故事柱/线', '其他柱'], [accent, gray]
+    if typ == 'sankey':
+        # Bands are tinted by their SOURCE node's categorical slot
+        # (mix toward the page bg — large areas, see build_pptx
+        # _sankey); flows out of one node share a color on purpose,
+        # so the roles are the source nodes, not the flows. With a
+        # highlight the story flow is full accent, the rest gray.
+        nodes = chart.get('nodes', [])
+        flows = chart.get('flows', [])
+        names = [str(n.get('name', '')) if isinstance(n, dict) else ''
+                 for n in nodes]
+        if hl is not None and 0 <= hl < len(flows):
+            f = flows[hl]
+            story = (f"{names[f['from']]}→{names[f['to']]}"
+                     if 0 <= f.get('from', -1) < len(names)
+                     and 0 <= f.get('to', -1) < len(names) else '故事流')
+            return [f'{story}（故事）', '其他'], [accent, gray]
+        cols = {}
+        for i, n in enumerate(nodes):
+            if isinstance(n, dict):
+                cols.setdefault(n.get('column'), []).append(i)
+        slot = {i: k for col in cols.values() for k, i in enumerate(col)}
+        srcs = []
+        for f in flows:
+            if isinstance(f, dict) and f.get('from') in slot \
+                    and f['from'] not in srcs:
+                srcs.append(f['from'])
+        return ([names[i] for i in srcs],
+                [_mix(style['bg'], pal[slot[i] % len(pal)], 0.55)
+                 for i in srcs])
     if typ == 'small-multiples':
         # Panels are ink without a highlight (identity is position +
         # panel name, never a categorical color); with one, the story
