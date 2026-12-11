@@ -261,6 +261,12 @@ def _density_walk(o):
 
 def slide_density(s):
     """(score, tier) with tier in 呼吸 / 中 / 高."""
+    if s.get('layout') == 'agenda':
+        # link targets name other slides; they are not on this page
+        s = dict(s, items=[
+            {k: v for k, v in it.items() if k != 'target'}
+            if isinstance(it, dict) else it
+            for it in s.get('items', [])])
     chars, items, nums = _density_walk(s)
     score = chars + 8 * items + 3 * min(nums, 12)
     if s.get('layout', 'bullets') in BREATHING_LAYOUTS or score < 100:

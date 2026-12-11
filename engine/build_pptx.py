@@ -28,7 +28,9 @@ from pptx.oxml import parse_xml
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from motion import resolve_config, transition_xml, timing_xml
 from lint import lum as _lum, mix as _mix, contrast as _contrast, \
-    heat_num as _heat_num, heat_cap as _heat_cap  # single source for color math
+    heat_num as _heat_num, heat_cap as _heat_cap, \
+    nav_targets as _nav_targets  # single source for color math + nav links
+from pptx.opc.constants import RELATIONSHIP_TYPE as _RT
 from palette import categorical_palette  # multi-category sequence (v1.28.0)
 from data_pipeline import resolve_deck  # workbook bindings (v1.30.0)
 from brand import (LOGO_MAX_WIDTH_IN, apply_brand, load_brand,  # noqa: E402
@@ -455,6 +457,38 @@ class Deck:
         self.motion_on = bool(self.motion_cfg.get('enabled'))
         self.all_steps = []      # per-slide animation steps, aligned with slides
         self.cur_steps = None
+        # internal navigation (v1.47.0): resolved up front through the
+        # same function lint gates with; link runs are collected while
+        # pages render and wired after the last slide exists (a target
+        # slide may not be built yet when its link is drawn)
+        self._nav = _nav_targets(deck)[0]
+        self._pending_links = []  # (source slide, run element, target idx)
+        self._cur_idx = 0
+        self._theme_link_colors()
+
+    def _theme_link_colors(self):
+        """Point the theme's hyperlink colors at style tokens (hlink =
+        ink, followed = muted). Runs carry explicit token colors, but
+        some renderers (LibreOffice) paint links with the theme hlink
+        color anyway — the default template's blue would break the
+        palette on every linked agenda row."""
+        from lxml import etree
+        master = self.prs.slide_masters[0]
+        theme = master.part.rels.part_with_reltype(_RT.THEME)
+        root = etree.fromstring(theme.blob)
+        scheme = root.find(
+            f"{qn('a:themeElements')}/{qn('a:clrScheme')}")
+        for tag, token in (('a:hlink', 'ink'), ('a:folHlink', 'muted')):
+            el = scheme.find(qn(tag))
+            if el is None:
+                continue
+            for child in list(el):
+                el.remove(child)
+            clr = parse_xml(
+                f'<a:srgbClr {nsdecls("a")} val="{self.s[token]}"/>')
+            el.append(clr)
+        theme._blob = etree.tostring(root, xml_declaration=True,
+                                     encoding='UTF-8', standalone=True)
 
     # ---------- motion ----------
     def anim_step(self, *targets, effect=None, dur=None, delay=None):
@@ -555,6 +589,37 @@ class Deck:
             return self.s['ink']
         return self.s['muted']
 
+    def _link_box(self, box, target_idx, para=None):
+        """Queue every run of a text box (or one paragraph of it) as an
+        internal hyperlink to slide target_idx. The runs keep their
+        token colors and no underline — navigation chrome must not
+        import the theme's hyperlink blue into the palette."""
+        if target_idx is None:
+            return
+        paras = box.text_frame.paragraphs
+        if para is not None:
+            paras = [paras[para]]
+        for p in paras:
+            for run in p.runs:
+                self._pending_links.append(
+                    (self.cur_slide, run._r, target_idx))
+
+    def _apply_links(self):
+        """Wire queued runs to their target slides: a slide relationship
+        plus <a:hlinkClick action="ppaction://hlinksldjump"> — the
+        native PowerPoint jump, editable like everything else here."""
+        for src, r_el, target_idx in self._pending_links:
+            target = self.prs.slides[target_idx]
+            r_id = src.part.relate_to(target.part, _RT.SLIDE)
+            r_pr = r_el.get_or_add_rPr()
+            r_pr.set('u', 'none')
+            old = r_pr.find(qn('a:hlinkClick'))
+            if old is not None:
+                r_pr.remove(old)
+            r_pr.append(parse_xml(
+                f'<a:hlinkClick {nsdecls("a", "r")} r:id="{r_id}" '
+                f'action="ppaction://hlinksldjump"/>'))
+
     def footer(self, slide, dark_bg=False):
         ink = self.s['bg'] if dark_bg else self.s['muted']
         left = self.meta.get('short_title') or self.meta.get('title', '')
@@ -565,13 +630,31 @@ class Deck:
                  [{'text': left, 'size': 9, 'color': ink, 'font': self.s['body_font'],
                    'ea': self.s.get('ea_font')}])
         ref = getattr(self, '_cur_see_ref', None)
+        nav_text = nav_target = None
         if ref:
             # body → appendix pointer, small muted text in the footer row:
-            # "详见附录 A-2" — the reader can flip straight to the backup
-            add_text(slide, Inches(9.55), Inches(7.08), Inches(2.2), Inches(0.3),
-                     [{'text': f"详见附录 {ref}", 'size': 9, 'color': ink,
-                       'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
-                       'align': PP_ALIGN.RIGHT}], align=PP_ALIGN.RIGHT)
+            # "详见附录 A-2" — a real hyperlink (v1.47.0), the reader
+            # clicks straight to the backup instead of flipping
+            nav_text = f"详见附录 {ref}"
+            nav_target = self._nav['appendix'].get(ref)
+        elif getattr(self, '_cur_appendix', None):
+            # appendix page: the way back sits in the same footer slot —
+            # to the first body page that referred here, else to the
+            # appendix divider's directory
+            back = self._nav['referrer'].get(self._cur_appendix)
+            if back is not None:
+                nav_text, nav_target = f"← 返回第 {back + 1} 页", back
+            elif self._nav['divider'] is not None:
+                nav_text, nav_target = "← 返回附录目录", self._nav['divider']
+        if nav_text:
+            box = add_text(slide, Inches(9.55), Inches(7.08), Inches(2.2),
+                           Inches(0.3),
+                           [{'text': nav_text, 'size': 9, 'color': ink,
+                             'font': self.s['body_font'],
+                             'ea': self.s.get('ea_font'),
+                             'align': PP_ALIGN.RIGHT}],
+                           align=PP_ALIGN.RIGHT)
+            self._link_box(box, nav_target)
         add_text(slide, Inches(11.9), Inches(7.08), Inches(0.5), Inches(0.3),
                  [{'text': right, 'size': 9, 'color': ink, 'font': self.s['body_font'],
                    'ea': self.s.get('ea_font'), 'align': PP_ALIGN.RIGHT}],
@@ -806,7 +889,10 @@ class Deck:
         thin list), `giant` (oversized rows with hairlines between,
         at most 4 items — a short agenda that carries the page).
         Numbering is continuous across columns; icons stay a default-
-        variant feature (two systems would fight at giant size too)."""
+        variant feature (two systems would fight at giant size too).
+        Items link to their chapter when they carry a "target" (target
+        slide title or page number) or match a section title exactly —
+        resolved by lint.nav_targets, gated there (v1.47.0)."""
         slide = self.new_slide(self.page_bg(item))
         y = self.header(slide, item['title'])
         items = item.get('items', [])
@@ -830,6 +916,8 @@ class Deck:
                                      'size': 25, 'color': self.s['ink'],
                                      'font': self.s['body_font'],
                                      'ea': self.s.get('ea_font')}])
+                    self._link_box(
+                        box, self._nav['agenda'].get((self._cur_idx, i)))
                     self.anim_step(box, dur=0.4)
             else:
                 half = (len(texts) + 1) // 2
@@ -846,6 +934,8 @@ class Deck:
                     box = add_text(slide, x, y + Inches(0.35), Inches(5.45),
                                    Inches(3.6), lines)
                     for i in range(len(chunk)):
+                        self._link_box(box, self._nav['agenda'].get(
+                            (self._cur_idx, col * half + i)), para=i)
                         self.anim_step((box, (i, i)))
                 div = add_rect(slide, Inches(6.66), y + Inches(0.42), Pt(0.9),
                                Inches(0.42 + 0.47 * (half - 1)),
@@ -874,17 +964,22 @@ class Deck:
                 box = add_text(slide, MARGIN + Inches(0.5), ry, Inches(11.0), Inches(0.42),
                                [{'text': label, 'size': 17, 'color': self.s['ink'],
                                  'font': self.s['body_font'], 'ea': self.s.get('ea_font')}])
+                self._link_box(
+                    box, self._nav['agenda'].get((self._cur_idx, i)))
                 self.anim_step(box, dur=0.4)
             self.footer(slide)
             self.notes(slide, item)
             return
         lines = []
         for i, t in enumerate(item.get('items', []), 1):
-            lines.append({'text': f"{i:02d}   {t}", 'size': 17,
+            text = t.get('text', '') if isinstance(t, dict) else t
+            lines.append({'text': f"{i:02d}   {text}", 'size': 17,
                           'color': self.s['ink'], 'font': self.s['body_font'],
                           'ea': self.s.get('ea_font'), 'space_after': 13})
         box = add_text(slide, MARGIN, y + Inches(0.25), Inches(11.5), Inches(4.4), lines)
         for i in range(len(item.get('items', []))):
+            self._link_box(box, self._nav['agenda'].get(
+                (self._cur_idx, i)), para=i)
             self.anim_step((box, (i, i)))
         self.footer(slide)
         self.notes(slide, item)
@@ -4691,6 +4786,10 @@ class Deck:
                               'bold': True, 'color': self.s['ink'],
                               'font': self.s['title_font'],
                               'ea': self.s.get('ea_font')}])
+            # each directory entry jumps to its A-N page (v1.47.0)
+            dest = self._nav['appendix'].get(f"A-{i + 1}")
+            self._link_box(lab, dest)
+            self._link_box(hbox, dest)
             targets = [lab, hbox]
             if it.get('desc'):
                 dbox = add_text(slide, MARGIN + Inches(0.85),
@@ -4819,6 +4918,7 @@ class Deck:
             self._brand_logo(item)
             if item.get('edge'):
                 self._edge_label(item['edge'])
+        self._apply_links()
         if self.motion_on:
             self._inject_motion()
         self.prs.save(out)

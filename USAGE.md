@@ -44,7 +44,7 @@ logo（主版/反白版、放置角、出现页、高度与留白）和禁用色
 |---|---|---|
 | `cover` | 封面 | title, subtitle, kicker；`variant: giant\|quiet\|image`（大字/留白/右缘照片面板，image 须给 image 文件） |
 | `section` | 章节页 | title, kicker；`variant: giant\|quiet` |
-| `agenda` | 目录 | items（≤7）；`variant: columns\|giant`（双列/大字行 ≤4 条） |
+| `agenda` | 目录 | items（≤7）；`variant: columns\|giant`（双列/大字行 ≤4 条）；条目加 `target`（目标页标题或页码）可点击跳章节，与章节同名自动链 |
 | `bullets` | 通用要点页 | bullets（≤6 条，正文可用 `**关键词**` 加粗） |
 | `two-col` | 对比/双栏 | columns（每栏 heading + bullets）, takeaway |
 | `matrix` | 2×2 矩阵（SWOT / 影响×努力） | quadrants（正好 4 个，左上/右上/左下/右下；每象限 label + icon + items ≤5 条）, x_axis{left, right}, y_axis{top, bottom}, highlight, takeaway |
@@ -57,7 +57,7 @@ logo（主版/反白版、放置角、出现页、高度与留白）和禁用色
 | `exec-summary` | 执行摘要（一页总览，放 deck 开头） | title（结论句 ≤28 字）, supports（2–4 条、3 条为标准，每条 heading ≤12 字 + evidence ≤28 字）, actions（1–2 条，每条 ≤28 字）, source；每本 deck 至多 1 页 |
 | `decision` | 决策页（当场拍板） | question（要拍板的问题 ≤32 字）, options（2–3 个，每项 name ≤10 字 + gain/cost 各 ≤28 字且都必填）, highlight（必填，指推荐项）, verdict（推荐与接受的代价 ≤44 字） |
 | `risk` | 风险页（风险/应对/责任人） | risks（3–5 条，每条 name ≤16 字 + probability/impact 只许高/中/低 + mitigation ≤40 字必填 + owner ≤8 字）, highlight, takeaway |
-| `appendix` | 附录分节页 | title, subtitle, items（1–8 项，每项 title ≤28 字 + desc ≤40 字）；内容页在该页加 `"appendix": true`（页脚自动编号 A-1…），正文页用 `"see_appendix": "A-1"` 指向附录页 |
+| `appendix` | 附录分节页 | title, subtitle, items（1–8 项，每项 title ≤28 字 + desc ≤40 字，条目可点击）；内容页在该页加 `"appendix": true`（页脚自动编号 A-1… 并带返回链接），正文页用 `"see_appendix": "A-1"` 指向附录页（页脚可点击） |
 | `table` | 表格页 | table{headers, rows}（≤7 行 × 6 列，附录页 ≤12 行）, source；加 `heat: {columns, scale}` 变热力表（数值列上同色相深浅刻度，缺省逐列归一）, highlight 指故事行 |
 | `kpi` | 关键数字页 | kpis（≤4 个，每个带 source）, takeaway；kpi 项可加 `progress: {pct, kind: bar\|ring, target}` 讲距目标的进度 |
 | `quote` | 引用页 | quote（≤90 字）, attribution |
@@ -192,7 +192,8 @@ logo（主版/反白版、放置角、出现页、高度与留白）和禁用色
   备查数据进附录：分节页 `layout: "appendix"` 列目录，内容页加
   `"appendix": true`（页脚自动编号 A-1…，table 可到 12 行、bullets 可到 8 条，
   但仍须带 source），正文页用 `"see_appendix": "A-1"` 在页脚写「详见附录 A-1」，
-  引用目标不存在 lint 报 P0；附录不进 ghost 主标题链
+  引用目标不存在 lint 报 P0；附录不进 ghost 主标题链。放映导航：目录条目
+  `target` 跳章节、附录引用与目录条目可点击、附录页页脚带返回链接
 - **决策与风险**：要拍板用 `layout: "decision"`（「要拍板」问题 +
   2–3 个选项并列，每项收益与代价都写、缺代价会报错；`highlight`
   必填指推荐项，底部 `verdict` 说清接受的代价）；风险面用

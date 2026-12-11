@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.46.0
+version: 1.47.0
 license: MIT
 ---
 
@@ -108,7 +108,7 @@ license: MIT
   "data": {"files": {"sales": "data/sales.xlsx", "ops": "data/ops.csv"}},
   "slides": [
     {"layout": "cover",   "variant": "giant|quiet|image", "kicker": "…", "title": "…", "subtitle": "…", "image": "assets/x.jpg", "note": "讲稿"},
-    {"layout": "agenda",  "variant": "columns|giant", "title": "…", "items": ["…", "…"]},
+    {"layout": "agenda",  "variant": "columns|giant", "title": "…", "items": ["…", {"text": "…", "icon": "…", "target": "目标页标题或页码"}]},
     {"layout": "section", "variant": "giant|quiet", "kicker": "01", "title": "…"},
     {"layout": "bullets", "title": "结论句", "bullets": [{"text": "…", "detail": "…"}], "takeaway": "…"},
     {"layout": "two-col", "title": "结论句", "columns": [{"heading": "…", "bullets": []}, {"heading": "…", "bullets": []}], "takeaway": "…"},
@@ -140,6 +140,13 @@ license: MIT
 `table`/`bullets` 做 backup 页），页脚自动编号 A-1、A-2…（按出现顺序）；
 正文页用 `"see_appendix": "A-1"` 指向附录页，渲染为页脚小字「详见附录 A-1」，
 lint 校验引用目标存在（不存在报 P0）。
+内部导航（原生 PPTX 超链接，放映时可点击）：目录条目加 `"target"`
+（目标页的准确标题——插页不失效，或 1 起的页码）即跳到该章；条目文字与
+章节页标题完全相同时自动链接、不用写 target。`see_appendix` 页脚与附录
+分节页目录条目同样可点击，附录页页脚带「← 返回第 N 页」（回到首个引用
+它的正文页，无人引用则「← 返回附录目录」）。链接文字守 token 色、无下划线
+（主题 hlink 色已指向 ink，不引入模板蓝）；target 不存在/重名/指回目录页
+本身 lint 报 P0，两条目录跳同一页报 P1。
 
 版式变体（`variant`，只许 cover/section/agenda）：封面 giant（大字压低、
 标题 ≤24 字）/ quiet（小字留白）/ image（右缘全高照片面板，须给 `image`、
@@ -488,8 +495,10 @@ risk 页只讲当下最要紧的几条。
 desc? ≤40 字}`，builder 自动编号 A-1、A-2…，与附录页自身的编号一致）；
 内容页标 `"appendix": true` 后页脚自动标 A-N（不用阿拉伯数字页码），
 任何版式都能标、常用 table/bullets 做 backup 页；正文页用
-`"see_appendix": "A-1"` 指向附录页，渲染为页脚小字「详见附录 A-1」，
-lint 校验引用目标存在（不存在或格式不对报 P0）。附录容量分流：table
+`"see_appendix": "A-1"` 指向附录页，渲染为页脚小字「详见附录 A-1」并做成
+真超链接（分节页目录条目同样可点击，附录页页脚带返回链接回到引用它的
+正文页），lint 校验引用目标存在（不存在或格式不对报 P0）。目录条目用
+`"target"`（目标页标题或页码）或与章节同名自动链接到章节。附录容量分流：table
 ≤12 行、bullets ≤8 条、two-col 每栏 ≤7 条（正文阈值不动）；附录 table
 行高自适应收紧，12 行仍落在 source 行之上。附录 data/table 页必须带
 source 行（缺 source 报 P0——附录页存在的理由就是可核查，facts 登记照常）；
@@ -566,9 +575,9 @@ Tabler 单线、单色随风格变。
 | 整本 deck 的结论 + 支撑 + 动作（一页总览，放最前面） | `exec-summary` | 结论句 30pt 置顶、三条支撑（短标题 + 一句证据）编号排开、底部 accent 短杠引出 1–2 条动作；每本 deck 至多 1 页；不是目录、不是 statement（statement 是一句宣言，exec-summary 是结论 + 证据 + 动作） |
 | 要当场拍板（问题 + 选项对比 + 推荐） | `decision` | 「要拍板」问题置顶、2–3 个选项并列（每项收益与代价都写，缺代价报 P0）、highlight 必填指推荐项、底部 verdict 说清接受的代价；不推荐的选项也摆台面，不藏代价 |
 | 风险面（风险、概率/影响、应对、责任人） | `risk` | 3–5 条逐行、概率影响只许高/中/低（圆点刻度 + 字，不用红黄绿不用打分）、应对必填、责任人缺失报 P1、highlight 只讲一条；六条以上登记册进附录 table |
-| 附录分节 / 备份数据（备查，不进演讲） | `appendix` 分节页 + `"appendix": true` | 分节页列附录目录（自动编号 A-1…）；附录页脚标 A-N、正文页脚写「详见附录 A-N」；附录 table 可到 12 行、bullets 可到 8 条，但仍须带 source；附录不进 ghost 主标题链 |
+| 附录分节 / 备份数据（备查，不进演讲） | `appendix` 分节页 + `"appendix": true` | 分节页列附录目录（自动编号 A-1…，条目可点击）；附录页脚标 A-N 并带返回链接、正文页脚「详见附录 A-N」可点击跳转；附录 table 可到 12 行、bullets 可到 8 条，但仍须带 source；附录不进 ghost 主标题链 |
 | 章节转场 / 情绪页 | `image-full` / `section`（`variant: giant\|quiet`） | 全幅图或色场，给观众换气；长 deck 章节同选一个变体押韵 |
-| 封面 / 目录构图 | `cover`（`variant: giant\|quiet\|image`）/ `agenda`（`variant: columns\|giant`） | 巨字封面配短标题、图型封面照片在右缘、5–7 条目录双列、≤4 条目录大字行 |
+| 封面 / 目录构图 | `cover`（`variant: giant\|quiet\|image`）/ `agenda`（`variant: columns\|giant`） | 巨字封面配短标题、图型封面照片在右缘、5–7 条目录双列、≤4 条目录大字行；目录条目 `target` 链到章节（与章节同名自动链） |
 | 路线图 / 收束 | `closing` | 只留结论与行动项 |
 
 ## 选风格（信号 → 风格）

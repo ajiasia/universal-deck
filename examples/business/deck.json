@@ -62,19 +62,23 @@
    "items": [
     {
      "text": "全年业绩：增长从哪里来",
-     "icon": "trending-up"
+     "icon": "trending-up",
+     "target": "全年营收增长 32%，跑赢行业平均"
     },
     {
      "text": "渠道结构：门店与电商的此消彼长",
-     "icon": "chart-bar"
+     "icon": "chart-bar",
+     "target": "每 100 元销售额里，门店占 58 元"
     },
     {
      "text": "用户复购：留住人比拉新人便宜",
-     "icon": "users"
+     "icon": "users",
+     "target": "下半年连开 32 家店，复购率也从 33% 爬到 45%"
     },
     {
      "text": "明年计划：新开城市与预算分配",
-     "icon": "route"
+     "icon": "route",
+     "target": "明年预算向电商和会员倾斜，门店扩张降速"
     }
    ],
    "layout": "agenda",

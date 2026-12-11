@@ -165,6 +165,104 @@ def all_text(item):
     return '\n'.join(out)
 
 
+def nav_targets(deck):
+    """Internal navigation links (v1.47.0) — single source for lint and
+    the builder, so what lint approves is exactly what gets linked.
+
+    Agenda items link to their chapter: an explicit "target" on the item
+    (the target slide's exact title — survives insertions — or a 1-based
+    page number), or, with no target, an automatic match when the item
+    text equals a section page's title. Appendix references link both
+    ways: the see_appendix footer jumps to the appendix page, the
+    appendix divider's entries jump to their A-N pages, and each
+    appendix page carries a return link to its first referring body
+    page (or to the divider when nothing refers to it).
+
+    Returns (nav, p0, p1): nav = {'agenda': {(slide_i, item_i): target_i},
+    'appendix': {label: slide_i}, 'referrer': {label: slide_i},
+    'divider': slide_i or None}, indices 0-based."""
+    slides = deck.get('slides', [])
+    titles = [str(s.get('title', '')) for s in slides]
+    agenda, p0, p1 = {}, [], []
+    for i, s in enumerate(slides):
+        if s.get('layout', 'bullets') != 'agenda':
+            continue
+        seen = {}
+        for j, it in enumerate(s.get('items', [])):
+            text = it.get('text', '') if isinstance(it, dict) else it
+            target = it.get('target') if isinstance(it, dict) else None
+            tag = f"slide {i + 1} (agenda) item {j}"
+            dest = None
+            if target is not None:
+                if isinstance(target, bool) or not isinstance(
+                        target, (str, int)):
+                    p0.append(f"{tag}: target {target!r} — write the "
+                              f"target slide's exact title or its 1-based "
+                              f"page number")
+                elif isinstance(target, int):
+                    if not 1 <= target <= len(slides):
+                        p0.append(f"{tag}: target page {target} outside "
+                                  f"the deck's {len(slides)} slides")
+                    elif target - 1 == i:
+                        p0.append(f"{tag}: target is the agenda page "
+                                  f"itself — a link to where the reader "
+                                  f"already stands")
+                    else:
+                        dest = target - 1
+                else:
+                    hits = [k for k, t in enumerate(titles)
+                            if t and t == target]
+                    if not hits:
+                        p0.append(f"{tag}: target {target!r} matches no "
+                                  f"slide title — copy the target page's "
+                                  f"title exactly, or use its page number")
+                    elif len(hits) > 1:
+                        p0.append(f"{tag}: target {target!r} matches "
+                                  f"{len(hits)} slides — titles must be "
+                                  f"unique to link by title; use the page "
+                                  f"number")
+                    elif hits[0] == i:
+                        p0.append(f"{tag}: target is the agenda page "
+                                  f"itself — a link to where the reader "
+                                  f"already stands")
+                    else:
+                        dest = hits[0]
+            else:
+                hits = [k for k, sl in enumerate(slides)
+                        if sl.get('layout') == 'section'
+                        and titles[k] and titles[k] == text]
+                if len(hits) == 1:
+                    dest = hits[0]
+                elif len(hits) > 1:
+                    p1.append(f"{tag}: text matches {len(hits)} section "
+                              f"pages, so no automatic link was made — "
+                              f"add an explicit \"target\" to pick one")
+            if dest is not None:
+                if dest in seen:
+                    p1.append(f"{tag}: links to the same page as item "
+                              f"{seen[dest]} — two agenda entries jumping "
+                              f"to one chapter usually means a target "
+                              f"was copied and not updated")
+                else:
+                    seen[dest] = j
+                agenda[(i, j)] = dest
+    appendix, referrer, divider = {}, {}, None
+    n = 0
+    for i, s in enumerate(slides):
+        if s.get('layout') == 'appendix' and divider is None:
+            divider = i
+        if s.get('appendix') and s.get('layout') != 'appendix':
+            n += 1
+            appendix[f"A-{n}"] = i
+    for i, s in enumerate(slides):
+        ref = s.get('see_appendix')
+        if ref in appendix and ref not in referrer:
+            referrer[ref] = i
+    nav = {'agenda': agenda, 'appendix': appendix,
+           'referrer': referrer, 'divider': divider}
+    return nav, p0, p1
+
+
 def _parse_date(s):
     """ISO YYYY-MM-DD or None — gantt dates are plan metadata, so a bad
     one is a hard failure, not a silent skip."""
@@ -306,6 +404,14 @@ def _typeset_text(deck):
             for v in o:
                 walk(v)
     for slide in deck.get('slides', []):
+        if slide.get('layout') == 'agenda':
+            # link targets are machine fields (a target title's spacing
+            # is judged on its own page); a KPI progress "target" is
+            # on-page text and stays in the check
+            slide = dict(slide, items=[
+                {k: v for k, v in it.items() if k != 'target'}
+                if isinstance(it, dict) else it
+                for it in slide.get('items', [])])
         walk(slide, top=True)
     text = '\n'.join(out)
     # URLs, e-mail addresses and `code spans` keep their own punctuation
@@ -540,6 +646,12 @@ def lint(project, style_name):
         if _s.get('appendix') and _s.get('layout') != 'appendix':
             _n += 1
             appendix_labels[_i] = f"A-{_n}"
+    # internal navigation (v1.47.0): agenda targets and appendix links
+    # resolve through nav_targets — the same function the builder links
+    # with, so a target lint accepts is a link that lands
+    _nav, _nav0, _nav1 = nav_targets(deck)
+    p0 += _nav0
+    p1 += _nav1
     n_exec_summary = 0
     n_appendix_dividers = 0
     for idx, s in enumerate(deck.get('slides', []), 1):
@@ -2263,6 +2375,15 @@ def lint(project, style_name):
             probe = dict(s)
             probe.pop('kicker', None)
             probe.pop('see_appendix', None)  # "A-2" is a label, not a claim
+            if lay == 'agenda':
+                # an item's link target names another slide (its title
+                # may carry numbers) — navigation metadata, not a claim
+                # on this page; the target page's own probe checks them
+                import copy
+                probe = copy.deepcopy(probe)
+                for _it in probe.get('items', []):
+                    if isinstance(_it, dict):
+                        _it.pop('target', None)
             if lay == 'data' and 'chart' in probe:
                 ch2 = dict(probe['chart'])
                 ch2.pop('categories', None)
