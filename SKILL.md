@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.51.0
+version: 1.52.0
 license: MIT
 ---
 
@@ -96,9 +96,11 @@ license: MIT
       不是 ink/muted/accent2 轮用）；普通视觉的可分性查 `--vision`。
       要打讲义/留纸质版的另跑灰度检验 `--gray`（撞值 ΔL\* < 6 且无直标
       兜底的页加 highlight 或换风格，深底风格换浅色重建，见 METHOD
-      「讲义/打印形态」）。交付前跑一遍 deck 评分卡
+      「讲义/打印形态」）；要在亮会议室放映的另跑投影检验
+      `--projection`（环境光洗白下 muted 小字/发丝线会不会死，先治
+      房间再治 deck，见 METHOD「投影安全」）。交付前跑一遍 deck 评分卡
       （engine/scorecard.py）：lint / 数字格式与混排 / 故事线 / 密度节奏 /
-      普通视觉·色盲·灰度三档配色 / 备注覆盖汇总成一页结论
+      普通视觉·色盲·灰度·投影四档配色 / 备注覆盖汇总成一页结论
       （不可交付 / 需处理 / 可交付·带提示 / 可交付），逐条待处理附展开
       命令；评分卡是汇总报告不是新门禁，退出码与 lint 一致（有 P0 才 1）。
       评审不过不交付
@@ -820,8 +822,12 @@ python3 engine/audit_color.py <name> --gray --deck <project>/deck.json
                                                        # 灰度/打印检验：图表色靠明度 ΔL* 可不可分，
                                                        # 另报深底/发丝线/讲稿备注覆盖（打讲义前跑，
                                                        # 自检非门禁，见 METHOD「讲义/打印形态」）
+python3 engine/audit_color.py <name> --projection --deck <project>/deck.json
+                                                       # 投影检验：环境光洗白（flare 缺省 0.10 亮会议室，
+                                                       # --flare 换房间亮度）下弱文字/发丝线/图表标记
+                                                       # 会不会死（自检非门禁，见 METHOD「投影安全」）
 python3 engine/scorecard.py <project> --style <name>   # deck 评分卡：lint/格式/故事线/密度/
-                                                       # 三档配色/备注覆盖一页汇总出结论
+                                                       # 四档配色/备注覆盖一页汇总出结论
                                                        # （--json / --out <file.md>；报告非门禁，
                                                        # 退出码与 lint 一致，见 METHOD「deck 评分卡」）
 python3 engine/render_regression.py                    # 全量渲染回归：示例 deck × 全 24 风格

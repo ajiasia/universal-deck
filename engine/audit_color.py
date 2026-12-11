@@ -29,6 +29,13 @@ Usage: python3 engine/audit_color.py <style_name> <png_dir_or_files...>
                              # deck is printed as a handout, plus dark-ground,
                              # hairline and speaker-notes coverage notes
                              # (v1.37.0, METHOD 「讲义/打印形态」).
+       python3 engine/audit_color.py <style_name> --projection --deck <deck.json>
+           [--page N] [--flare 0.10]
+                             # projection audit: ambient veiling light lifts
+                             # the black level and compresses contrast (bright
+                             # meeting room washout) — names the weak text,
+                             # hairlines and chart marks that die on screen
+                             # (v1.52.0, METHOD 「投影安全」).
 Exit code is always 0 — this is an audit report, not a gate.
 """
 import json, sys
@@ -39,7 +46,8 @@ from PIL import Image
 from palette import (CVD_MATRICES, CVD_THRESHOLD, CVD_WARN,  # noqa: E402
                      SEMANTIC_TYPES, categorical_palette, ciede2000, hexrgb,
                      resolve_semantic, semantic_colors,
-                     worst_pair_de, _rgb_to_lab, _simulate_cvd)
+                     worst_pair_de, _rgb_to_lab, _simulate_cvd,
+                     _srgb_to_lin)
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -627,6 +635,202 @@ def gray_audit(style_name, deck_path, page=None):
             'notes_missing': missing, 'notes_total': len(slides)}
 
 
+# --- projection audit (v1.52.0) -------------------------------------------
+#
+# A bright meeting room does not dim the projector — ambient light adds a
+# veiling luminance ("flare") on top of every pixel, lifting the black
+# level and compressing every contrast ratio toward 1. Model: in linear
+# RGB each channel gains `flare` (projector white = 1.0); the default
+# flare=0.10 caps the best possible contrast at ~7.7:1, a typical bright
+# room. --flare 0.03 ≈ dimmed room, 0.20 ≈ lights full on / sunlit wall.
+# The audit scores, under that washout: (1) the style's text/hairline/
+# panel token pairs (effective contrast, WCAG-shaped), (2) each data
+# page's chart role colors against the page ground (marks that vanish
+# into the ground), and (3) washed pairwise ΔE00 between chart roles
+# (identity compression, same 10/15 lines as the cvd audit).
+# Calibration (all 24 styles, flare 0.10): ink/bg stays 5.29–7.39 —
+# body text survives everywhere; muted/bg falls to 2.60–5.17 (below the
+# 3.0 death line in stage-black / violet-night / dev-dark, below 4.5 in
+# 20 of 24) — small muted text is the first casualty; accent/bg 2.67–
+# 5.15; hairline line/bg 1.12–1.54 (below 1.25 in 6 styles — separators
+# break); context gray sits 1.16–1.36 over the ground, so on highlight
+# pages the story mark survives and the context nearly vanishes (the
+# ink direct labels carry the page — by design, but know it).
+# Thresholds: text dies <3.0, strains <4.5; accent (large/bold labels)
+# dies <2.5, strains <3.0; hairlines break <1.25, fade <1.50; panels
+# only warn <1.10 (structure vanishes, content unaffected); chart marks
+# vanish <1.30, fade <1.60. Audit, not a gate — exit code 0. The fix is
+# usually the room (dim lights, close blinds), not the deck; the report
+# says which pages/roles actually need the deck changed.
+PROJ_FLARE = 0.10
+PROJ_TEXT_FAIL, PROJ_TEXT_WARN = 3.0, 4.5
+PROJ_ACCENT_FAIL, PROJ_ACCENT_WARN = 2.5, 3.0
+PROJ_LINE_FAIL, PROJ_LINE_WARN = 1.25, 1.50
+PROJ_PANEL_WARN = 1.10
+PROJ_MARK_FAIL, PROJ_MARK_WARN = 1.30, 1.60
+
+
+def _proj_contrast(hex_a, hex_b, flare=PROJ_FLARE):
+    """WCAG-shaped contrast after ambient veiling light adds `flare`
+    (relative luminance units, projector white = 1) to both colors."""
+    ya, yb = _lum(hex_a) + flare, _lum(hex_b) + flare
+    hi, lo = max(ya, yb), min(ya, yb)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def _washed_lab(hexstr, flare=PROJ_FLARE):
+    """Lab of a color after veiling light: flare added per linear
+    channel (desaturates toward ambient white, lifts blacks). No
+    clamping — values past 1.0 are the washed-out white itself."""
+    r, g, b = (_srgb_to_lin(c) + flare for c in hexrgb(hexstr))
+    x = r * 0.4124 + g * 0.3576 + b * 0.1805
+    y = r * 0.2126 + g * 0.7152 + b * 0.0722
+    z = r * 0.0193 + g * 0.1192 + b * 0.9505
+    x, y, z = x / 0.95047, y / 1.0, z / 1.08883
+    f = lambda t: t ** (1 / 3) if t > 0.008856 else 7.787 * t + 16 / 116
+    fx, fy, fz = f(x), f(y), f(z)
+    return (116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz))
+
+
+def projection_audit(style_name, deck_path, page=None, flare=PROJ_FLARE):
+    """Bright-room projection audit: token text/hairline pairs, chart
+    marks vs ground, and washed pairwise ΔE00 under ambient veiling
+    light. page is 1-based. Exit code is always 0 — audit, not a gate."""
+    if deck_path is None:
+        print("projection audit needs --deck <deck.json> (no pixels involved)")
+        return {'error': 'needs --deck'}
+    if not (0 <= flare <= 0.5):
+        print(f"flare {flare:g} out of range — 0 (dark room) to 0.5 "
+              f"(sunlit wall); 0.10 is a bright meeting room")
+        return {'error': f'flare {flare:g} out of range'}
+    style_path = ROOT / 'styles' / style_name / 'style.json'
+    if not style_path.exists():
+        print(f"unknown style {style_name!r} — see styles/ for the 24 names")
+        return {'error': f'unknown style {style_name!r}'}
+    style = _effective_style(style_name, deck_path)
+    slides, data_pages, deck = _data_pages(deck_path, page)
+    cap = _proj_contrast('FFFFFF', '000000', flare)
+    print(f"projection audit · {style_name} · flare {flare:g}"
+          + (f" · p{page}" if page else "")
+          + f" · 环境光把对比压到最高 {cap:.1f}:1"
+          + f"（文字 <{PROJ_TEXT_FAIL:g} 会死、<{PROJ_TEXT_WARN:g} 吃力；"
+            f"发丝线 <{PROJ_LINE_FAIL:g} 断线）")
+    findings = []  # structured twin of the printed lines (scorecard)
+
+    def judge(scope, label, cr, fail, warn, advice, page_no=None):
+        if cr < fail:
+            kind, word = 'fail', '会死'
+        elif cr < warn:
+            kind, word = 'warn', '吃力'
+        else:
+            return
+        findings.append({'scope': scope, 'page': page_no, 'label': label,
+                         'kind': kind, 'contrast': round(cr, 2)})
+        where = f"p{page_no} " if page_no else ''
+        print(f"    {word} {where}{label} · 投影对比 {cr:.2f}:1 —— {advice}")
+
+    # (1) style token pairs — the text and lines every page relies on
+    print("  风格 token（全册每页都吃这一档）")
+    token_checks = [
+        ('正文 ink/bg', 'ink', 'bg', PROJ_TEXT_FAIL, PROJ_TEXT_WARN,
+         '正文在亮会议室读不出——先关灯拉窗帘，仍不行换风格'),
+        ('小字 muted/bg', 'muted', 'bg', PROJ_TEXT_FAIL, PROJ_TEXT_WARN,
+         'muted 小字（图注/轴签/页脚）先死——关键数字别只放在 muted 里'),
+        ('强调 accent/bg', 'accent', 'bg', PROJ_ACCENT_FAIL, PROJ_ACCENT_WARN,
+         'accent 大字/粗标签勉强，细线与小字别单独靠 accent 认'),
+        ('发丝线 line/bg', 'line', 'bg', PROJ_LINE_FAIL, PROJ_LINE_WARN,
+         '靠发丝线分隔的版式（matrix/before-after/logo-wall/gantt 轴）'
+         '投影下分隔会断，内容靠留白与标题仍成立'),
+    ]
+    if 'surface' in style:
+        token_checks += [
+            ('面板正文 ink/surface', 'ink', 'surface',
+             PROJ_TEXT_FAIL, PROJ_TEXT_WARN, '面板上的正文读不出'),
+            ('面板小字 muted/surface', 'muted', 'surface',
+             PROJ_TEXT_FAIL, PROJ_TEXT_WARN, '面板上的 muted 小字先死'),
+            ('面板底 surface/bg', 'surface', 'bg', 0, PROJ_PANEL_WARN,
+             '色块结构在投影下消失，内容不受影响，靠色块分区的页先有数'),
+        ]
+    if 'surface2' in style:
+        token_checks.append(
+            ('二档面板 ink/surface2', 'ink', 'surface2',
+             PROJ_TEXT_FAIL, PROJ_TEXT_WARN, '附录/嵌套面板正文读不出'))
+    before = len(findings)
+    for label, fg, bg, fail, warn, advice in token_checks:
+        if fg in style and bg in style:
+            judge('token', label, _proj_contrast(style[fg], style[bg], flare),
+                  fail, warn, advice)
+    if len(findings) == before:
+        print("    OK（文字与发丝线投影下全过）")
+
+    # (2)+(3) data pages: marks vs ground, washed role separation
+    for i, title, ch in data_pages:
+        typ = ch.get('type', 'bar')
+        labels, colors = chart_colors(ch, style, deck)
+        cover, note = CVD_LABEL_COVER.get(typ, ('none', ''))
+        if resolve_semantic(ch, deck) and typ in SEMANTIC_TYPES:
+            cover, note = ('full', '语义色对靠明度差 + 带符号直标兜底')
+        print(f"  p{i} {typ} · {len(sorted(set(colors)))} 色"
+              + (f" · {title[:18]}" if title else ""))
+        before = len(findings)
+        for lab, col in zip(labels, colors):
+            cr = _proj_contrast(col, style['bg'], flare)
+            # context gray is MEANT to recede; under washout it sinks
+            # into the ground while the story mark + ink direct labels
+            # carry the page — report it, but cap at warn so eleven
+            # highlight pages do not read as eleven failures.
+            if cr < PROJ_MARK_FAIL and ('其他' in lab or lab == '其余'):
+                findings.append({'scope': 'mark', 'page': i, 'type': typ,
+                                 'label': lab, 'kind': 'warn',
+                                 'contrast': round(cr, 2)})
+                print(f"    退灰沉底 p{i} {lab} · 对页底 {cr:.2f}:1 —— "
+                      f"上下文标记投影下沉进底色，故事标记与直标仍在")
+            elif cr < PROJ_MARK_FAIL:
+                findings.append({'scope': 'mark', 'page': i, 'type': typ,
+                                 'label': lab, 'kind': 'fail',
+                                 'contrast': round(cr, 2)})
+                print(f"    会消失 p{i} {lab} · 对页底 {cr:.2f}:1 —— "
+                      f"投影下沉进底色，直标文字仍在、色块认不出")
+            elif cr < PROJ_MARK_WARN:
+                findings.append({'scope': 'mark', 'page': i, 'type': typ,
+                                 'label': lab, 'kind': 'warn',
+                                 'contrast': round(cr, 2)})
+                print(f"    发淡 p{i} {lab} · 对页底 {cr:.2f}:1")
+        for a in range(len(colors)):
+            for b in range(a + 1, len(colors)):
+                if colors[a] == colors[b]:
+                    continue  # same-color reuse is the vision audit's line
+                d = ciede2000(_washed_lab(colors[a], flare),
+                              _washed_lab(colors[b], flare))
+                if d < CVD_THRESHOLD:
+                    findings.append({'scope': 'pair', 'page': i, 'type': typ,
+                                     'a': labels[a], 'b': labels[b],
+                                     'kind': 'fail', 'de': round(d, 1),
+                                     'cover': cover})
+                    print(f"    洗成一色 {labels[a]} ~ {labels[b]} · "
+                          f"洗后 ΔE00={d:.1f} —— {note}")
+                elif d < CVD_WARN:
+                    findings.append({'scope': 'pair', 'page': i, 'type': typ,
+                                     'a': labels[a], 'b': labels[b],
+                                     'kind': 'warn', 'de': round(d, 1),
+                                     'cover': cover})
+                    print(f"    洗后勉强 {labels[a]} ~ {labels[b]} · "
+                          f"ΔE00={d:.1f}（并排可分，远看易混）")
+        if len(findings) == before:
+            print("    OK（标记与色距投影下全过）")
+    n_fail = sum(1 for f in findings if f['kind'] == 'fail')
+    n_warn = sum(1 for f in findings if f['kind'] == 'warn')
+    if n_fail or n_warn:
+        print(f"  WARN 会死/会消失 {n_fail} 项，吃力/发淡 {n_warn} 项——"
+              f"先治房间（关灯、拉窗帘、投影亮度），再治 deck"
+              f"（关键小字升 ink、图表加 highlight、换对比更硬的风格）；"
+              f"审计非门禁，暗室放映可跳过")
+    else:
+        print("  OK — 亮会议室投影下文字、发丝线与图表标记全过")
+    return {'pages': len(data_pages), 'flare': flare,
+            'fail': n_fail, 'warn': n_warn, 'findings': findings}
+
+
 if __name__ == '__main__':
     args = sys.argv[1:]
     deck = None
@@ -665,6 +869,20 @@ if __name__ == '__main__':
             page = int(args[i + 1])
             del args[i:i + 2]
         gray_audit(args[0], deck, page=page)
+        sys.exit(0)
+    if '--projection' in args:
+        args.remove('--projection')
+        page = None
+        if '--page' in args:
+            i = args.index('--page')
+            page = int(args[i + 1])
+            del args[i:i + 2]
+        flare = PROJ_FLARE
+        if '--flare' in args:
+            i = args.index('--flare')
+            flare = float(args[i + 1])
+            del args[i:i + 2]
+        projection_audit(args[0], deck, page=page, flare=flare)
         sys.exit(0)
     style = args[0]
     paths = []

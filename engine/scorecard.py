@@ -4,7 +4,8 @@
 Aggregates the checks that already exist — lint gates (P0/P1, incl. the
 number-format and mixed-typesetting P1s broken out), ghost storyline
 (title-chain hints, missing evidence anchors) and density rhythm,
-audit_color normal-vision / colorblind / grayscale pair checks, and
+audit_color normal-vision / colorblind / grayscale / projection
+checks, and
 speaker-notes coverage — into a single verdict, so "这本 deck 质量如何"
 has one answer instead of five tool runs.
 
@@ -31,7 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lint import lint  # noqa: E402
 from i18n import deck_languages, resolve_lang  # noqa: E402  (bilingual, v1.49.0)
 from ghost import storyline_check  # noqa: E402
-from audit_color import cvd_audit, gray_audit  # noqa: E402
+from audit_color import cvd_audit, gray_audit, projection_audit  # noqa: E402
 from data_pipeline import resolve_deck  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -80,6 +81,7 @@ def scorecard(project, style_name):
     vision = _quiet(cvd_audit, style_name, deck_path, vision=True)
     cvd = _quiet(cvd_audit, style_name, deck_path)
     gray = _quiet(gray_audit, style_name, deck_path)
+    proj = _quiet(projection_audit, style_name, deck_path)
 
     dims = []
     dims.append({'name': '门禁 lint', 'status': FAIL if p0 else (FIX if p1 else OK),
@@ -124,6 +126,22 @@ def scorecard(project, style_name):
         if gdim['status'] == OK:
             gdim['status'] = NOTE
     dims.append(gdim)
+    if not proj or 'error' in proj:
+        pdim = {'name': '投影安全（亮会议室）', 'status': FIX,
+                'detail': f"未跑成（{(proj or {}).get('error', 'no result')}）",
+                'cmd': f"audit_color.py {style_name} --projection --deck {deck_path}"}
+    else:
+        # projection washout is a room scenario, not a deck defect —
+        # cap at 提示 like grayscale (METHOD「投影安全」: 先治房间);
+        # a dimmed room makes most of it moot.
+        pdim = {'name': '投影安全（亮会议室）',
+                'status': NOTE if (proj['fail'] or proj['warn']) else OK,
+                'detail': (f"flare {proj['flare']:g}：会死/会消失 "
+                           f"{proj['fail']} 项、吃力/发淡 {proj['warn']} 项"
+                           + ('（先治房间：关灯拉窗帘；暗室放映可跳过）'
+                              if proj['fail'] or proj['warn'] else '')),
+                'cmd': f"audit_color.py {style_name} --projection --deck {deck_path}"}
+    dims.append(pdim)
     missing_notes = (gray or {}).get('notes_missing', [])
     dims.append({'name': '讲稿备注覆盖',
                  'status': NOTE if missing_notes else OK,
