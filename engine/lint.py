@@ -21,6 +21,13 @@ P1 (warn): generic (non-assertion) titles, anti-slop phrases, missing speaker no
            duotone inverting on a dark-ground style, image page without a
            caption).
 
+Bilingual decks ("languages": ["zh", "en"], text slotted as
+{"zh": …, "en": …} — engine/i18n.py) are gated edition by edition:
+both resolved decks run every gate below, messages prefixed [zh]/[en],
+and capacity is measured in effective width (full-width glyph = 1,
+Latin ≈ 0.52) against the same thresholds, so the longer English text
+is checked for overflow without moving any cap.
+
 Usage: python3 engine/lint.py <project_dir> [--style <name>]
 Exit code 1 when any P0 fails.
 """
@@ -32,6 +39,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from data_pipeline import resolve_deck  # noqa: E402  (workbook bindings, v1.30.0)
 from brand import apply_brand, load_brand, validate_brand  # noqa: E402  (client VI, v1.31.0)
+from i18n import RISK_LEVELS, deck_languages, resolve_lang, text_width, validate_slots  # noqa: E402  (bilingual, v1.49.0)
 
 CAPACITY = {  # layout -> hard limits (borrowed mechanism: capacity declared per layout)
     'cover':   {'title': 60},
@@ -77,6 +85,21 @@ APPENDIX_CAPACITY = {  # backup pages only: the appendix is reference, not
     'bullets': {'bullets': 8},
     'two-col': {'bullets_per_col': 7},
 }
+_WIDTH_MODE = False  # bilingual decks gate capacity by effective width
+
+
+def clen(s):
+    """Capacity length of a text field. Monolingual: raw character
+    count, exactly as before. Bilingual: effective width in
+    Chinese-glyph units (engine/i18n.py text_width) against the same
+    CAPACITY thresholds — English runs ~2x the characters at ~half
+    the glyph width, so raw len() would fail every honest translation
+    and no check at all would ship the overflow."""
+    if _WIDTH_MODE and isinstance(s, str):
+        return round(text_width(s), 1)
+    return len(s)  # containers (bullet/item counts) are counts either way
+
+
 GENERIC_TITLES = {'概述', '介绍', '总结', '背景', '现状', '问题', '方案', '结论', '目录',
                   'introduction', 'overview', 'summary', 'background', 'conclusion', 'agenda'}
 SLOP = ['赋能', '颠覆', '革命性', '里程碑', '新篇章', '综上所述', '值得一提的是',
@@ -345,7 +368,9 @@ def check_number_format(deck):
         out.append(f"deck: 数字格式：千分位混排（带逗号如 {grouped[0]}，"
                    f"与不带逗号的 {bare_big[0]} 并存）——全册二选一，大数"
                    f"优先换算成「万/万元」，见 METHOD「数字格式」")
-    for tok in set(re.findall(r'\d[\d,]*', text)):
+    # trailing comma excluded: "58, e-commerce" is English prose
+    # punctuation, not a thousands group; "12,34" still fails below
+    for tok in set(re.findall(r'\d(?:[\d,]*\d)?', text)):
         if ',' in tok and not re.fullmatch(r'\d{1,3}(?:,\d{3})+(?:\.\d+)?', tok):
             out.append(f"deck: 数字格式：千分位分组错误「{tok}」——逗号"
                        f"只许每三位一组，见 METHOD「数字格式」")
@@ -552,8 +577,38 @@ def check_photo(tag, proj, img, lay, style, duotone=False):
 
 
 def lint(project, style_name):
+    """Gate a project. A bilingual deck (engine/i18n.py) is gated
+    edition by edition — slot structure first, then every gate below
+    on each resolved language, capacity by effective width — because
+    the English edition is a separate deliverable that can overflow,
+    drift its numbers, or lose a translation independently. Style and
+    brand messages are shared and reported once, unprefixed."""
     proj = Path(project)
     deck = json.loads((proj / 'deck.json').read_text(encoding='utf-8'))
+    langs, errs = deck_languages(deck)
+    if errs:
+        return errs, []
+    if not langs:
+        return _lint_deck(proj, deck, style_name)
+    p0, p1 = validate_slots(deck, langs)
+    seen_shared = set()
+    for lang in langs:
+        e0, e1 = _lint_deck(proj, resolve_lang(deck, lang), style_name,
+                            width=True)
+        for dst, msgs in ((p0, e0), (p1, e1)):
+            for m in msgs:
+                if m.startswith(('style ', 'brand.json')):
+                    if m not in seen_shared:
+                        seen_shared.add(m)
+                        dst.append(m)
+                else:
+                    dst.append(f"[{lang}] {m}")
+    return p0, p1
+
+
+def _lint_deck(proj, deck, style_name, width=False):
+    global _WIDTH_MODE
+    _WIDTH_MODE = width
     style = json.loads((ROOT / 'styles' / style_name / 'style.json').read_text(encoding='utf-8'))
     facts = {}
     ff = proj / 'facts.json'
@@ -730,22 +785,54 @@ def lint(project, style_name):
             except Exception as e:
                 p0.append(f"{tag}: data_file unreadable ({e})")
         title = s.get('title', '')
-        if 'title' in cap and len(title) > cap['title']:
-            p0.append(f"{tag}: title {len(title)} chars > capacity {cap['title']}")
+        if 'title' in cap and clen(title) > cap['title']:
+            p0.append(f"{tag}: title {clen(title)} chars > capacity {cap['title']}")
+        if width:
+            # Bilingual completeness: fields whose CAPACITY entry the
+            # monolingual gates never enforced (agenda item, two-col
+            # bullet, table cell, KPI label) are exactly where a long
+            # English rendering overflows first, so the bilingual
+            # editions enforce them by effective width. Monolingual
+            # decks keep their existing gates untouched.
+            def _cap_text(val, capv, what):
+                if isinstance(val, str) and clen(val) > capv:
+                    p0.append(f"{tag}: {what} {clen(val)} width > "
+                              f"capacity {capv}: {val[:24]}…")
+            if lay == 'agenda':
+                for it in s.get('items', []):
+                    _cap_text(it.get('text') if isinstance(it, dict) else it,
+                              cap['item'], 'agenda item')
+            if lay == 'two-col':
+                for col in s.get('columns', []):
+                    for b in col.get('bullets', []):
+                        _cap_text(b.get('text') if isinstance(b, dict) else b,
+                                  cap['bullet'], 'column bullet')
+                        if isinstance(b, dict):
+                            _cap_text(b.get('detail'), 90, 'column detail')
+            if lay == 'table':
+                t = s.get('table', {})
+                for h in t.get('headers', []):
+                    _cap_text(h, cap['cell'], 'table header')
+                for row in t.get('rows', []):
+                    for cell in row:
+                        _cap_text(cell, cap['cell'], 'table cell')
+            if lay == 'kpi':
+                for k in s.get('kpis', []):
+                    _cap_text(k.get('label'), cap['label'], 'KPI label')
         if lay in ('bullets', 'image'):
             bs = s.get('bullets', [])
-            if len(bs) > cap['bullets']:
+            if clen(bs) > cap['bullets']:
                 p0.append(f"{tag}: {len(bs)} bullets > capacity {cap['bullets']}")
             for b in bs:
                 t = b['text'] if isinstance(b, dict) else b
-                if len(t) > cap['bullet']:
-                    p0.append(f"{tag}: bullet {len(t)} chars > capacity {cap['bullet']}: {t[:20]}…")
+                if clen(t) > cap['bullet']:
+                    p0.append(f"{tag}: bullet {clen(t)} chars > capacity {cap['bullet']}: {t[:20]}…")
                 d = b.get('detail', '') if isinstance(b, dict) else ''
-                if 'detail' in cap and len(d) > cap['detail']:
-                    p0.append(f"{tag}: detail {len(d)} chars > capacity {cap['detail']}")
+                if 'detail' in cap and clen(d) > cap['detail']:
+                    p0.append(f"{tag}: detail {clen(d)} chars > capacity {cap['detail']}")
         if lay == 'two-col':
             for col in s.get('columns', []):
-                if len(col.get('bullets', [])) > cap['bullets_per_col']:
+                if clen(col.get('bullets', [])) > cap['bullets_per_col']:
                     p0.append(f"{tag}: column bullets > {cap['bullets_per_col']}")
         if lay == 'matrix':
             # matrix: exactly 4 quadrants (TL/TR/BL/BR), each a short
@@ -755,17 +842,17 @@ def lint(project, style_name):
             if len(quads) != 4:
                 p0.append(f"{tag}: matrix takes exactly 4 quadrants, got {len(quads)}")
             for qi, q in enumerate(quads):
-                if len(q.get('label', '')) > cap['label']:
+                if clen(q.get('label', '')) > cap['label']:
                     p0.append(f"{tag}: quadrant {qi} label "
-                              f"{len(q.get('label', ''))} chars > capacity {cap['label']}")
+                              f"{clen(q.get('label', ''))} chars > capacity {cap['label']}")
                 items = q.get('items', [])
-                if len(items) > cap['items']:
+                if clen(items) > cap['items']:
                     p0.append(f"{tag}: quadrant {qi} has {len(items)} items > "
                               f"capacity {cap['items']} — a quadrant is a short list, not prose")
                 for it in items:
                     t = it['text'] if isinstance(it, dict) else it
-                    if len(t) > cap['item']:
-                        p0.append(f"{tag}: quadrant {qi} item {len(t)} chars > "
+                    if clen(t) > cap['item']:
+                        p0.append(f"{tag}: quadrant {qi} item {clen(t)} chars > "
                                   f"capacity {cap['item']}: {t[:20]}…")
                 if not items:
                     p1.append(f"{tag}: quadrant {qi} ({q.get('label', '')}) is empty — "
@@ -775,8 +862,8 @@ def lint(project, style_name):
                 p0.append(f"{tag}: matrix highlight {hl} outside the 4 quadrants")
             for ax in ('x_axis', 'y_axis'):
                 for k, v in (s.get(ax) or {}).items():
-                    if len(v) > cap['axis']:
-                        p0.append(f"{tag}: {ax}.{k} {len(v)} chars > capacity {cap['axis']}")
+                    if clen(v) > cap['axis']:
+                        p0.append(f"{tag}: {ax}.{k} {clen(v)} chars > capacity {cap['axis']}")
         if lay == 'timeline':
             # timeline: 3-6 milestones on one rail — fewer is a bullets
             # page, more is a table or two phases; each milestone is the
@@ -788,15 +875,15 @@ def lint(project, style_name):
                           f"fewer is a bullets page, more is a table or "
                           f"one timeline per phase")
             for mi, m in enumerate(ms):
-                if len(m.get('date', '')) > cap['date']:
+                if clen(m.get('date', '')) > cap['date']:
                     p0.append(f"{tag}: milestone {mi} date "
-                              f"{len(m.get('date', ''))} chars > capacity {cap['date']}")
-                if len(m.get('title', '')) > cap['label']:
+                              f"{clen(m.get('date', ''))} chars > capacity {cap['date']}")
+                if clen(m.get('title', '')) > cap['label']:
                     p0.append(f"{tag}: milestone {mi} title "
-                              f"{len(m.get('title', ''))} chars > capacity {cap['label']}")
-                if len(m.get('desc', '')) > cap['desc']:
+                              f"{clen(m.get('title', ''))} chars > capacity {cap['label']}")
+                if clen(m.get('desc', '')) > cap['desc']:
                     p0.append(f"{tag}: milestone {mi} desc "
-                              f"{len(m.get('desc', ''))} chars > capacity {cap['desc']}: "
+                              f"{clen(m.get('desc', ''))} chars > capacity {cap['desc']}: "
                               f"{m.get('desc', '')[:20]}…")
                 if not m.get('date'):
                     p1.append(f"{tag}: milestone {mi} has no date — a milestone "
@@ -823,9 +910,9 @@ def lint(project, style_name):
                           f"one gantt per phase")
             starts, ends = [], []
             for ti, t in enumerate(ts):
-                if len(t.get('name', '')) > cap['name']:
+                if clen(t.get('name', '')) > cap['name']:
                     p0.append(f"{tag}: task {ti} name "
-                              f"{len(t.get('name', ''))} chars > capacity {cap['name']}")
+                              f"{clen(t.get('name', ''))} chars > capacity {cap['name']}")
                 sd, ed = _parse_date(t.get('start')), _parse_date(t.get('end'))
                 if sd is None:
                     p0.append(f"{tag}: task {ti} start {t.get('start')!r} is not "
@@ -918,29 +1005,29 @@ def lint(project, style_name):
                               f"an after side, missing '{side}' — one side "
                               f"is a bullets page, not a comparison")
                     continue
-                if len(sd.get('label', '')) > cap['label']:
+                if clen(sd.get('label', '')) > cap['label']:
                     p0.append(f"{tag}: {side} label "
-                              f"{len(sd.get('label', ''))} chars > capacity {cap['label']}")
+                              f"{clen(sd.get('label', ''))} chars > capacity {cap['label']}")
                 items = sd.get('items', [])
                 if not items:
                     p0.append(f"{tag}: {side} side is empty — a comparison "
                               f"with nothing on one side says nothing")
-                if len(items) > cap['items']:
+                if clen(items) > cap['items']:
                     p0.append(f"{tag}: {side} side has {len(items)} items > "
                               f"capacity {cap['items']} — a side is a short "
                               f"list, not prose")
                 for it in items:
                     t = it['text'] if isinstance(it, dict) else it
-                    if len(t) > cap['item']:
-                        p0.append(f"{tag}: {side} item {len(t)} chars > "
+                    if clen(t) > cap['item']:
+                        p0.append(f"{tag}: {side} item {clen(t)} chars > "
                                   f"capacity {cap['item']}: {t[:20]}…")
                 if not sd.get('label'):
                     p1.append(f"{tag}: {side} side has no label — the two "
                               f"sides need names or the reader cannot tell "
                               f"which is which")
             delta = s.get('delta')
-            if delta is not None and len(str(delta)) > cap['delta']:
-                p0.append(f"{tag}: delta {len(str(delta))} chars > capacity "
+            if delta is not None and clen(str(delta)) > cap['delta']:
+                p0.append(f"{tag}: delta {clen(str(delta))} chars > capacity "
                           f"{cap['delta']} — the change marker sits on a "
                           f"hairline; keep it short (a number or an arrow)")
             hl = s.get('highlight')
@@ -970,12 +1057,12 @@ def lint(project, style_name):
                               f"without a name is a box in a diagram, "
                               f"use figure for structure")
                     return
-                if len(str(p['name'])) > name_cap:
+                if clen(str(p['name'])) > name_cap:
                     p0.append(f"{tag}: {who} name {len(str(p['name']))} "
                               f"chars > capacity {name_cap}")
-                if len(str(p.get('role', ''))) > role_cap:
+                if clen(str(p.get('role', ''))) > role_cap:
                     p0.append(f"{tag}: {who} role "
-                              f"{len(str(p.get('role', '')))} chars > "
+                              f"{clen(str(p.get('role', '')))} chars > "
                               f"capacity {role_cap}")
                 if not p.get('role'):
                     p1.append(f"{tag}: {who} ({p.get('name', '')}) has no "
@@ -985,9 +1072,9 @@ def lint(project, style_name):
                 _person(s['root'], 'root', cap['root_name'],
                         cap['root_role'])
             for gi, g in enumerate(groups):
-                if len(str(g.get('label', ''))) > cap['label']:
+                if clen(str(g.get('label', ''))) > cap['label']:
                     p0.append(f"{tag}: group {gi} label "
-                              f"{len(str(g.get('label', '')))} chars > "
+                              f"{clen(str(g.get('label', '')))} chars > "
                               f"capacity {cap['label']}")
                 if not g.get('label'):
                     p1.append(f"{tag}: group {gi} has no label — the "
@@ -1002,7 +1089,7 @@ def lint(project, style_name):
                     _person(g['leader'], f"group {gi} leader",
                             cap['name'], cap['role'])
                 members = g.get('members', [])
-                if len(members) > cap['members']:
+                if clen(members) > cap['members']:
                     p0.append(f"{tag}: group {gi} has {len(members)} "
                               f"members > capacity {cap['members']} — "
                               f"past five the roster is a table or an "
@@ -1044,13 +1131,13 @@ def lint(project, style_name):
                               f"is the alt text and the wordmark when "
                               f"no image file exists")
                     continue
-                if len(str(e['name'])) > cap['name']:
+                if clen(str(e['name'])) > cap['name']:
                     p0.append(f"{tag}: logo {li} name "
-                              f"{len(str(e['name']))} chars > capacity "
+                              f"{clen(str(e['name']))} chars > capacity "
                               f"{cap['name']}")
-                if len(str(e.get('note', ''))) > cap['note']:
+                if clen(str(e.get('note', ''))) > cap['note']:
                     p0.append(f"{tag}: logo {li} note "
-                              f"{len(str(e.get('note', '')))} chars > "
+                              f"{clen(str(e.get('note', '')))} chars > "
                               f"capacity {cap['note']} — the note is "
                               f"one short line (industry / since when)")
                 if e['name'] in seen:
@@ -1132,9 +1219,9 @@ def lint(project, style_name):
                         p0.append(f"{tag}: annotation {ai} ({kind}) needs "
                                   f"text — an unlabelled band/bracket/"
                                   f"leader points at nothing")
-                    elif len(text) > cap_text:
+                    elif clen(text) > cap_text:
                         p0.append(f"{tag}: annotation {ai} ({kind}) text "
-                                  f"{len(text)} chars > {cap_text} — "
+                                  f"{clen(text)} chars > {cap_text} — "
                                   f"commentary is a phrase; the sentence "
                                   f"belongs in side/takeaway")
                     if 'story' in a and not isinstance(a['story'], bool):
@@ -1307,12 +1394,12 @@ def lint(project, style_name):
                     p0.append(f"{tag}: composition takes 1-3 groups (rows), got "
                               f"{len(sers)} — more rows is a table")
                 for ci, c in enumerate(cats):
-                    if len(str(c)) > 12:
+                    if clen(str(c)) > 12:
                         p0.append(f"{tag}: composition part {ci} name "
-                                  f"{len(str(c))} chars > 12 — a part name "
+                                  f"{clen(str(c))} chars > 12 — a part name "
                                   f"must fit its in-bar label and the legend")
                 for si, ser in enumerate(sers):
-                    if len(str(ser.get('name', ''))) > 8:
+                    if clen(str(ser.get('name', ''))) > 8:
                         p0.append(f"{tag}: composition group {si} name "
                                   f"'{ser.get('name', '')}' > 8 chars — the row "
                                   f"label column only fits a short name")
@@ -1374,9 +1461,9 @@ def lint(project, style_name):
                         p0.append(f"{tag}: donut shares sum to {sum(vals):g}, not 100 — "
                                   f"a donut is one whole of 100%")
                 for ci, c in enumerate(cats):
-                    if len(str(c)) > 8:
+                    if clen(str(c)) > 8:
                         p0.append(f"{tag}: donut part {ci} name "
-                                  f"{len(str(c))} chars > 8 — the outside "
+                                  f"{clen(str(c))} chars > 8 — the outside "
                                   f"labels only fit a short name")
                 hl = ch.get('highlight')
                 if hl is None:
@@ -1439,9 +1526,9 @@ def lint(project, style_name):
                         if isinstance(v, bool) or not isinstance(v, (int, float)):
                             p0.append(f"{tag}: lollipop value {v!r} is not a number")
                 for ci, c in enumerate(cats):
-                    if len(str(c)) > 10:
+                    if clen(str(c)) > 10:
                         p0.append(f"{tag}: lollipop category {ci} name "
-                                  f"{len(str(c))} chars > 10 — the left lane "
+                                  f"{clen(str(c))} chars > 10 — the left lane "
                                   f"column only fits a short name")
                 hl = ch.get('highlight')
                 if hl is not None and not (isinstance(hl, int) and not isinstance(hl, bool)
@@ -1470,15 +1557,15 @@ def lint(project, style_name):
                               f"categories, got {len(cats)} — two points "
                               f"is a dumbbell's job, 9+ crowds each panel")
                 for ci, c in enumerate(cats):
-                    if len(str(c)) > 6:
+                    if clen(str(c)) > 6:
                         p0.append(f"{tag}: small-multiples category {ci} "
-                                  f"name {len(str(c))} chars > 6 — the "
+                                  f"name {clen(str(c))} chars > 6 — the "
                                   f"shared labels sit in narrow panel slots")
                 if ch.get('kind', 'bar') not in ('bar', 'line'):
                     p0.append(f"{tag}: small-multiples kind "
                               f"{ch.get('kind')!r} — only 'bar' (default) "
                               f"or 'line'")
-                if len(str(ch.get('unit', ''))) > 6:
+                if clen(str(ch.get('unit', ''))) > 6:
                     p0.append(f"{tag}: small-multiples unit "
                               f"'{ch.get('unit')}' longer than 6 chars — "
                               f"it rides on the shared-scale line and "
@@ -1500,9 +1587,9 @@ def lint(project, style_name):
                         p0.append(f"{tag}: small-multiples panel {si} "
                                   f"needs a name — the name heads the "
                                   f"panel, there is no legend")
-                    elif len(name) > 8:
+                    elif clen(name) > 8:
                         p0.append(f"{tag}: small-multiples panel {si} "
-                                  f"name '{name}' {len(name)} chars > 8 "
+                                  f"name '{name}' {clen(name)} chars > 8 "
                                   f"— the panel head only fits a short name")
                 hl = ch.get('highlight')
                 if hl is not None and not (isinstance(hl, int) and not isinstance(hl, bool)
@@ -1553,7 +1640,7 @@ def lint(project, style_name):
                     p0.append(f"{tag}: sankey takes 2-12 flows, got "
                               f"{len(flows)} — one flow is a KPI, "
                               f"past 12 bands nobody can trace a path")
-                if len(str(ch.get('unit', ''))) > 6:
+                if clen(str(ch.get('unit', ''))) > 6:
                     p0.append(f"{tag}: sankey unit '{ch.get('unit')}' "
                               f"longer than 6 chars — it rides on "
                               f"every node label")
@@ -1573,9 +1660,9 @@ def lint(project, style_name):
                         p0.append(f"{tag}: sankey node {ni} needs a "
                                   f"name — the name labels the bar, "
                                   f"there is no legend")
-                    elif len(name) > 8:
+                    elif clen(name) > 8:
                         p0.append(f"{tag}: sankey node {ni} name "
-                                  f"'{name}' {len(name)} chars > 8 "
+                                  f"'{name}' {clen(name)} chars > 8 "
                                   f"— the beside-bar label only fits "
                                   f"a short name")
                     col = n.get('column')
@@ -1765,14 +1852,14 @@ def lint(project, style_name):
                         p0.append(f"{tag}: scatter series {si} needs a name — "
                                   f"the series name is the axis title (unit "
                                   f"included), an untitled axis is unreadable")
-                    elif len(str(ser.get('name', ''))) > 12:
+                    elif clen(str(ser.get('name', ''))) > 12:
                         p0.append(f"{tag}: scatter series {si} name "
                                   f"'{ser.get('name', '')}' > 12 chars — the "
                                   f"axis title only fits a short name with its unit")
                 for ci, c in enumerate(cats):
-                    if len(str(c)) > 10:
+                    if clen(str(c)) > 10:
                         p0.append(f"{tag}: scatter point {ci} name "
-                                  f"{len(str(c))} chars > 10 — the beside-dot "
+                                  f"{clen(str(c))} chars > 10 — the beside-dot "
                                   f"labels only fit a short name")
                 if len(xs) == len(ys) == len(cats) and nums_ok and len(cats) >= 2:
                     if len(set(zip(xs, ys))) != len(cats):
@@ -1824,9 +1911,9 @@ def lint(project, style_name):
                               f"{len(cats)} — two points is a dumbbell's job, "
                               f"9+ bars crowd the line out")
                 for ci, c in enumerate(cats):
-                    if len(str(c)) > 10:
+                    if clen(str(c)) > 10:
                         p0.append(f"{tag}: combo category {ci} name "
-                                  f"{len(str(c))} chars > 10 — the label sits "
+                                  f"{clen(str(c))} chars > 10 — the label sits "
                                   f"in a narrow slot under the axis")
                 for si, ser in enumerate(sers):
                     vals = ser.get('values', [])
@@ -1844,18 +1931,18 @@ def lint(project, style_name):
                     if not name:
                         p0.append(f"{tag}: combo series {si} needs a name — "
                                   f"the name is the axis title, unit included")
-                    elif len(name) > 12:
+                    elif clen(name) > 12:
                         p0.append(f"{tag}: combo series {si} name "
-                                  f"'{name}' {len(name)} chars > 12 — the axis "
+                                  f"'{name}' {clen(name)} chars > 12 — the axis "
                                   f"title only fits a short name with its unit")
                 hl = ch.get('highlight')
                 if hl is not None and not (isinstance(hl, int) and not isinstance(hl, bool)
                                            and 0 <= hl < len(cats)):
                     p0.append(f"{tag}: combo highlight {hl} outside the time points")
             else:
-                if len(ch.get('categories', [])) > cap['categories']:
+                if clen(ch.get('categories', [])) > cap['categories']:
                     p0.append(f"{tag}: chart categories > {cap['categories']}")
-                if len(ch.get('series', [])) > cap['series']:
+                if clen(ch.get('series', [])) > cap['series']:
                     p0.append(f"{tag}: chart series > {cap['series']}")
                 if len(ch.get('series', [])) >= 3 and ch.get('highlight') is None:
                     p1.append(f"{tag}: 3 series and no highlight — one chart, one message; "
@@ -1896,7 +1983,7 @@ def lint(project, style_name):
                 p1.append(f"{tag}: note seconds must be a positive number")
         if lay == 'table':
             t = s.get('table', {})
-            if len(t.get('rows', [])) > cap['rows'] or len(t.get('headers', [])) > cap['cols']:
+            if clen(t.get('rows', [])) > cap['rows'] or clen(t.get('headers', [])) > cap['cols']:
                 p0.append(f"{tag}: table exceeds {cap['rows']} rows / {cap['cols']} cols")
             hl = s.get('highlight')
             if hl is not None and not (isinstance(hl, int) and not isinstance(hl, bool)
@@ -2000,7 +2087,7 @@ def lint(project, style_name):
                                     p0.append(f"{tag}: table heat cell row {ri} "
                                               f"col {cj} fill {fill} keeps ink at "
                                               f"contrast {cr:.2f} < 4.5")
-        if lay == 'kpi' and len(s.get('kpis', [])) > cap['kpis']:
+        if lay == 'kpi' and clen(s.get('kpis', [])) > cap['kpis']:
             p0.append(f"{tag}: kpis > {cap['kpis']}")
         if lay == 'kpi':
             # KPI progress: pct is an integer 0-100 (a bar/ring filled to a
@@ -2025,22 +2112,22 @@ def lint(project, style_name):
                               f"or 'ring', got {pg.get('kind')!r} — a ring is "
                               f"a progress indicator, not a gauge dial")
                 tgt = pg.get('target')
-                if tgt is not None and len(str(tgt)) > cap['target']:
+                if tgt is not None and clen(str(tgt)) > cap['target']:
                     p0.append(f"{tag}: KPI {ki} progress target "
-                              f"{len(str(tgt))} chars > capacity "
+                              f"{clen(str(tgt))} chars > capacity "
                               f"{cap['target']} — the target sits under a "
                               f"thin bar, keep it to a number")
         if lay == 'quote':
-            if len(s.get('quote', '')) > cap['quote']:
-                p0.append(f"{tag}: quote {len(s.get('quote',''))} chars > capacity {cap['quote']}")
+            if clen(s.get('quote', '')) > cap['quote']:
+                p0.append(f"{tag}: quote {clen(s.get('quote',''))} chars > capacity {cap['quote']}")
             if not s.get('attribution'):
                 p1.append(f"{tag}: quote without attribution — a quotation with "
                           f"no source is a claim with no provenance")
         if lay == 'statement':
-            if len(s.get('big', '')) > cap['big']:
-                p0.append(f"{tag}: big {len(s.get('big',''))} chars > capacity {cap['big']}")
-            if len(s.get('body', '')) > cap['body']:
-                p0.append(f"{tag}: body {len(s.get('body',''))} chars > capacity {cap['body']}")
+            if clen(s.get('big', '')) > cap['big']:
+                p0.append(f"{tag}: big {clen(s.get('big',''))} chars > capacity {cap['big']}")
+            if clen(s.get('body', '')) > cap['body']:
+                p0.append(f"{tag}: body {clen(s.get('body',''))} chars > capacity {cap['body']}")
         if lay == 'exec-summary':
             # exec-summary: one governing thought + grouped support + the
             # ask — the McKinsey synthesis page. The conclusion is the
@@ -2065,13 +2152,13 @@ def lint(project, style_name):
                           f"points, standard is 3 — two is thin, four is a "
                           f"list; check the grouping is MECE before keeping it")
             for si, sup in enumerate(sups):
-                if len(str(sup.get('heading', ''))) > cap['heading']:
+                if clen(str(sup.get('heading', ''))) > cap['heading']:
                     p0.append(f"{tag}: support {si} heading "
-                              f"{len(str(sup.get('heading', '')))} chars > "
+                              f"{clen(str(sup.get('heading', '')))} chars > "
                               f"capacity {cap['heading']}")
-                if len(str(sup.get('evidence', ''))) > cap['evidence']:
+                if clen(str(sup.get('evidence', ''))) > cap['evidence']:
                     p0.append(f"{tag}: support {si} evidence "
-                              f"{len(str(sup.get('evidence', '')))} chars > "
+                              f"{clen(str(sup.get('evidence', '')))} chars > "
                               f"capacity {cap['evidence']}: "
                               f"{str(sup.get('evidence', ''))[:20]}…")
             acts = s.get('actions', [])
@@ -2084,9 +2171,9 @@ def lint(project, style_name):
                           f"capacity {cap['actions']} — the ask is one or "
                           f"two lines, the rest belongs in the closing page")
             for ai, a in enumerate(acts):
-                if len(str(a)) > cap['action']:
+                if clen(str(a)) > cap['action']:
                     p0.append(f"{tag}: action {ai} "
-                              f"{len(str(a))} chars > capacity {cap['action']}: "
+                              f"{clen(str(a))} chars > capacity {cap['action']}: "
                               f"{str(a)[:20]}…")
         if lay == 'decision':
             # decision: the ruling page — question, 2-3 options each
@@ -2097,7 +2184,7 @@ def lint(project, style_name):
             if not s.get('question'):
                 p0.append(f"{tag}: decision without a question — state "
                           f"what is to be decided, or the options float")
-            elif len(str(s['question'])) > cap['question']:
+            elif clen(str(s['question'])) > cap['question']:
                 p0.append(f"{tag}: question {len(str(s['question']))} "
                           f"chars > capacity {cap['question']}")
             opts = s.get('options', [])
@@ -2112,9 +2199,9 @@ def lint(project, style_name):
                     p0.append(f"{tag}: option {oi} has no name")
                     continue
                 names.append(str(opt['name']))
-                if len(str(opt['name'])) > cap['name']:
+                if clen(str(opt['name'])) > cap['name']:
                     p0.append(f"{tag}: option {oi} name "
-                              f"{len(str(opt['name']))} chars > "
+                              f"{clen(str(opt['name']))} chars > "
                               f"capacity {cap['name']}")
                 for key in ('gain', 'cost'):
                     if not opt.get(key):
@@ -2122,9 +2209,9 @@ def lint(project, style_name):
                                   f"「{opt['name']}」 has no {key} — "
                                   f"every option states what it buys "
                                   f"and what it costs")
-                    elif len(str(opt[key])) > cap[key]:
+                    elif clen(str(opt[key])) > cap[key]:
                         p0.append(f"{tag}: option {oi} {key} "
-                                  f"{len(str(opt[key]))} chars > "
+                                  f"{clen(str(opt[key]))} chars > "
                                   f"capacity {cap[key]}: "
                                   f"{str(opt[key])[:20]}…")
             if len(set(names)) != len(names):
@@ -2144,7 +2231,7 @@ def lint(project, style_name):
                 p0.append(f"{tag}: decision without a verdict — the "
                           f"bottom line states the recommendation and "
                           f"the cost being accepted")
-            elif len(str(s['verdict'])) > cap['verdict']:
+            elif clen(str(s['verdict'])) > cap['verdict']:
                 p0.append(f"{tag}: verdict {len(str(s['verdict']))} "
                           f"chars > capacity {cap['verdict']}")
         if lay == 'risk':
@@ -2164,35 +2251,37 @@ def lint(project, style_name):
                 if not isinstance(r, dict) or not r.get('name'):
                     p0.append(f"{tag}: risk {ri} has no name")
                     continue
-                if len(str(r['name'])) > cap['name']:
+                if clen(str(r['name'])) > cap['name']:
                     p0.append(f"{tag}: risk {ri} name "
-                              f"{len(str(r['name']))} chars > "
+                              f"{clen(str(r['name']))} chars > "
                               f"capacity {cap['name']}")
                 for key in ('probability', 'impact'):
-                    if r.get(key) not in ('高', '中', '低'):
+                    if r.get(key) not in RISK_LEVELS:
                         p0.append(f"{tag}: risk {ri} {key} "
-                                  f"{r.get(key)!r} is not 高/中/低 — "
-                                  f"levels are words, not scores")
+                                  f"{r.get(key)!r} is not 高/中/低 "
+                                  f"(High/Medium/Low) — levels are "
+                                  f"words, not scores")
                 if not r.get('mitigation'):
                     p0.append(f"{tag}: risk {ri} 「{r['name']}」 has "
                               f"no mitigation — naming a risk without "
                               f"the response is a worry, not a plan")
-                elif len(str(r['mitigation'])) > cap['mitigation']:
+                elif clen(str(r['mitigation'])) > cap['mitigation']:
                     p0.append(f"{tag}: risk {ri} mitigation "
-                              f"{len(str(r['mitigation']))} chars > "
+                              f"{clen(str(r['mitigation']))} chars > "
                               f"capacity {cap['mitigation']}: "
                               f"{str(r['mitigation'])[:20]}…")
                 if not r.get('owner'):
                     p1.append(f"{tag}: risk {ri} 「{r['name']}」 has "
                               f"no owner — an unowned risk is nobody's "
                               f"job; name who watches it")
-                elif len(str(r['owner'])) > cap['owner']:
+                elif clen(str(r['owner'])) > cap['owner']:
                     p0.append(f"{tag}: risk {ri} owner "
-                              f"{len(str(r['owner']))} chars > "
+                              f"{clen(str(r['owner']))} chars > "
                               f"capacity {cap['owner']}")
             if risks and all(isinstance(r, dict)
-                             and r.get('probability') == '高'
-                             and r.get('impact') == '高' for r in risks):
+                             and RISK_LEVELS.get(r.get('probability')) == 3
+                             and RISK_LEVELS.get(r.get('impact')) == 3
+                             for r in risks):
                 p1.append(f"{tag}: every risk is 高 probability and 高 "
                           f"impact — when everything is top priority, "
                           f"nothing is; re-grade honestly")
@@ -2212,19 +2301,19 @@ def lint(project, style_name):
                 p0.append(f"{tag}: appendix divider with no items — the "
                           f"divider lists the appendix contents; a bare "
                           f"divider is a section page, use that layout")
-            if len(items) > cap['items']:
+            if clen(items) > cap['items']:
                 p0.append(f"{tag}: appendix divider lists {len(items)} items "
                           f"> capacity {cap['items']} — past eight the "
                           f"directory is a table of contents, split the "
                           f"appendix or drop the minor exhibits")
             for ii, it in enumerate(items):
-                if len(str(it.get('title', ''))) > cap['item']:
+                if clen(str(it.get('title', ''))) > cap['item']:
                     p0.append(f"{tag}: appendix item {ii} title "
-                              f"{len(str(it.get('title', '')))} chars > "
+                              f"{clen(str(it.get('title', '')))} chars > "
                               f"capacity {cap['item']}")
-                if len(str(it.get('desc', ''))) > cap['desc']:
+                if clen(str(it.get('desc', ''))) > cap['desc']:
                     p0.append(f"{tag}: appendix item {ii} desc "
-                              f"{len(str(it.get('desc', '')))} chars > "
+                              f"{clen(str(it.get('desc', '')))} chars > "
                               f"capacity {cap['desc']}")
         # body → appendix reference: "see_appendix": "A-2" renders as a
         # footer pointer ("详见附录 A-2"). The target must exist — a
@@ -2350,13 +2439,13 @@ def lint(project, style_name):
         if lay == 'two-col':
             blists += [c.get('bullets', []) for c in s.get('columns', [])]
         for bl in blists:
-            lens = [len((b['text'] if isinstance(b, dict) else b).replace('**', ''))
+            lens = [clen((b['text'] if isinstance(b, dict) else b).replace('**', ''))
                     for b in bl]
             if len(lens) >= 4 and max(lens) - min(lens) <= 4:
                 p1.append(f"{tag}: bullet lengths nearly identical "
                           f"({min(lens)}-{max(lens)} chars) — AI-even; vary them")
         if lay not in ('cover', 'section', 'closing', 'agenda', 'quote', 'image-full'):
-            if title.strip().lower() in GENERIC_TITLES or len(title.strip()) < 6:
+            if title.strip().lower() in GENERIC_TITLES or clen(title.strip()) < 6:
                 p1.append(f"{tag}: title is generic, use a full assertion sentence: '{title}'")
             if lay in ('data', 'funnel', 'table', 'kpi') and not s.get('source') and lay != 'kpi' \
                     and not s.get('user_data') and not is_app:

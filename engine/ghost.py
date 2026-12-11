@@ -24,7 +24,8 @@ density curve estimated from visible text + element count, flagging
 runs of 3+ high-density pages and decks with no breathing page.
 Advisory like the rest of ghost — rhythm is a judgement, not a gate.
 
-Usage: python engine/ghost.py <project-dir>
+Usage: python engine/ghost.py <project-dir> [--lang zh|en]
+       (bilingual deck: default language unless --lang picks one)
 """
 import json, re, sys
 from pathlib import Path
@@ -32,6 +33,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lint import GENERIC_TITLES  # noqa: E402  (same topic-title set as the lint P1)
 from data_pipeline import resolve_deck  # noqa: E402  (workbook bindings, v1.30.0)
+from i18n import deck_languages, resolve_lang  # noqa: E402  (bilingual, v1.49.0)
 
 # Structural pages carry no claim: their titles are labels, not links
 # in the argument chain. The appendix divider is a door, not a claim;
@@ -349,8 +351,23 @@ def storyline_check(slides):
 
 
 def main():
-    proj = Path(sys.argv[1] if len(sys.argv) > 1 else '.')
+    args = [a for a in sys.argv[1:] if not a.startswith('--lang')]
+    lang = None
+    for a in sys.argv[1:]:
+        if a.startswith('--lang='):
+            lang = a.split('=', 1)[1]
+        elif a == '--lang':
+            i = sys.argv.index(a)
+            lang = sys.argv[i + 1] if i + 1 < len(sys.argv) else None
+            if lang in args:
+                args.remove(lang)
+    proj = Path(args[0] if args else '.')
     deck = json.loads((proj / 'deck.json').read_text(encoding='utf-8'))
+    langs, lang_errs = deck_languages(deck)
+    for e in lang_errs:
+        print(f'⚠ bilingual: {e}', file=sys.stderr)
+    if langs:
+        deck = resolve_lang(deck, lang if lang in langs else langs[0])
     for e in resolve_deck(deck, proj):  # anchors read resolved numbers
         print(f'⚠ data pipeline: {e}', file=sys.stderr)
     plan_p = proj / 'plan.json'

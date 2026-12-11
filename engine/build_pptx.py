@@ -6,6 +6,11 @@ Usage:
     python3 engine/build_pptx.py <project_dir> --style <style_name> [--out <file.pptx>]
     python3 engine/build_pptx.py <project_dir> --gallery   # one pptx per style
     python3 engine/build_pptx.py <project_dir> --style <name> --motion on
+    python3 engine/build_pptx.py <project_dir> --style <name> --lang en
+        # bilingual deck ("languages": ["zh", "en"], text slotted as
+        # {"zh": …, "en": …} — engine/i18n.py): default builds BOTH
+        # editions (<style>.zh.pptx + <style>.en.pptx) in one run;
+        # --lang zh|en builds one, --lang all is the explicit default
         # animated: slide transitions + MG-choreographed entrance animations
         # (engine/motion.py); default is static, or deck.json "motion" decides
 
@@ -35,6 +40,7 @@ from palette import categorical_palette  # multi-category sequence (v1.28.0)
 from data_pipeline import resolve_deck  # workbook bindings (v1.30.0)
 from brand import (LOGO_MAX_WIDTH_IN, apply_brand, load_brand,  # noqa: E402
                    logo_on_page, validate_brand)  # client VI (v1.31.0)
+from i18n import RISK_LEVELS, chrome, deck_languages, resolve_lang, validate_slots  # noqa: E402  (bilingual, v1.49.0)
 
 ROOT = Path(__file__).resolve().parent.parent
 EMU_W, EMU_H = Inches(13.333), Inches(7.5)
@@ -448,6 +454,7 @@ class Deck:
         self.proj = Path(proj) if proj else Path(deck.get('_base', '.'))
         self._logo_cache = {}
         self.meta = deck.get('meta', {})
+        self.lang = deck.get('_lang', 'zh')  # engine chrome language
         self.prs = Presentation()
         self.prs.slide_width = EMU_W
         self.prs.slide_height = EMU_H
@@ -635,7 +642,7 @@ class Deck:
             # body → appendix pointer, small muted text in the footer row:
             # "详见附录 A-2" — a real hyperlink (v1.47.0), the reader
             # clicks straight to the backup instead of flipping
-            nav_text = f"详见附录 {ref}"
+            nav_text = chrome(self.lang, 'see_appendix', ref=ref)
             nav_target = self._nav['appendix'].get(ref)
         elif getattr(self, '_cur_appendix', None):
             # appendix page: the way back sits in the same footer slot —
@@ -643,9 +650,11 @@ class Deck:
             # appendix divider's directory
             back = self._nav['referrer'].get(self._cur_appendix)
             if back is not None:
-                nav_text, nav_target = f"← 返回第 {back + 1} 页", back
+                nav_text = chrome(self.lang, 'back_to_page', n=back + 1)
+                nav_target = back
             elif self._nav['divider'] is not None:
-                nav_text, nav_target = "← 返回附录目录", self._nav['divider']
+                nav_text = chrome(self.lang, 'back_to_index')
+                nav_target = self._nav['divider']
         if nav_text:
             box = add_text(slide, Inches(9.55), Inches(7.08), Inches(2.2),
                            Inches(0.3),
@@ -684,12 +693,15 @@ class Deck:
             # duration budget feeds back into page count and density.
             parts = []
             if note.get('purpose'):
-                parts.append(f"【目的】{note['purpose']}")
+                parts.append(chrome(self.lang, 'note_purpose')
+                             + note['purpose'])
             parts += [f"· {p}" for p in note.get('points', [])]
             if note.get('transition'):
-                parts.append(f"【转场】{note['transition']}")
+                parts.append(chrome(self.lang, 'note_transition')
+                             + note['transition'])
             if note.get('seconds'):
-                parts.append(f"【时长】约 {note['seconds']} 秒")
+                parts.append(chrome(self.lang, 'note_seconds',
+                                    n=note['seconds']))
             note = '\n'.join(parts)
         if note:
             slide.notes_slide.notes_text_frame.text = note
@@ -1368,7 +1380,7 @@ class Deck:
                 self.anim_step(conn, effect='fade', dur=0.4, delay=0.1)
                 add_text(slide, X(td) - Inches(0.3), y1 + Inches(0.02),
                          Inches(0.6), Inches(0.2),
-                         [{'text': '今日', 'size': 9, 'bold': True,
+                         [{'text': chrome(self.lang, 'today'), 'size': 9, 'bold': True,
                            'color': self.s['muted'],
                            'font': self.s['body_font'],
                            'ea': self.s.get('ea_font'),
@@ -1692,7 +1704,7 @@ class Deck:
             counts = [filled, 100 - filled]
             colors = [colors[0], gray_ctx]
             legend = [(cats[0], vals[0], colors[0]),
-                      ('其余', 100 - vals[0], gray_ctx)]
+                      (chrome(self.lang, 'remainder'), 100 - vals[0], gray_ctx)]
         else:  # shares of one whole: largest remainder, cells sum to 100
             base = [int(v) for v in vals]
             leftover = 100 - sum(base)
@@ -1733,7 +1745,8 @@ class Deck:
                               'ea': self.s.get('ea_font')}])
             self.anim_step(lbox, effect='fade', dur=0.4, delay=0.15)
         add_text(slide, MARGIN, y0 + Inches(4.10), Inches(4.1), Inches(0.3),
-                 [{'text': '1 格 = 1%', 'size': 9.5, 'color': self.s['muted'],
+                 [{'text': chrome(self.lang, 'waffle_cell'), 'size': 9.5,
+                   'color': self.s['muted'],
                    'font': self.s['body_font'], 'ea': self.s.get('ea_font')}])
 
     def _slope(self, slide, item, y):
@@ -2220,7 +2233,8 @@ class Deck:
         # the shared scale, stated once
         add_text(slide, Inches(x0), Inches(y0 + 0.04), Inches(4.0),
                  Inches(0.3),
-                 [{'text': f"共同尺度 {num(lo)}–{num(hi)}{unit}",
+                 [{'text': chrome(self.lang, 'shared_scale',
+                                   lo=num(lo), hi=num(hi), unit=unit),
                    'size': 10.5, 'color': self.s['muted'],
                    'font': self.s['body_font'], 'ea': self.s.get('ea_font')}])
         drawn, labels = [], []
@@ -2732,7 +2746,8 @@ class Deck:
         # left edge, like matrix's y-axis poles
         caption = xlab
         if sizes is not None:
-            caption += f" · 气泡大小 = {sers[2].get('name', '')}"
+            caption += ' · ' + chrome(self.lang, 'bubble_size',
+                                      name=sers[2].get('name', ''))
         add_text(slide, Inches(px0), Inches(pbot + 0.34), Inches(px1 - px0),
                  Inches(0.26),
                  [{'text': caption, 'size': 11, 'color': self.s['muted'],
@@ -4264,7 +4279,8 @@ class Deck:
             ph = add_rect(slide, Inches(6.1), y + Inches(0.15), Inches(6.3), Inches(4.3),
                           self.panel_fill(), self.s.get('line', 'D9D9D9'))
             add_text(slide, Inches(6.35), y + Inches(2.1), Inches(5.8), Inches(0.4),
-                     [{'text': f"[图片缺失: {item['image']}]", 'size': 12,
+                     [{'text': chrome(self.lang, 'image_missing',
+                                 path=item['image']), 'size': 12,
                        'color': self._panel_text(), 'font': self.s['body_font'],
                        'ea': self.s.get('ea_font')}])
             self.anim_step(ph, effect='fade', dur=0.5, delay=0.15)
@@ -4511,7 +4527,7 @@ class Deck:
         ay = y + row_h * n + Inches(0.28)
         add_rect(slide, MARGIN, ay, Inches(0.5), Inches(0.055), self.s['accent'])
         add_text(slide, MARGIN, ay + Inches(0.14), Inches(3), Inches(0.3),
-                 [{'text': '建议动作', 'size': 11, 'bold': True,
+                 [{'text': chrome(self.lang, 'actions'), 'size': 11, 'bold': True,
                    'color': self.s['accent'], 'font': self.s['body_font'],
                    'ea': self.s.get('ea_font'), 'spc': 3}])
         for j, act in enumerate(item.get('actions', [])[:2]):
@@ -4550,7 +4566,8 @@ class Deck:
         line_col = self.s.get('line', 'D9D9D9')
         qy = y + Inches(0.08)
         add_text(slide, MARGIN, qy + Inches(0.03), Inches(0.95), Inches(0.3),
-                 [{'text': '要拍板', 'size': 11, 'bold': True,
+                 [{'text': chrome(self.lang, 'decision_question'), 'size': 11,
+                   'bold': True,
                    'color': self.s['accent'], 'font': self.s['body_font'],
                    'ea': self.s.get('ea_font'), 'spc': 3}])
         qbox = add_text(slide, MARGIN + Inches(1.05), qy, Inches(10.4),
@@ -4580,7 +4597,8 @@ class Deck:
                      'font': self.s['title_font'],
                      'ea': self.s.get('ea_font')}]
             if rec:
-                runs.append({'text': '  推荐', 'size': 11, 'bold': True,
+                runs.append({'text': chrome(self.lang, 'recommended'),
+                             'size': 11, 'bold': True,
                              'color': self.s['accent'],
                              'font': self.s['body_font'],
                              'ea': self.s.get('ea_font'), 'spc': 3})
@@ -4594,12 +4612,13 @@ class Deck:
                             self.s['accent'] if rec else line_col)
             tcol = self.s['ink'] if rec else self.s['muted']
             lines = []
-            for lab, key in (('收益', 'gain'), ('代价', 'cost')):
+            for lab, key in ((chrome(self.lang, 'gain'), 'gain'),
+                             (chrome(self.lang, 'cost'), 'cost')):
                 lines.append({'text': lab, 'size': 11, 'bold': True,
                               'color': self.s['muted'],
                               'font': self.s['body_font'],
                               'ea': self.s.get('ea_font'), 'spc': 3,
-                              'space_before': 10 if lab == '代价' else 0,
+                              'space_before': 10 if key == 'cost' else 0,
                               'space_after': 3})
                 lines.append({'text': opt.get(key, ''), 'size': 13.5,
                               'color': tcol, 'font': self.s['body_font'],
@@ -4613,7 +4632,7 @@ class Deck:
         add_rect(slide, MARGIN, vy + Inches(0.22), Inches(0.5),
                  Inches(0.055), self.s['accent'])
         add_text(slide, MARGIN, vy + Inches(0.36), Inches(3), Inches(0.3),
-                 [{'text': '推荐与代价', 'size': 11, 'bold': True,
+                 [{'text': chrome(self.lang, 'verdict'), 'size': 11, 'bold': True,
                    'color': self.s['accent'], 'font': self.s['body_font'],
                    'ea': self.s.get('ea_font'), 'spc': 3}])
         vbox = add_text(slide, MARGIN, vy + Inches(0.68), Inches(11.49),
@@ -4644,11 +4663,12 @@ class Deck:
         slide = self.new_slide(self.page_bg(item))
         y = self.header(slide, item['title'], item.get('kicker'))
         line_col = self.s.get('line', 'D9D9D9')
-        cols = [('风险', MARGIN, Inches(3.05), PP_ALIGN.LEFT),
-                ('概率', Inches(4.22), Inches(0.9), PP_ALIGN.CENTER),
-                ('影响', Inches(5.32), Inches(0.9), PP_ALIGN.CENTER),
-                ('应对', Inches(6.52), Inches(4.15), PP_ALIGN.LEFT),
-                ('责任人', Inches(10.97), Inches(1.44), PP_ALIGN.LEFT)]
+        _rc = chrome(self.lang, 'risk_cols')
+        cols = [(_rc[0], MARGIN, Inches(3.05), PP_ALIGN.LEFT),
+                (_rc[1], Inches(4.22), Inches(0.9), PP_ALIGN.CENTER),
+                (_rc[2], Inches(5.32), Inches(0.9), PP_ALIGN.CENTER),
+                (_rc[3], Inches(6.52), Inches(4.15), PP_ALIGN.LEFT),
+                (_rc[4], Inches(10.97), Inches(1.44), PP_ALIGN.LEFT)]
         hy = y + Inches(0.12)
         for lab, x, w, al in cols:
             add_text(slide, x, hy, w, Inches(0.3),
@@ -4666,7 +4686,7 @@ class Deck:
         row_h = min(Inches(0.98), (bottom - top) / n)
         ry0 = top + ((bottom - top) - row_h * n) / 2
         hl = item.get('highlight')
-        dots = {'高': 3, '中': 2, '低': 1}
+        dots = RISK_LEVELS  # 高/中/低 or High/Medium/Low
         for i, r in enumerate(risks):
             ry = ry0 + row_h * i
             if i:
@@ -4707,8 +4727,8 @@ class Deck:
                                   'align': PP_ALIGN.CENTER,
                                   'space_after': 1},
                                  {'text': lv, 'size': 11,
-                                  'bold': lv == '高',
-                                  'color': (self.s['ink'] if lv != '低'
+                                  'bold': dots.get(lv) == 3,
+                                  'color': (self.s['ink'] if dots.get(lv) != 1
                                             else self.s['muted']),
                                   'font': self.s['body_font'],
                                   'ea': self.s.get('ea_font'),
@@ -4934,13 +4954,32 @@ def main():
     ap.add_argument('--motion', choices=['on', 'off'], default=None,
                     help='on: transitions + entrance animations; off: static slides. '
                          'Default: deck.json "motion" decides, else static.')
+    ap.add_argument('--lang', choices=['zh', 'en', 'all'], default=None,
+                    help='bilingual deck edition(s) to build; default: '
+                         'both editions of a bilingual deck, the single '
+                         'deck otherwise')
     args = ap.parse_args()
     proj = Path(args.project)
     deck = load_json(proj / 'deck.json')
     deck['_base'] = str(proj)
-    errs = resolve_deck(deck, proj)
-    if errs:  # never build on a broken binding: stale numbers ship silently
-        raise SystemExit('data pipeline:\n  ' + '\n  '.join(errs))
+    # bilingual sync (v1.49.0): resolve each edition's text slots
+    # before anything reads the deck; a broken slot (missing/empty
+    # translation) refuses the build, same rule as a broken data
+    # binding -- a blank English page must not ship silently
+    langs, lang_errs = deck_languages(deck)
+    if lang_errs:
+        raise SystemExit('bilingual:\n  ' + '\n  '.join(lang_errs))
+    if langs:
+        slot_p0, _slot_p1 = validate_slots(deck, langs)
+        if slot_p0:
+            raise SystemExit('bilingual:\n  ' + '\n  '.join(slot_p0))
+        editions = langs if args.lang in (None, 'all') else [args.lang]
+    elif args.lang in ('zh', 'en'):
+        raise SystemExit(f'--lang {args.lang}: deck.json declares no '
+                         f'"languages" — add "languages": ["zh", "en"] '
+                         f'and slot the text, or build without --lang')
+    else:
+        editions = [None]
     outdir = proj / 'out'
     outdir.mkdir(exist_ok=True)
     styles = [args.style]
@@ -4961,10 +5000,28 @@ def main():
                 raise SystemExit(f'brand.json ({name}):\n  '
                                  + '\n  '.join(bp0))
             style = apply_brand(style, brand)
-        out = args.out if (args.out and len(styles) == 1) else str(outdir / f"{name}.pptx")
-        motion_cfg = resolve_config(style.get('motion'), deck.get('motion'), args.motion)
-        Deck(deck, style, motion_cfg, brand=brand, proj=proj).build(out)
-        print(f"built {out}" + (' [motion]' if motion_cfg.get('enabled') else ''))
+        for lang in editions:
+            edeck = resolve_lang(deck, lang) if lang else deck
+            if lang:
+                edeck['_base'] = str(proj)
+            errs = resolve_deck(edeck, proj)
+            if errs:  # never build on a broken binding: stale numbers ship
+                raise SystemExit('data pipeline:\n  ' + '\n  '.join(errs))
+            if args.out and len(styles) == 1 and len(editions) == 1:
+                out = args.out
+            elif args.out and len(styles) == 1:
+                stem = args.out[:-5] if args.out.endswith('.pptx') \
+                    else args.out
+                out = f"{stem}.{lang}.pptx"
+            else:
+                suffix = f".{lang}" if lang else ''
+                out = str(outdir / f"{name}{suffix}.pptx")
+            motion_cfg = resolve_config(style.get('motion'),
+                                        edeck.get('motion'), args.motion)
+            Deck(edeck, style, motion_cfg, brand=brand,
+                 proj=proj).build(out)
+            print(f"built {out}"
+                  + (' [motion]' if motion_cfg.get('enabled') else ''))
 
 
 if __name__ == '__main__':

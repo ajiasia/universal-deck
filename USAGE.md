@@ -225,6 +225,7 @@ python3 engine/build_pptx.py <项目目录> --style klein-blue  # 构建单个�
 python3 engine/build_pptx.py <项目目录> --style klein-blue --motion on   # 动画版
 python3 engine/build_pptx.py <项目目录> --gallery           # 24 种风格各出一份
 python3 engine/lint.py  <项目目录> --style klein-blue       # 只跑自检
+python3 engine/build_pptx.py <project> --style <name> --lang en   # 双语 deck（languages + {zh,en} 槽位）只出英文版；缺省两版都出
 python3 engine/scorecard.py <project> --style <name>        # deck 评分卡：一页汇总 lint/格式/故事线/密度/三档配色/备注覆盖出结论（--json/--out；报告非门禁）
 python3 engine/render_regression.py                        # 全量渲染回归（示例 × 24 风格对基线）
 ```

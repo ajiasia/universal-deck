@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.48.0
+version: 1.49.0
 license: MIT
 ---
 
@@ -709,6 +709,36 @@ Source Han Serif SC（OFL 开源许可）；打开的机器没装时，PowerPoin
   时更轻）；多页共用一份数据时用管道清单，别让每页各引一份副本。
   读 .xlsx 需要 openpyxl（requirements.txt 已含，CSV 不需要）。
 
+## 双语 deck 同步（一份源出中英两版，v1.49.0）
+
+同一份 deck 要出中文版和英文版时，不要复制两份 deck.json——版式、数据、
+highlight、facts、assets 共用，只换文字：deck 顶层声明
+`"languages": ["zh", "en"]`（第一个是默认语言），每处两版不同的可见
+文字写成槽位 `{"zh": "小店模型跑通", "en": "The small stores work"}`，
+其余字段（数字、日期、图标、图片路径、品牌名）照常写普通值。
+
+- 一次构建出两版：`build_pptx.py <project> --style <name>` 出
+  `out/<name>.zh.pptx` + `out/<name>.en.pptx`；`--lang zh|en` 只出一版，
+  `--gallery` 是 24 风格 × 两版。引擎自带标签（今日 / 建议动作 / 风险
+  表头 / 附录页脚 / 备注【目的】等）随语言切换，不用作者操心。
+- 槽位无处不在：标题、要点、图表类别与系列名、表格单元格、KPI 标签与
+  target、目录 target（与章节标题同槽，链接两版各自成立）、讲稿备注
+  （含结构化 note 的 purpose/points/transition）、meta、source 行都可槽。
+  风险页 probability/impact 槽成 `{"zh": "高", "en": "High"}`。
+- lint 两版各跑一遍全部门禁，消息带 `[zh]` / `[en]` 前缀；容量按
+  **等效宽度**校验（全角字 = 1，拉丁字母 ≈ 0.52，空格 0.3），阈值
+  不动——英文同义句约两倍字符、半宽字形，按字符数查会误杀一切诚实
+  翻译，按宽度查才拦得住真溢出。单语 deck 的容量门禁与以前逐字相同。
+- 槽位纪律（P0）：缺一版译文、译文为空、槽位多出未知语言键、有槽位
+  没声明 languages、languages 不是恰好 zh+en——构建直接拒绝，不出
+  空白页。裸中文字符串在双语 deck 里报 P1（会原样进英文版）；纯拉丁
+  文本（品牌名、单位）不报。槽位两边数字不一致报 P1（翻译不许改
+  主张；单位换算是自觉行为就当提示看），facts 出处探针两版各查一遍。
+- ghost 默认读默认语言，`ghost.py <project> --lang en` 看英文标题链；
+  scorecard / audit_color 读默认语言（lint 已覆盖两版）。
+- figure 的 SVG 图内文字不在 deck.json 里，双语 figure 需两份 SVG
+  （或图内只用数字与符号）；这是已知边界，METHOD「双语 deck 同步」有述。
+
 ## 静态还是动画（motion）
 
 每份 deck 二选一，**默认静态**。用户没提动画就出静态版；用户要「有动画 /
@@ -750,6 +780,9 @@ python3 engine/lint.py  <project> --style <name>       # 门禁（P0 必须清�
 python3 engine/build_pptx.py <project> --style <name>  # 出稿到 <project>/out/<name>.pptx
 python3 engine/build_pptx.py <project> --style <name> --motion on   # 动画版（转场+入场动画）
 python3 engine/build_pptx.py <project> --gallery       # 24 种风格各出一份，供挑风格
+python3 engine/build_pptx.py <project> --style <name> --lang en
+                                                       # 双语 deck 只出英文版（缺省两版都出，
+                                                       # out/<name>.zh.pptx + .en.pptx）
 python3 engine/audit_color.py <name> <slide-png-dir> --deck <project>/deck.json
                                                        # 60-30-10 像素实测（自检，非门禁）
 python3 engine/audit_color.py <name> --cvd --deck <project>/deck.json

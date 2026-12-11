@@ -29,6 +29,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lint import lint  # noqa: E402
+from i18n import deck_languages, resolve_lang  # noqa: E402  (bilingual, v1.49.0)
 from ghost import storyline_check  # noqa: E402
 from audit_color import cvd_audit, gray_audit  # noqa: E402
 from data_pipeline import resolve_deck  # noqa: E402
@@ -71,6 +72,9 @@ def scorecard(project, style_name):
     fmt = [m for m in p1 if '数字格式' in m or '混排' in m]
     # storyline/density read resolved numbers, like ghost itself
     resolved = json.loads(json.dumps(deck))
+    _langs, _errs = deck_languages(resolved)
+    if _langs:  # bilingual: storyline reads the default edition;
+        resolved = resolve_lang(resolved, _langs[0])  # lint gates both
     resolve_deck(resolved, proj)
     story = storyline_check(resolved.get('slides', []))
     vision = _quiet(cvd_audit, style_name, deck_path, vision=True)

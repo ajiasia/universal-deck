@@ -44,6 +44,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from data_pipeline import resolve_deck  # noqa: E402  (workbook bindings, v1.30.0)
 from brand import apply_brand, load_brand  # noqa: E402  (client VI, v1.31.0)
+from i18n import deck_languages, resolve_lang  # noqa: E402  (bilingual, v1.49.0)
 GROUPS = [('bg', '60 ground'), ('surface', '30 structure'),
           ('surface2', '30 structure'),
           ('ink', '30 structure'), ('muted', '30 structure'),
@@ -333,6 +334,9 @@ def _data_pages(deck_path, page=None):
     """(slides, [(page_no, title, chart), ...]) with workbook bindings and
     data_file CSVs resolved — shared by the cvd/vision/gray audits."""
     deck = json.loads(Path(deck_path).read_text(encoding='utf-8'))
+    _langs, _errs = deck_languages(deck)
+    if _langs:  # bilingual: audit the default edition's labels
+        deck = resolve_lang(deck, _langs[0])
     for e in resolve_deck(deck, Path(deck_path).parent):
         print(f'⚠ data pipeline: {e}')
     slides = deck.get('slides', [])
