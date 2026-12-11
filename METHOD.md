@@ -278,8 +278,14 @@ deuteranopia | tritanopia` 只查一档），默认全册数据页 × 三档。
   浅色、亮色各就其位。色序是拟合出来的，不是手排的——
   `engine/gen_categorical.py` 用差分进化搜 L/C，目标是普通视觉 +
   Machado 三档模拟下最差一对 ΔE00 最大，每色离页底 ≥12（格子在底色
-  上须看得见）。固定种子可复现；新风格蒸馏后跑一遍即有自己的色序，
-  没跑之前 builder 用同族的推导兜底（较弱，见 palette.py）。
+  上须看得见）。固定种子可复现；新风格蒸馏后跑一遍即有自己的色序。
+  没有存量色序时（brand.json 覆盖 accent/bg 使风格色序作废，或蒸馏
+  风格还没拟合）builder 运行时按同一目标重拟合（v1.51.0，
+  palette.py 纯 Python 差分进化、旧梯度推导作种子个体保证不低于
+  旧兜底，按 accent+bg 缓存、约 4 秒一次）——旧推导兜底实测会撞色
+  （绿色品牌色落浅底最差 ΔE00 9.1），重拟合后同一输入 15.4；
+  10 个品牌色 × 浅/深底实测最差一对 14.2–26.6、无一撞色，绿色
+  品牌色仍是最紧的一档（14.2–15.4，勉强带上沿）。
 - **实测**：全 24 风格最差一对 ΔE00 在 13.1–24.9 之间，23 种 ≥15.2，
   无一对撞色（<10）。普通视觉查 `--vision`、三档模拟查 `--cvd`，测试
   deck 在 `~/workspace/goals/universal-deck-ppt-skill/hidden_files/
@@ -997,7 +1003,9 @@ engine/brand.py 是单一来源：lint 的风格门禁跑在有效风格
 token 是相对底色的（深墨字只配浅底），配错底色 lint 对比度 P0
 会拦，这时换风格或连 bg/surface 一起覆盖，不要改门禁；
 ③**落 token 与字体**——accent/ink 先行，muted/surface/line 只有
-VI 明示才覆盖（风格的灰阶是调过的，乱覆破坏层次）；品牌 accent
+VI 明示才覆盖（风格的灰阶是调过的，乱覆破坏层次）；改了 accent
+或 bg 分类色序自动按品牌色重拟合（见「分类配色」），VI 明示了
+分类色才在 tokens 里自带 categorical 五色；品牌 accent
 与章节/封面底色（section_bg/cover_bg）撞色时连那两个一起覆盖，
 章节 kicker 用 accent 落在 section_bg 上；④**logo**——要主版 +
 反白版两个文件（深色底自动换反白），pages 按场合选（对外稿

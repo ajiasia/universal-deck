@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.50.0
+version: 1.51.0
 license: MIT
 ---
 
@@ -660,8 +660,10 @@ Source Han Serif SC（OFL 开源许可）；打开的机器没装时，PowerPoin
 
 - **优先级**：style.json < `tokens` < `fonts`（title/body/display/ea
   四键；与 tokens 字体键冲突报 P1、fonts 赢）。品牌字体仍守 ≤3 族。
-  改了 accent 或 bg，风格自带的分类色序作废、按品牌 accent 重导
-  （tokens 里自带 `categorical` 五色则用自带的）。
+  改了 accent 或 bg，风格自带的分类色序作废、按品牌 accent 运行时
+  重拟合（v1.51.0：与风格色序同一套 ΔE00 差分进化目标，固定种子
+  可复现、按 accent+bg 缓存，约 4 秒一次；tokens 里自带
+  `categorical` 五色则用自带的、不拟合）。
 - **门禁跑在有效风格上**：品牌色/字体覆盖后照过对比度与字体门禁
   （品牌深墨字配深底风格会被拦——选底色与 VI 相配的风格，或连 bg
   一起覆盖）。未知键/未知 token/坏 hex 报 P0（拼错的键静默不生效

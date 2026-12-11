@@ -28,8 +28,9 @@ Precedence: style.json < brand "tokens" < brand "fonts" (the fonts
 section is the explicit brand-font statement; a tokens font key that
 disagrees is a P1, fonts wins). Changing accent or bg invalidates the
 style's fitted categorical sequence (it was fitted to the old accent
-hue on the old ground), so it is dropped and palette.py derives one
-from the brand accent — unless brand tokens carry their own
+hue on the old ground), so it is dropped and palette.py refits one
+from the brand accent at runtime (v1.51.0, same Delta-E00 objective
+as the stored sequences) — unless brand tokens carry their own
 "categorical" five.
 
 Logo discipline: one height on every page it appears on (a logo that
@@ -337,8 +338,8 @@ def validate_brand(brand, proj, style, deck=None):
         used = [(norm_hex(eff[k]), f'token {k}') for k in sorted(COLOR_TOKENS)
                 if norm_hex(eff.get(k))]
         # the sequence the builder will actually paint — stored, brand-
-        # supplied, or derived from a brand accent (apply_brand drops
-        # the style's fitted sequence then; the derived one is checked
+        # supplied, or refitted from a brand accent (apply_brand drops
+        # the style's fitted sequence then; the refitted one is checked
         # here too, it can land on a banned color by itself)
         used += [(c, f'categorical[{i}]')
                  for i, c in enumerate(categorical_palette(eff))]

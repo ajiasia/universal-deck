@@ -18,16 +18,26 @@ and 4 painted the identical color (Delta-E00 = 0.0), and accent~ink /
 accent~muted also collide under colorblind simulation on several
 styles (deep-teal protanopia 8.8, doc-clean deuteranopia 4.7).
 
-Without a stored sequence (a freshly distilled style that has not been
-fitted yet) the palette is derived on the spot by a small deterministic
-search over the same family — anchored lightness ladder, rungs
-alternating near-gray / accent-chroma / vivid accent-chroma, scored by
-the same worst-pair Delta-E00. The derived fallback is weaker than a
-fitted sequence (worst pair ~11 instead of ~13-25), so run
-gen_categorical.py after distilling a new style.
+Without a stored sequence — a brand.json accent/bg override orphans
+the style's fitted five (brand.py drops it), or a freshly distilled
+style has not been fitted yet — the palette is refitted on the spot
+(v1.51.0): the same differential-evolution objective gen_categorical.py
+runs offline (accent hue fixed, 4 free rungs in L/C, worst pairwise
+Delta-E00 across normal vision + the three CVD simulations, every rung
+>= 12 Delta-E from the ground), as a small deterministic pure-Python DE
+seeded with the old ladder derivation, so the result is never worse
+than that derivation. Before v1.51.0 the ladder derivation WAS the
+fallback and it could collide: a green brand accent on a light ground
+measured worst pair 9.1 (under the 10 collision line); the runtime
+refit measures 15.4 on the same input, in line with the stored
+sequences. The fit runs once per (accent, bg) per process (~4 s) and
+is cached; decks on a stored sequence never pay it. gen_categorical.py
+remains the dev-time tool that writes a distilled style's sequence
+into style.json.
 """
 import itertools
 import math
+import random
 
 # --- color math (Machado et al. 2009; CIEDE2000) ---------------------------
 # Canonical copies: audit_color.py and gen_categorical.py import from here.
@@ -177,11 +187,10 @@ def _ladder_bounds(style):
 
 
 def _derive(style):
-    """Fallback when a style has no fitted sequence: deterministic search
-    over the same family (accent-anchored lightness ladder, rungs
-    alternating near-gray / accent-chroma / vivid accent-chroma), scored
-    by worst-pair Delta-E00. Weaker than a fitted sequence — run
-    gen_categorical.py for the real one."""
+    """The pre-v1.51.0 fallback, now the runtime fit's seed individual:
+    deterministic search over the same family (accent-anchored
+    lightness ladder, rungs alternating near-gray / accent-chroma /
+    vivid accent-chroma), scored by worst-pair Delta-E00."""
     L0, a0, b0 = _rgb_to_lab(hexrgb(style['accent']))
     h = math.atan2(b0, a0)
     C0 = math.hypot(a0, b0)
@@ -247,16 +256,83 @@ def _derive_relaxed(style):
     return [acc] + rest
 
 
+_FIT_CACHE = {}
+
+
+def fit_categorical(style, seed=3):
+    """Refit the 5-color sequence for an effective style with no stored
+    sequence (brand accent/bg override, undistilled style): the same
+    objective as gen_categorical.py — accent fixed at its hue, 4 free
+    rungs searched in (L, C), maximize the worst pairwise Delta-E00
+    across normal vision + the three CVD simulations, penalize any
+    rung closer than 12 Delta-E to the ground. Pure-Python DE
+    (rand/1/bin, pop 40, 100 generations, F annealed 0.9 -> 0.5) with
+    the ladder derivation as one seed individual, so the fit never
+    scores below the old fallback. Fixed seed: same (accent, bg) in,
+    same five colors out, every process. Returns accent first, the
+    rest dark to light."""
+    L0, a0, b0 = _rgb_to_lab(hexrgb(style['accent']))
+    h = math.atan2(b0, a0)
+    lo, hi = _ladder_bounds(style)
+    bg_lab = _rgb_to_lab(hexrgb(style['bg']))
+
+    def build(x):
+        return [style['accent']] + [
+            hexstr(lab_to_rgb(x[2 * i], x[2 * i + 1] * math.cos(h),
+                              x[2 * i + 1] * math.sin(h)))
+            for i in range(4)]
+
+    def score(x):
+        cols = build(x)
+        d = worst_pair_de(cols)[0]
+        min_bg = min(ciede2000(_rgb_to_lab(hexrgb(c)), bg_lab)
+                     for c in cols)
+        if min_bg < 12:
+            d -= 12 - min_bg
+        return d
+
+    rng = random.Random(seed)
+    bounds = [(lo, hi), (0.0, 110.0)] * 4
+    pop = [[rng.uniform(a, b) for a, b in bounds] for _ in range(40)]
+    seed_x = []
+    for c in _derive(style)[1:]:
+        L, a, b = _rgb_to_lab(hexrgb(c))
+        seed_x += [min(max(L, lo), hi), min(math.hypot(a, b), 110.0)]
+    pop[0] = seed_x
+    fitv = [score(x) for x in pop]
+    for gen in range(100):
+        F = 0.9 - 0.4 * gen / 100
+        for i in range(40):
+            r1, r2, r3 = rng.sample([j for j in range(40) if j != i], 3)
+            trial = list(pop[i])
+            jrand = rng.randrange(8)
+            for j in range(8):
+                if rng.random() < 0.9 or j == jrand:
+                    v = pop[r1][j] + F * (pop[r2][j] - pop[r3][j])
+                    a, b = bounds[j]
+                    trial[j] = min(max(v, a), b)
+            s = score(trial)
+            if s > fitv[i]:
+                pop[i], fitv[i] = trial, s
+    cols = build(pop[max(range(40), key=lambda i: fitv[i])])
+    rest = sorted(cols[1:], key=lambda c: _rgb_to_lab(hexrgb(c))[0])
+    return [cols[0].upper()] + rest
+
+
 def categorical_palette(style):
     """The style's 5 categorical colors, index 0 = accent. Stored fitted
-    sequence when present, derived fallback otherwise."""
+    sequence when present; otherwise the runtime refit, cached per
+    (accent, bg) — the builder asks once per chart, the fit runs once."""
     seq = style.get('categorical')
     if (isinstance(seq, list) and len(seq) == 5
             and all(isinstance(c, str) and len(c) == 6
                     and all(ch in '0123456789ABCDEFabcdef' for ch in c)
                     for c in seq)):
         return [c.upper() for c in seq]
-    return _derive(style)
+    key = (style['accent'].upper(), style['bg'].upper())
+    if key not in _FIT_CACHE:
+        _FIT_CACHE[key] = fit_categorical(style)
+    return list(_FIT_CACHE[key])
 
 
 # --- semantic up/down colors (v1.50.0) -------------------------------------
