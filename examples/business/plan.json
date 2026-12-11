@@ -384,6 +384,36 @@
     },
     {
       "page": 31,
+      "layout": "decision",
+      "title": "冷链自营：贵一点，但新城半径自己说了算",
+      "capacity": {
+        "title": 56,
+        "question": 32,
+        "options": 3,
+        "name": 10,
+        "gain": 28,
+        "cost": 28,
+        "verdict": 44
+      },
+      "locked": false,
+      "suggest_if_overflow": null
+    },
+    {
+      "page": 32,
+      "layout": "risk",
+      "title": "扩张最大的风险不在开店，在新城爬坡与店长储备",
+      "capacity": {
+        "title": 56,
+        "risks": 5,
+        "name": 16,
+        "mitigation": 40,
+        "owner": 8
+      },
+      "locked": false,
+      "suggest_if_overflow": null
+    },
+    {
+      "page": 33,
       "layout": "statement",
       "title": "2027 年再开 30 家店，只进跑通的城市",
       "capacity": {
@@ -395,7 +425,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 32,
+      "page": 34,
       "layout": "closing",
       "title": "明年只做对三件事",
       "capacity": {
@@ -407,7 +437,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 33,
+      "page": 35,
       "layout": "appendix",
       "title": "附录：备查数据",
       "capacity": {
@@ -420,7 +450,7 @@
       "suggest_if_overflow": null
     },
     {
-      "page": 34,
+      "page": 36,
       "layout": "table",
       "title": "2026 年月度门店台账：新开 41 家、关闭 9 家，期末 128 家",
       "capacity": {

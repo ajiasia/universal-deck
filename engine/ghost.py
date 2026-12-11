@@ -178,6 +178,31 @@ def evidence_anchor(s):
         first = sups[0].get('heading', '') if sups else ''
         return (f"结论：{_short(s.get('title', ''), 24)}"
                 + (f" → 首条支撑「{_short(first, 12)}」" if first else ''))
+    if lay == 'decision':
+        opts = s.get('options', [])
+        hi = s.get('highlight')
+        rec = (opts[hi].get('name', '') if isinstance(hi, int)
+               and not isinstance(hi, bool) and 0 <= hi < len(opts)
+               and isinstance(opts[hi], dict) else '')
+        if rec or s.get('verdict'):
+            return (f"推荐「{_short(rec, 12)}」"
+                    + (f"：{_short(s.get('verdict', ''))}"
+                       if s.get('verdict') else ''))
+        return f"要拍板：{_short(s.get('question', ''))}" if s.get('question') else ''
+    if lay == 'risk':
+        risks = [r for r in s.get('risks', []) if isinstance(r, dict)]
+        if not risks:
+            return ''
+        hi = s.get('highlight')
+        if isinstance(hi, int) and not isinstance(hi, bool) \
+                and 0 <= hi < len(risks):
+            r = risks[hi]
+            return (f"故事风险「{_short(r.get('name', ''), 16)}」"
+                    f"应对：{_short(r.get('mitigation', ''))}")
+        top = next((r for r in risks if r.get('probability') == '高'
+                    and r.get('impact') == '高'), risks[0])
+        return (f"首要风险「{_short(top.get('name', ''), 16)}」"
+                f"应对：{_short(top.get('mitigation', ''))}")
     if lay == 'appendix':
         items = s.get('items', [])
         return ('附录目录：' + '、'.join(_short(i.get('title', ''), 12)

@@ -4436,6 +4436,210 @@ class Deck:
         self.footer(slide)
         self.notes(slide, item)
 
+    def lay_decision(self, item):
+        """Decision page: the page that asks for a ruling — what is to
+        be decided, the options side by side (each with its gain AND
+        its cost; an option without a cost is a sales pitch), and the
+        recommendation with the price it accepts. Open composition:
+        option columns split by vertical hairlines, no cards, no
+        fills; the recommended option (highlight, required — a
+        decision page without a recommendation is a menu) keeps the
+        accent and ink text, the others retreat to muted. The verdict
+        line at the bottom states the recommendation and the cost
+        being accepted, answering the exec-summary's ask.
+        item: {title (conclusion), kicker, question ≤32,
+        options: [{name ≤10, gain ≤28, cost ≤28}] (2-3),
+        highlight: recommended index, verdict ≤44}."""
+        slide = self.new_slide(self.page_bg(item))
+        y = self.header(slide, item['title'], item.get('kicker'))
+        line_col = self.s.get('line', 'D9D9D9')
+        qy = y + Inches(0.08)
+        add_text(slide, MARGIN, qy + Inches(0.03), Inches(0.95), Inches(0.3),
+                 [{'text': '要拍板', 'size': 11, 'bold': True,
+                   'color': self.s['accent'], 'font': self.s['body_font'],
+                   'ea': self.s.get('ea_font'), 'spc': 3}])
+        qbox = add_text(slide, MARGIN + Inches(1.05), qy, Inches(10.4),
+                        Inches(0.4),
+                        [{'text': item.get('question', ''), 'size': 15.5,
+                          'bold': True, 'color': self.s['ink'],
+                          'font': self.s['title_font'],
+                          'ea': self.s.get('ea_font')}])
+        self.anim_step(qbox, dur=0.5, delay=0.1)
+        add_rect(slide, MARGIN, Inches(2.58), Inches(11.49), Pt(0.9),
+                 line_col)
+        opts = item.get('options', [])[:3]
+        n = max(len(opts), 1)
+        hl = item.get('highlight')
+        gap = Inches(0.55)
+        col_w = (Inches(11.49) - gap * (n - 1)) / n
+        oy = Inches(2.82)
+        for i, opt in enumerate(opts):
+            x = MARGIN + (col_w + gap) * i
+            if i:
+                div = add_rect(slide, x - gap / 2, oy, Pt(0.9),
+                               Inches(2.55), line_col)
+                self.anim_step(div, effect='fade', dur=0.4, delay=0.1)
+            rec = (i == hl)
+            runs = [{'text': opt.get('name', ''), 'size': 17, 'bold': True,
+                     'color': self.s['accent'] if rec else self.s['ink'],
+                     'font': self.s['title_font'],
+                     'ea': self.s.get('ea_font')}]
+            if rec:
+                runs.append({'text': '  推荐', 'size': 11, 'bold': True,
+                             'color': self.s['accent'],
+                             'font': self.s['body_font'],
+                             'ea': self.s.get('ea_font'), 'spc': 3})
+            nbox = add_text(slide, x, oy, col_w, Inches(0.4),
+                            [{'runs': runs, 'size': 17,
+                              'color': self.s['ink'],
+                              'font': self.s['title_font'],
+                              'ea': self.s.get('ea_font')}])
+            rule = add_rect(slide, x, oy + Inches(0.46), Inches(0.5),
+                            Inches(0.05),
+                            self.s['accent'] if rec else line_col)
+            tcol = self.s['ink'] if rec else self.s['muted']
+            lines = []
+            for lab, key in (('收益', 'gain'), ('代价', 'cost')):
+                lines.append({'text': lab, 'size': 11, 'bold': True,
+                              'color': self.s['muted'],
+                              'font': self.s['body_font'],
+                              'ea': self.s.get('ea_font'), 'spc': 3,
+                              'space_before': 10 if lab == '代价' else 0,
+                              'space_after': 3})
+                lines.append({'text': opt.get(key, ''), 'size': 13.5,
+                              'color': tcol, 'font': self.s['body_font'],
+                              'ea': self.s.get('ea_font'),
+                              'line_spacing': 1.25, 'space_after': 0})
+            obox = add_text(slide, x, oy + Inches(0.66), col_w,
+                            Inches(1.95), lines)
+            self.anim_step(nbox, rule, obox, dur=0.5, delay=0.1)
+        vy = Inches(5.62)
+        add_rect(slide, MARGIN, vy, Inches(11.49), Pt(0.9), line_col)
+        add_rect(slide, MARGIN, vy + Inches(0.22), Inches(0.5),
+                 Inches(0.055), self.s['accent'])
+        add_text(slide, MARGIN, vy + Inches(0.36), Inches(3), Inches(0.3),
+                 [{'text': '推荐与代价', 'size': 11, 'bold': True,
+                   'color': self.s['accent'], 'font': self.s['body_font'],
+                   'ea': self.s.get('ea_font'), 'spc': 3}])
+        vbox = add_text(slide, MARGIN, vy + Inches(0.68), Inches(11.49),
+                        Inches(0.4),
+                        [{'text': item.get('verdict', ''), 'size': 15.5,
+                          'bold': True, 'color': self.s['ink'],
+                          'font': self.s['body_font'],
+                          'ea': self.s.get('ea_font'),
+                          'line_spacing': 1.15}])
+        self.anim_step(vbox, dur=0.5, delay=0.15)
+        self.footer(slide)
+        self.notes(slide, item)
+
+    def lay_risk(self, item):
+        """Risk / mitigation page: each risk on one row — name,
+        probability, impact, mitigation, owner — split by hairlines,
+        no fills, no traffic-light colors (red/amber/green would be
+        three new hues and a colorblind trap; level is carried by a
+        dot scale and the word itself). Probability/impact are
+        高/中/低, drawn as ●●●/●●○/●○○ in ink over line color with
+        the word beneath. highlight marks the story risk (name in
+        accent); every risk needs a mitigation (lint P0 without one)
+        and should name an owner (P1 without — an unowned risk is a
+        worry, not a plan).
+        item: {title, kicker, risks: [{name ≤16,
+        probability: 高|中|低, impact: 高|中|低,
+        mitigation ≤40, owner ≤8}] (3-5), highlight?, takeaway?}."""
+        slide = self.new_slide(self.page_bg(item))
+        y = self.header(slide, item['title'], item.get('kicker'))
+        line_col = self.s.get('line', 'D9D9D9')
+        cols = [('风险', MARGIN, Inches(3.05), PP_ALIGN.LEFT),
+                ('概率', Inches(4.22), Inches(0.9), PP_ALIGN.CENTER),
+                ('影响', Inches(5.32), Inches(0.9), PP_ALIGN.CENTER),
+                ('应对', Inches(6.52), Inches(4.15), PP_ALIGN.LEFT),
+                ('责任人', Inches(10.97), Inches(1.44), PP_ALIGN.LEFT)]
+        hy = y + Inches(0.12)
+        for lab, x, w, al in cols:
+            add_text(slide, x, hy, w, Inches(0.3),
+                     [{'text': lab, 'size': 11, 'bold': True,
+                       'color': self.s['muted'],
+                       'font': self.s['body_font'],
+                       'ea': self.s.get('ea_font'), 'spc': 3,
+                       'align': al}], align=al)
+        add_rect(slide, MARGIN, hy + Inches(0.38), Inches(11.49),
+                 Pt(0.9), line_col)
+        risks = item.get('risks', [])[:5]
+        n = max(len(risks), 1)
+        top = hy + Inches(0.52)
+        bottom = Inches(6.08) if item.get('takeaway') else Inches(6.75)
+        row_h = min(Inches(0.98), (bottom - top) / n)
+        ry0 = top + ((bottom - top) - row_h * n) / 2
+        hl = item.get('highlight')
+        dots = {'高': 3, '中': 2, '低': 1}
+        for i, r in enumerate(risks):
+            ry = ry0 + row_h * i
+            if i:
+                add_rect(slide, MARGIN, ry, Inches(11.49), Pt(0.9),
+                         line_col)
+            story = (i == hl)
+            nbox = add_text(slide, MARGIN, ry + Inches(0.14),
+                            Inches(3.05), row_h - Inches(0.2),
+                            [{'text': r.get('name', ''), 'size': 14.5,
+                              'bold': True,
+                              'color': (self.s['accent'] if story
+                                        else self.s['ink']),
+                              'font': self.s['title_font'],
+                              'ea': self.s.get('ea_font'),
+                              'line_spacing': 1.15}])
+            targets = [nbox]
+            for key, x in (('probability', Inches(4.22)),
+                           ('impact', Inches(5.32))):
+                lv = r.get(key, '')
+                filled = dots.get(lv, 0)
+                runs = []
+                if filled:
+                    runs.append({'text': '●' * filled, 'size': 10,
+                                 'color': self.s['ink'],
+                                 'font': self.s['body_font'],
+                                 'ea': self.s.get('ea_font')})
+                if filled < 3:
+                    runs.append({'text': '○' * (3 - filled), 'size': 10,
+                                 'color': line_col,
+                                 'font': self.s['body_font'],
+                                 'ea': self.s.get('ea_font')})
+                dbox = add_text(slide, x, ry + Inches(0.12), Inches(0.9),
+                                Inches(0.55),
+                                [{'runs': runs, 'size': 10,
+                                  'color': self.s['ink'],
+                                  'font': self.s['body_font'],
+                                  'ea': self.s.get('ea_font'),
+                                  'align': PP_ALIGN.CENTER,
+                                  'space_after': 1},
+                                 {'text': lv, 'size': 11,
+                                  'bold': lv == '高',
+                                  'color': (self.s['ink'] if lv != '低'
+                                            else self.s['muted']),
+                                  'font': self.s['body_font'],
+                                  'ea': self.s.get('ea_font'),
+                                  'align': PP_ALIGN.CENTER}],
+                                align=PP_ALIGN.CENTER)
+                targets.append(dbox)
+            mbox = add_text(slide, Inches(6.52), ry + Inches(0.14),
+                            Inches(4.15), row_h - Inches(0.2),
+                            [{'text': r.get('mitigation', ''),
+                              'size': 13, 'color': self.s['ink'],
+                              'font': self.s['body_font'],
+                              'ea': self.s.get('ea_font'),
+                              'line_spacing': 1.2}])
+            obox = add_text(slide, Inches(10.97), ry + Inches(0.14),
+                            Inches(1.44), Inches(0.35),
+                            [{'text': r.get('owner', ''), 'size': 13,
+                              'color': self.s['muted'],
+                              'font': self.s['body_font'],
+                              'ea': self.s.get('ea_font')}])
+            targets += [mbox, obox]
+            self.anim_step(*targets, dur=0.5, delay=0.1)
+        if item.get('takeaway'):
+            self._takeaway(slide, item['takeaway'])
+        self.footer(slide)
+        self.notes(slide, item)
+
     def lay_appendix(self, item):
         """Appendix divider: the door into the back matter. Same open
         composition as a section page but on the page ground (the appendix
@@ -4592,6 +4796,7 @@ class Deck:
                     'image-full': self.lay_image_full, 'figure': self.lay_figure,
                     'statement': self.lay_statement,
                     'exec-summary': self.lay_exec_summary,
+                    'decision': self.lay_decision, 'risk': self.lay_risk,
                     'appendix': self.lay_appendix,
                     'closing': self.lay_closing}
         # appendix numbering (A-1, A-2… in deck order): assigned up front

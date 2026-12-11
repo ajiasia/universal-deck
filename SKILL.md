@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.45.0
+version: 1.46.0
 license: MIT
 ---
 
@@ -128,6 +128,8 @@ license: MIT
     {"layout": "org",     "title": "结论句", "root": {"name": "…", "role": "…", "photo": "assets/x.jpg"}, "groups": [{"label": "运营", "leader": {"name": "…", "role": "…"}, "members": [{"name": "…", "role": "…"}]}], "highlight": 0, "takeaway": "…"},
     {"layout": "logo-wall", "title": "结论句", "logos": [{"name": "客户名", "image": "assets/logo.png", "note": "行业"}, "只有名字也行"], "highlight": 0, "takeaway": "…"},
     {"layout": "exec-summary", "title": "结论句", "kicker": "执行摘要", "supports": [{"heading": "…", "evidence": "…"}], "actions": ["…"], "source": "…"},
+    {"layout": "decision", "title": "结论句", "kicker": "决策", "question": "要拍板的问题", "options": [{"name": "…", "gain": "收益", "cost": "代价"}], "highlight": 1, "verdict": "推荐与接受的代价"},
+    {"layout": "risk", "title": "结论句", "kicker": "风险", "risks": [{"name": "…", "probability": "高|中|低", "impact": "高|中|低", "mitigation": "应对", "owner": "责任人"}], "highlight": 0, "takeaway": "…"},
     {"layout": "appendix", "title": "附录：…", "kicker": "附录", "subtitle": "…", "items": [{"title": "…", "desc": "…"}]},
     {"layout": "closing", "title": "…", "points": ["…", "…", "…"]}
   ]
@@ -202,7 +204,13 @@ assets.json 出处门禁；有图没图混排报 P1、同一家出现两次报 P
 highlight 只许 0–（家数−1）；
 exec-summary 结论（title）≤28 字、支撑 2–4 条（3 条为标准，2 或 4 条报 P1）、
 支撑标题 ≤12 字、支撑证据 ≤28 字、动作 1–2 条、每条 ≤28 字，每本 deck
-至多 1 页 exec-summary（多一页报 P1）；appendix 分节页目录 1–8 项、项标题
+至多 1 页 exec-summary（多一页报 P1）；decision 要拍板的问题
+（question）必填 ≤32 字、选项 2–3 个（每项 name ≤10 字、gain 与 cost
+都必填且各 ≤28 字——没有代价的选项是推销）、highlight 必填指推荐项、
+verdict（推荐与接受的代价）必填 ≤44 字；risk 风险 3–5 条（每条 name
+≤16 字、probability/impact 只许高/中/低、mitigation 必填 ≤40 字、
+owner ≤8 字且缺失报 P1），highlight 指故事风险，全部高概率高影响报
+P1；appendix 分节页目录 1–8 项、项标题
 ≤28 字、说明 ≤40 字；附录页（`"appendix": true`）容量分流：table ≤12 行、
 bullets ≤8 条、two-col 每栏 ≤7 条（正文页仍是 7 行 / 6 条 / 5 条，分流只针
 对附录页，正文阈值不动），附录 data/table 页缺 source 报 P0；
@@ -458,6 +466,23 @@ P1，3 条是标准）；每本 deck 至多 1 页，只放 deck 开头（封面�
 statement/kpi 的分工：statement 是一句宣言（巨字 + 一句话，没有支撑与
 动作）；kpi 是数字阵（几个数字并排、没有论证）；exec-summary 是结论 +
 支撑 + 动作的一页总览——三者都是"一页讲清"，讲清的东西不一样。
+要当场拍板用 `"layout": "decision"`：顶部「要拍板」+ 问题（`question`
+≤32 字），2–3 个选项并列成列、竖直发丝线分隔（开放构图，不画卡片），
+每项写清收益（`gain`）与代价（`cost`）——没有代价的选项是推销，
+lint 直接拦；`highlight` 必填指推荐项（推荐项留 accent +「推荐」标、
+正文 ink，其余选项退灰——不推荐的也摆在台面上，代价不藏），底部
+「推荐与代价」+ `verdict` 一句说清推荐什么、接受什么代价，与
+exec-summary 的建议动作呼应（摘要里提的 ask，决策页落成拍板）。
+风险面用 `"layout": "risk"`：3–5 条风险逐行排开（风险 / 概率 /
+影响 / 应对 / 责任人，行间发丝线，不填底色），概率与影响只许
+高/中/低三档，画成圆点刻度 + 字（不用红黄绿——三只新色相加色盲
+陷阱，也不用数字打分装精确）；每条必须有应对（`mitigation`，缺了
+报 P0——只报忧不给方是焦虑贩卖），责任人（`owner`）缺失报 P1；
+`highlight` 指故事风险（名字留 accent）；全部高概率高影响报 P1
+（全是最高优先级等于没有优先级）。与 matrix/two-col 的分工：matrix
+是四象限归类、two-col 是两组平权对照，decision 是要出结论的拍板页；
+与 table 的分工：风险登记册（六条以上、要查阅）进附录 table，
+risk 页只讲当下最要紧的几条。
 附录用 `"layout": "appendix"` 分节页 + 内容页 `"appendix": true` 标记：
 分节页是标题 + 一句说明 + 附录目录列表（`items`，每项 `{title ≤28 字,
 desc? ≤40 字}`，builder 自动编号 A-1、A-2…，与附录页自身的编号一致）；
@@ -539,6 +564,8 @@ Tabler 单线、单色随风格变。
 | 一张图 + 解读 | `image` | 图是证据，文字只做解读，caption 写清图中具体所指；可 mask 成自由形状；选图见 METHOD「配图方向」 |
 | 一个词 / 数字 / 年份就是全部主张 | `statement` | 巨字承重页：转折、宣言、目标页专用 |
 | 整本 deck 的结论 + 支撑 + 动作（一页总览，放最前面） | `exec-summary` | 结论句 30pt 置顶、三条支撑（短标题 + 一句证据）编号排开、底部 accent 短杠引出 1–2 条动作；每本 deck 至多 1 页；不是目录、不是 statement（statement 是一句宣言，exec-summary 是结论 + 证据 + 动作） |
+| 要当场拍板（问题 + 选项对比 + 推荐） | `decision` | 「要拍板」问题置顶、2–3 个选项并列（每项收益与代价都写，缺代价报 P0）、highlight 必填指推荐项、底部 verdict 说清接受的代价；不推荐的选项也摆台面，不藏代价 |
+| 风险面（风险、概率/影响、应对、责任人） | `risk` | 3–5 条逐行、概率影响只许高/中/低（圆点刻度 + 字，不用红黄绿不用打分）、应对必填、责任人缺失报 P1、highlight 只讲一条；六条以上登记册进附录 table |
 | 附录分节 / 备份数据（备查，不进演讲） | `appendix` 分节页 + `"appendix": true` | 分节页列附录目录（自动编号 A-1…）；附录页脚标 A-N、正文页脚写「详见附录 A-N」；附录 table 可到 12 行、bullets 可到 8 条，但仍须带 source；附录不进 ghost 主标题链 |
 | 章节转场 / 情绪页 | `image-full` / `section`（`variant: giant\|quiet`） | 全幅图或色场，给观众换气；长 deck 章节同选一个变体押韵 |
 | 封面 / 目录构图 | `cover`（`variant: giant\|quiet\|image`）/ `agenda`（`variant: columns\|giant`） | 巨字封面配短标题、图型封面照片在右缘、5–7 条目录双列、≤4 条目录大字行 |
@@ -736,7 +763,7 @@ python3 engine/render_regression.py                    # 全量渲染回归：�
 - 有没有「赋能 / 颠覆 / 综上所述 / 值得一提的是」？lint P1 有词表，逐条改掉。
 - 数字格式有没有混排：百分比小数位、金额单位（万 / 万元）、千分位、负数写法，同一类数字两种写法会被 lint P1 报出（见 METHOD「数字格式」），统一其中一种再交。
 - 中西文混排有没有露怯：半角标点贴中文（增长,复购）、中文与英文/数字粘连（用PPT汇报、共128家）、直引号、-- 代替破折号，lint P1 会报（见 METHOD「中西文混排」）；渲染图上另看行首有没有落，。）」这类标点（避头尾 lint 查不到）。
-- 图表选型对不对：类别比较用柱状、时序用折线、占比构成用 waffle（一格=1%，2–5 份）、前后对比与排名易位用 slope、两期位移大小用 dumbbell、单组排名座次用 lollipop（2–12 类、细梗 + 圆点、行按值排）、两轴定位与聚类用 scatter（3–12 个点、系列就是两条轴、第 3 条做气泡大小、象限线只画在有意义的阈值上）、量与率同页用 combo（柱 = 量左轴从 0 起、线 = 率右轴可不起 0、两轴都标名带单位、线点逐点直标、highlight 只讲一个时点）、多主体各自走势并排比用 small-multiples（2–6 面板 × 3–8 共享类目、全图一个共同尺度、面板绝不各自缩放、面板名 + 末值直标、highlight 只讲一个面板）、守恒总量的流向分配用 sankey（nodes 3–10 个 2–3 列、flows 2–12 条只许相邻列、带宽 ∝ 流量、节点直标名与总量、中间节点流入=流出 lint 验算、highlight 只讲一条流）、起止总量之间的增减桥用 waterfall（账必须平）、跨组比构成用 composition（一根条一组、每行合计 100，2–5 份 × 1–3 行）、单组构成 + 圆心故事数字用 donut（2–5 份、highlight 必填）、KPI 进度用 kpi 的 progress（bar 并排比、ring 单项强调，环不是仪表盘）、同一事物改造前后对比用 before-after（发丝竖线分两半、before 退灰、中央可放变化标记）、组织架构与团队页用 org（root 可省、2–5 组并列、正交发丝线连接不画卡片、照片只给 root 与负责人、成员名录一行一人、highlight 只讲一条线）、客户/伙伴背书用 logo-wall（4–12 家、logo 引擎统一单色化不带品牌色、行间发丝线不画卡片盒、无文件用 wordmark、highlight 只讲一家）、两轴四象限用 matrix（禁卡片阵列）、里程碑时间轴用 timeline（3–6 个节点，单轴 + 上下交错标签，不画卡片）、项目排期用 gantt（3–8 个任务、条长 ∝ 工期、依赖只许 finish-to-start、今日线 muted 虚线、开始 = 结束是里程碑菱形）、行列都是数字、要一眼看到高低时用 table + heat（同色相单调刻度、数字墨字、逐列归一、红绿双色禁）、KPI 用 kpi 版式不用仪表盘；整本总览用 exec-summary（结论 + 三条支撑 + 动作，只放 deck 开头、至多 1 页），备查数据进附录（分节页 + `"appendix": true`，正文用 `see_appendix` 指过去）；实心饼图仍禁。
+- 图表选型对不对：类别比较用柱状、时序用折线、占比构成用 waffle（一格=1%，2–5 份）、前后对比与排名易位用 slope、两期位移大小用 dumbbell、单组排名座次用 lollipop（2–12 类、细梗 + 圆点、行按值排）、两轴定位与聚类用 scatter（3–12 个点、系列就是两条轴、第 3 条做气泡大小、象限线只画在有意义的阈值上）、量与率同页用 combo（柱 = 量左轴从 0 起、线 = 率右轴可不起 0、两轴都标名带单位、线点逐点直标、highlight 只讲一个时点）、多主体各自走势并排比用 small-multiples（2–6 面板 × 3–8 共享类目、全图一个共同尺度、面板绝不各自缩放、面板名 + 末值直标、highlight 只讲一个面板）、守恒总量的流向分配用 sankey（nodes 3–10 个 2–3 列、flows 2–12 条只许相邻列、带宽 ∝ 流量、节点直标名与总量、中间节点流入=流出 lint 验算、highlight 只讲一条流）、起止总量之间的增减桥用 waterfall（账必须平）、跨组比构成用 composition（一根条一组、每行合计 100，2–5 份 × 1–3 行）、单组构成 + 圆心故事数字用 donut（2–5 份、highlight 必填）、KPI 进度用 kpi 的 progress（bar 并排比、ring 单项强调，环不是仪表盘）、同一事物改造前后对比用 before-after（发丝竖线分两半、before 退灰、中央可放变化标记）、组织架构与团队页用 org（root 可省、2–5 组并列、正交发丝线连接不画卡片、照片只给 root 与负责人、成员名录一行一人、highlight 只讲一条线）、客户/伙伴背书用 logo-wall（4–12 家、logo 引擎统一单色化不带品牌色、行间发丝线不画卡片盒、无文件用 wordmark、highlight 只讲一家）、两轴四象限用 matrix（禁卡片阵列）、里程碑时间轴用 timeline（3–6 个节点，单轴 + 上下交错标签，不画卡片）、项目排期用 gantt（3–8 个任务、条长 ∝ 工期、依赖只许 finish-to-start、今日线 muted 虚线、开始 = 结束是里程碑菱形）、行列都是数字、要一眼看到高低时用 table + heat（同色相单调刻度、数字墨字、逐列归一、红绿双色禁）、KPI 用 kpi 版式不用仪表盘；整本总览用 exec-summary（结论 + 三条支撑 + 动作，只放 deck 开头、至多 1 页），要拍板用 decision（问题 + 2–3 选项各写收益与代价、highlight 必填指推荐、verdict 说清接受的代价），风险面用 risk（3–5 条、概率影响只许高/中/低圆点刻度、应对必填、责任人缺失报 P1），备查数据进附录（分节页 + `"appendix": true`，正文用 `see_appendix` 指过去）；实心饼图仍禁。
 - 每页有没有讲稿备注？没有的页，讲的人会卡住 — 补上（目的/要点/转场各一句）。
 
 方法论细节（网格、字号下限、图表选型表、逐页自检表）在 METHOD.md。

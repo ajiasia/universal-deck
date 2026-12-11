@@ -61,6 +61,10 @@ CAPACITY = {  # layout -> hard limits (borrowed mechanism: capacity declared per
     'statement': {'title': 40, 'big': 8, 'body': 110},
     'exec-summary': {'title': 28, 'supports': 4, 'heading': 12,
                      'evidence': 28, 'actions': 2, 'action': 28},
+    'decision': {'title': 56, 'question': 32, 'options': 3, 'name': 10,
+                 'gain': 28, 'cost': 28, 'verdict': 44},
+    'risk':     {'title': 56, 'risks': 5, 'name': 16, 'mitigation': 40,
+                 'owner': 8},
     'appendix': {'title': 56, 'items': 8, 'item': 28, 'desc': 40},
     'closing': {'title': 50, 'points': 4, 'point': 50},
 }
@@ -1972,6 +1976,119 @@ def lint(project, style_name):
                     p0.append(f"{tag}: action {ai} "
                               f"{len(str(a))} chars > capacity {cap['action']}: "
                               f"{str(a)[:20]}…")
+        if lay == 'decision':
+            # decision: the ruling page — question, 2-3 options each
+            # with a gain AND a cost, one recommended (highlight,
+            # required: no recommendation is a menu, not a decision),
+            # and a verdict naming the price accepted. An option
+            # without a cost is a sales pitch, so gain/cost are P0.
+            if not s.get('question'):
+                p0.append(f"{tag}: decision without a question — state "
+                          f"what is to be decided, or the options float")
+            elif len(str(s['question'])) > cap['question']:
+                p0.append(f"{tag}: question {len(str(s['question']))} "
+                          f"chars > capacity {cap['question']}")
+            opts = s.get('options', [])
+            if not 2 <= len(opts) <= cap['options']:
+                p0.append(f"{tag}: decision takes 2-{cap['options']} "
+                          f"options, got {len(opts)} — one option is an "
+                          f"announcement, four is a catalogue; cut to "
+                          f"the real contenders")
+            names = []
+            for oi, opt in enumerate(opts):
+                if not isinstance(opt, dict) or not opt.get('name'):
+                    p0.append(f"{tag}: option {oi} has no name")
+                    continue
+                names.append(str(opt['name']))
+                if len(str(opt['name'])) > cap['name']:
+                    p0.append(f"{tag}: option {oi} name "
+                              f"{len(str(opt['name']))} chars > "
+                              f"capacity {cap['name']}")
+                for key in ('gain', 'cost'):
+                    if not opt.get(key):
+                        p0.append(f"{tag}: option {oi} "
+                                  f"「{opt['name']}」 has no {key} — "
+                                  f"every option states what it buys "
+                                  f"and what it costs")
+                    elif len(str(opt[key])) > cap[key]:
+                        p0.append(f"{tag}: option {oi} {key} "
+                                  f"{len(str(opt[key]))} chars > "
+                                  f"capacity {cap[key]}: "
+                                  f"{str(opt[key])[:20]}…")
+            if len(set(names)) != len(names):
+                p1.append(f"{tag}: duplicate option names — the same "
+                          f"option twice is padding, not a choice")
+            hl = s.get('highlight')
+            if hl is None:
+                p0.append(f"{tag}: decision without highlight — mark "
+                          f"the recommended option; a decision page "
+                          f"that recommends nothing asks the room to "
+                          f"do the analysis")
+            elif not (isinstance(hl, int) and not isinstance(hl, bool)
+                      and 0 <= hl < len(opts)):
+                p0.append(f"{tag}: decision highlight {hl} outside "
+                          f"the options")
+            if not s.get('verdict'):
+                p0.append(f"{tag}: decision without a verdict — the "
+                          f"bottom line states the recommendation and "
+                          f"the cost being accepted")
+            elif len(str(s['verdict'])) > cap['verdict']:
+                p0.append(f"{tag}: verdict {len(str(s['verdict']))} "
+                          f"chars > capacity {cap['verdict']}")
+        if lay == 'risk':
+            # risk: one row per risk — name, probability, impact,
+            # mitigation, owner. Levels are 高/中/低 only (no numeric
+            # scores: a 5x5 heat grid is false precision, and
+            # red/amber/green is three new hues). A risk without a
+            # mitigation is a worry (P0); without an owner it is
+            # nobody's job (P1).
+            risks = s.get('risks', [])
+            if not 3 <= len(risks) <= cap['risks']:
+                p0.append(f"{tag}: risk takes 3-{cap['risks']} risks, "
+                          f"got {len(risks)} — one or two risks belong "
+                          f"in the takeaway, six is a register for the "
+                          f"appendix")
+            for ri, r in enumerate(risks):
+                if not isinstance(r, dict) or not r.get('name'):
+                    p0.append(f"{tag}: risk {ri} has no name")
+                    continue
+                if len(str(r['name'])) > cap['name']:
+                    p0.append(f"{tag}: risk {ri} name "
+                              f"{len(str(r['name']))} chars > "
+                              f"capacity {cap['name']}")
+                for key in ('probability', 'impact'):
+                    if r.get(key) not in ('高', '中', '低'):
+                        p0.append(f"{tag}: risk {ri} {key} "
+                                  f"{r.get(key)!r} is not 高/中/低 — "
+                                  f"levels are words, not scores")
+                if not r.get('mitigation'):
+                    p0.append(f"{tag}: risk {ri} 「{r['name']}」 has "
+                              f"no mitigation — naming a risk without "
+                              f"the response is a worry, not a plan")
+                elif len(str(r['mitigation'])) > cap['mitigation']:
+                    p0.append(f"{tag}: risk {ri} mitigation "
+                              f"{len(str(r['mitigation']))} chars > "
+                              f"capacity {cap['mitigation']}: "
+                              f"{str(r['mitigation'])[:20]}…")
+                if not r.get('owner'):
+                    p1.append(f"{tag}: risk {ri} 「{r['name']}」 has "
+                              f"no owner — an unowned risk is nobody's "
+                              f"job; name who watches it")
+                elif len(str(r['owner'])) > cap['owner']:
+                    p0.append(f"{tag}: risk {ri} owner "
+                              f"{len(str(r['owner']))} chars > "
+                              f"capacity {cap['owner']}")
+            if risks and all(isinstance(r, dict)
+                             and r.get('probability') == '高'
+                             and r.get('impact') == '高' for r in risks):
+                p1.append(f"{tag}: every risk is 高 probability and 高 "
+                          f"impact — when everything is top priority, "
+                          f"nothing is; re-grade honestly")
+            hl = s.get('highlight')
+            if hl is not None and not (isinstance(hl, int)
+                                       and not isinstance(hl, bool)
+                                       and 0 <= hl < len(risks)):
+                p0.append(f"{tag}: risk highlight {hl} outside the risks")
         if lay == 'appendix':
             # appendix divider: the door into the back matter — it lists
             # the appendix contents (auto-numbered A-1… by the builder, in

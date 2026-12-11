@@ -55,6 +55,8 @@ logo（主版/反白版、放置角、出现页、高度与留白）和禁用色
 | `org` | 组织架构 / 团队页 | root{name, role, photo}（可省，省了是团队页）, groups（2–5 组，每组 label + leader{name, role, photo} + members ≤5 人{name, role}）, highlight, takeaway；照片只给 root 与 leader |
 | `logo-wall` | 客户 / 伙伴 logo 墙 | logos（4–12 家，每家 name 必填 + image 可选 + note 可选；只有名字可写字符串）, highlight, takeaway；logo 图片自动单色化 |
 | `exec-summary` | 执行摘要（一页总览，放 deck 开头） | title（结论句 ≤28 字）, supports（2–4 条、3 条为标准，每条 heading ≤12 字 + evidence ≤28 字）, actions（1–2 条，每条 ≤28 字）, source；每本 deck 至多 1 页 |
+| `decision` | 决策页（当场拍板） | question（要拍板的问题 ≤32 字）, options（2–3 个，每项 name ≤10 字 + gain/cost 各 ≤28 字且都必填）, highlight（必填，指推荐项）, verdict（推荐与接受的代价 ≤44 字） |
+| `risk` | 风险页（风险/应对/责任人） | risks（3–5 条，每条 name ≤16 字 + probability/impact 只许高/中/低 + mitigation ≤40 字必填 + owner ≤8 字）, highlight, takeaway |
 | `appendix` | 附录分节页 | title, subtitle, items（1–8 项，每项 title ≤28 字 + desc ≤40 字）；内容页在该页加 `"appendix": true`（页脚自动编号 A-1…），正文页用 `"see_appendix": "A-1"` 指向附录页 |
 | `table` | 表格页 | table{headers, rows}（≤7 行 × 6 列，附录页 ≤12 行）, source；加 `heat: {columns, scale}` 变热力表（数值列上同色相深浅刻度，缺省逐列归一）, highlight 指故事行 |
 | `kpi` | 关键数字页 | kpis（≤4 个，每个带 source）, takeaway；kpi 项可加 `progress: {pct, kind: bar\|ring, target}` 讲距目标的进度 |
@@ -191,6 +193,12 @@ logo（主版/反白版、放置角、出现页、高度与留白）和禁用色
   `"appendix": true`（页脚自动编号 A-1…，table 可到 12 行、bullets 可到 8 条，
   但仍须带 source），正文页用 `"see_appendix": "A-1"` 在页脚写「详见附录 A-1」，
   引用目标不存在 lint 报 P0；附录不进 ghost 主标题链
+- **决策与风险**：要拍板用 `layout: "decision"`（「要拍板」问题 +
+  2–3 个选项并列，每项收益与代价都写、缺代价会报错；`highlight`
+  必填指推荐项，底部 `verdict` 说清接受的代价）；风险面用
+  `layout: "risk"`（3–5 条逐行，概率/影响只许高/中/低、画成圆点
+  刻度不用红黄绿，应对必填，责任人缺失会警告；六条以上登记册
+  进附录表格）
 - **密度节奏**：`engine/ghost.py` 末尾附每页密度曲线（呼吸/中/高三档），
   连续 3 页以上高密度、正文没有呼吸页会提示——拆页或在转折处插巨字/
   章节页；建议级不是门禁，附录页不计节奏
