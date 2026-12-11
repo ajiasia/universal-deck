@@ -373,5 +373,110 @@
   "display": "38%",
   "source": "2026 年区域经营月报，华中复购率，2026 年均值",
   "value": 38
+ },
+ "sm_east_q1": {
+  "display": "44",
+  "source": "门店系统季度台账，华东单店月均营收，1 季度，万元",
+  "value": 44
+ },
+ "sm_east_q2": {
+  "display": "45",
+  "source": "门店系统季度台账，华东单店月均营收，2 季度，万元",
+  "value": 45
+ },
+ "sm_east_q3": {
+  "display": "47",
+  "source": "门店系统季度台账，华东单店月均营收，3 季度，万元",
+  "value": 47
+ },
+ "sm_east_q4": {
+  "display": "48",
+  "source": "门店系统季度台账，华东单店月均营收，4 季度，万元",
+  "value": 48
+ },
+ "sm_south_q1": {
+  "display": "38",
+  "source": "门店系统季度台账，华南单店月均营收，1 季度，万元",
+  "value": 38
+ },
+ "sm_south_q2": {
+  "display": "39",
+  "source": "门店系统季度台账，华南单店月均营收，2 季度，万元",
+  "value": 39
+ },
+ "sm_south_q3": {
+  "display": "40",
+  "source": "门店系统季度台账，华南单店月均营收，3 季度，万元",
+  "value": 40
+ },
+ "sm_south_q4": {
+  "display": "41",
+  "source": "门店系统季度台账，华南单店月均营收，4 季度，万元",
+  "value": 41
+ },
+ "sm_southwest_q1": {
+  "display": "26",
+  "source": "门店系统季度台账，西南单店月均营收，1 季度，万元",
+  "value": 26
+ },
+ "sm_southwest_q2": {
+  "display": "28",
+  "source": "门店系统季度台账，西南单店月均营收，2 季度，万元",
+  "value": 28
+ },
+ "sm_southwest_q3": {
+  "display": "30",
+  "source": "门店系统季度台账，西南单店月均营收，3 季度，万元",
+  "value": 30
+ },
+ "sm_southwest_q4": {
+  "display": "32",
+  "source": "门店系统季度台账，西南单店月均营收，4 季度，万元",
+  "value": 32
+ },
+ "sm_north_q1": {
+  "display": "34",
+  "source": "门店系统季度台账，华北单店月均营收，1 季度，万元",
+  "value": 34
+ },
+ "sm_north_q2": {
+  "display": "35",
+  "source": "门店系统季度台账，华北单店月均营收，2 季度，万元",
+  "value": 35
+ },
+ "sm_north_q3": {
+  "display": "35",
+  "source": "门店系统季度台账，华北单店月均营收，3 季度，万元",
+  "value": 35
+ },
+ "sm_north_q4": {
+  "display": "36",
+  "source": "门店系统季度台账，华北单店月均营收，4 季度，万元",
+  "value": 36
+ },
+ "sm_central_q1": {
+  "display": "31",
+  "source": "门店系统季度台账，华中单店月均营收，1 季度，万元",
+  "value": 31
+ },
+ "sm_central_q2": {
+  "display": "32",
+  "source": "门店系统季度台账，华中单店月均营收，2 季度，万元",
+  "value": 32
+ },
+ "sm_central_q3": {
+  "display": "33",
+  "source": "门店系统季度台账，华中单店月均营收，3 季度，万元",
+  "value": 33
+ },
+ "sm_central_q4": {
+  "display": "34",
+  "source": "门店系统季度台账，华中单店月均营收，4 季度，万元",
+  "value": 34
+ },
+ "sm_north_delta": {
+  "display": "2",
+  "source": "门店系统季度台账，华北单店月均营收四季度增量，万元",
+  "value": 2
  }
 }

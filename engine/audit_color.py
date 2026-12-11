@@ -157,6 +157,7 @@ CVD_LABEL_COVER = {
     'lollipop': ('full', '每行直标值、行按值排，颜色不担身份——直标兜底'),
     'scatter': ('full', '每点直标名——直标兜底'),
     'combo': ('full', '柱线形态不同，线点逐点直标值——直标兜底'),
+    'small-multiples': ('full', '每面板直标名+末值，身份靠位置与面板名——直标兜底'),
     'bar': ('none', '系列身份只靠图例色块——加 highlight 或减系列数'),
     'hbar': ('none', '系列身份只靠图例色块——加 highlight 或减系列数'),
     'line': ('none', '系列身份只靠图例色块——加 highlight 或减系列数'),
@@ -284,6 +285,13 @@ def chart_colors(chart, style):
         return ['点'] if hl is None else ['故事点', '其他点'], cols
     if typ == 'combo':
         return ['故事柱/线', '其他柱'], [accent, gray]
+    if typ == 'small-multiples':
+        # Panels are ink without a highlight (identity is position +
+        # panel name, never a categorical color); with one, the story
+        # panel is accent against the grayed rest — one pair to check.
+        if hl is not None and 0 <= hl < len(sers):
+            return hl_roles([str(s.get('name', '')) for s in sers], hl)
+        return ['面板'], [style['ink']]
     # native bar / hbar / line: one color per series from the palette.
     names = [str(s.get('name', '')) for s in sers]
     if hl is not None:

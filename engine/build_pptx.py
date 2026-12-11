@@ -1550,7 +1550,7 @@ class Deck:
 
     def _data_tail(self, slide, item):
         """Shared tail for shape-drawn data pages (funnel, waffle, slope, dumbbell,
-        waterfall, composition, donut, lollipop, scatter, combo): side reading, source line, footer, notes."""
+        waterfall, composition, donut, lollipop, small-multiples, scatter, combo): side reading, source line, footer, notes."""
         side = item.get('side') or item.get('takeaway')
         if side:
             sbox = add_text(slide, Inches(9.35), self._data_y + Inches(0.3),
@@ -2069,6 +2069,151 @@ class Deck:
                      [{'text': f"{num(v)}{unit}", 'size': 10, 'color': self.s['muted'],
                        'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
                        'align': al}], align=al)
+
+    def _small_multiples(self, slide, item, y):
+        """Small multiples: one mini panel per entity on ONE shared
+        scale — the compare-trajectories chart (several subjects each
+        running the same categories, read side by side: who climbs,
+        who is flat, who ends where). Categories are the shared x
+        axis, series are the panels (name = panel name, values aligned
+        to categories), so the data pipeline's data_ref binding and
+        the facts probe apply unchanged. "kind": "bar" (default, a
+        small column set per panel) or "line" (one polyline + dots).
+        The shared scale is the whole point and is stated once, top
+        left ("共同尺度 0–50 万元"); panels never rescale to their
+        own range — a panel that looks flat IS flat. Category labels
+        print once, under the last row. Panels are separated by
+        whitespace only: no card boxes, no panel fills (open
+        composition). Each panel carries its name and its END value
+        (the landing point is what trajectories are compared by;
+        per-bar labels would be noise at this size). With
+        "highlight": i the story panel keeps the accent (marks +
+        name + end value) and every other panel goes context gray —
+        the chart-highlight rule, same as bar/funnel/slope; without a
+        highlight every panel is ink (identity lives in position +
+        panel name, never in a categorical color per panel)."""
+        ch = item['chart']
+        cats = [str(c) for c in ch['categories']]
+        sers = ch['series']
+        unit = ch.get('unit', '')
+        kind = ch.get('kind', 'bar')
+        hl = ch.get('highlight')
+        gray_ctx = ('D9D9D9' if _lum(self.s['bg']) >= 0.25
+                    else _mix(self.s['bg'], self.s['ink'], 0.38))
+        line_col = self.s.get('line', 'D9D9D9')
+        all_vals = [float(v) for ser in sers for v in ser['values']]
+        vmax, vmin = max(all_vals), min(all_vals)
+        if vmin >= 0:
+            lo, hi = 0.0, self._nice_ceil(vmax)
+        else:
+            pad = (vmax - vmin) * 0.10 or 1.0
+            lo = self._nice_floor(vmin - pad)
+            hi = 0.0 if vmax <= 0 else self._nice_ceil(vmax + pad)
+        if hi <= lo:
+            hi = lo + 1.0
+        # geometry in plain float inches (y arrives as EMU)
+        y0 = y / 914400.0
+        x0, x1 = 0.92, 9.00  # side reading starts at 9.35 — never overlap
+        n = len(sers)
+        cols = 2 if n in (2, 4) else 3
+        rows = (n + cols - 1) // cols
+        gap_x, gap_y = 0.55, 0.45
+        panel_w = (x1 - x0 - gap_x * (cols - 1)) / cols
+        grid_top = y0 + 0.42
+        grid_bot = y0 + 3.95  # category labels sit below, source at 6.62
+        panel_h = (grid_bot - grid_top - gap_y * (rows - 1)) / rows
+        # the shared scale, stated once
+        add_text(slide, Inches(x0), Inches(y0 + 0.04), Inches(4.0),
+                 Inches(0.3),
+                 [{'text': f"共同尺度 {num(lo)}–{num(hi)}{unit}",
+                   'size': 10.5, 'color': self.s['muted'],
+                   'font': self.s['body_font'], 'ea': self.s.get('ea_font')}])
+        drawn, labels = [], []
+        for i, ser in enumerate(sers):
+            r, c = divmod(i, cols)
+            in_row = min(cols, n - r * cols)
+            # short last row centers (the logo-wall rule)
+            row_x0 = x0 + (cols - in_row) * (panel_w + gap_x) / 2
+            px = row_x0 + c * (panel_w + gap_x)
+            py = grid_top + r * (panel_h + gap_y)
+            vals = [float(v) for v in ser['values']]
+            story = hl is not None and i == hl
+            if hl is not None and not story:
+                mark_col, name_col = gray_ctx, self.s['muted']
+            elif story:
+                mark_col, name_col = self.s['accent'], self.s['accent']
+            else:
+                mark_col, name_col = self.s['ink'], self.s['ink']
+            # panel name (left) + end value (right) on one row
+            labels.append(add_text(
+                slide, Inches(px), Inches(py), Inches(panel_w * 0.62),
+                Inches(0.3),
+                [{'text': str(ser.get('name', '')), 'size': 13,
+                  'bold': True, 'color': name_col,
+                  'font': self.s['title_font'],
+                  'ea': self.s.get('ea_font')}]))
+            labels.append(add_text(
+                slide, Inches(px + panel_w * 0.38), Inches(py),
+                Inches(panel_w * 0.62), Inches(0.3),
+                [{'text': f"{num(vals[-1])}{unit}", 'size': 12,
+                  'bold': story, 'color': name_col,
+                  'font': self.s['body_font'], 'ea': self.s.get('ea_font'),
+                  'align': PP_ALIGN.RIGHT}], align=PP_ALIGN.RIGHT))
+            ptop, pbot = py + 0.40, py + panel_h - 0.04
+
+            def Y(v, ptop=ptop, pbot=pbot):
+                return pbot - (v - lo) / (hi - lo) * (pbot - ptop)
+
+            slot = panel_w / len(cats)
+            centers = [px + slot * (j + 0.5) for j in range(len(cats))]
+            # zero line: the hairline every panel shares
+            drawn.append(add_rect(slide, Inches(px), Inches(Y(0.0)),
+                                  Inches(panel_w), Pt(0.75), line_col))
+            if kind == 'line':
+                pts = [(centers[j], Y(vals[j])) for j in range(len(vals))]
+                for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+                    conn = slide.shapes.add_connector(
+                        MSO_CONNECTOR.STRAIGHT, Inches(ax), Inches(ay),
+                        Inches(bx), Inches(by))
+                    conn.line.color.rgb = C(mark_col)
+                    conn.line.width = Pt(2.5 if story else 1.75)
+                    conn.shadow.inherit = False
+                    drawn.append(conn)
+                for cx, cy in pts:
+                    d = 0.11 if story else 0.09
+                    dot = slide.shapes.add_shape(
+                        MSO_SHAPE.OVAL, Inches(cx - d / 2),
+                        Inches(cy - d / 2), Inches(d), Inches(d))
+                    dot.fill.solid()
+                    dot.fill.fore_color.rgb = C(mark_col)
+                    dot.line.fill.background()
+                    dot.shadow.inherit = False
+                    drawn.append(dot)
+            else:
+                bar_w = min(0.42, slot * 0.58)
+                for j, v in enumerate(vals):
+                    top_v, bot_v = Y(max(v, 0.0)), Y(min(v, 0.0))
+                    if bot_v - top_v < 0.012:  # a zero still shows a tick
+                        top_v = bot_v - 0.012
+                    drawn.append(add_rect(
+                        slide, Inches(centers[j] - bar_w / 2),
+                        Inches(top_v), Inches(bar_w),
+                        Inches(bot_v - top_v), mark_col))
+            if r == rows - 1:
+                # shared category labels, once, under the last row
+                for j, cat in enumerate(cats):
+                    labels.append(add_text(
+                        slide, Inches(centers[j] - slot / 2 - 0.1),
+                        Inches(pbot + 0.07), Inches(slot + 0.2),
+                        Inches(0.28),
+                        [{'text': cat, 'size': 10,
+                          'color': self.s['muted'],
+                          'font': self.s['body_font'],
+                          'ea': self.s.get('ea_font'),
+                          'align': PP_ALIGN.CENTER}],
+                        align=PP_ALIGN.CENTER))
+        self.anim_step(*drawn, effect='fade', dur=0.6, delay=0.1)
+        self.anim_step(*labels, effect='fade', dur=0.4, delay=0.2)
 
     def _scatter(self, slide, item, y):
         """Scatter / bubble chart: the positioning chart — each category
@@ -2975,6 +3120,10 @@ class Deck:
             return
         if ch.get('type') == 'lollipop':
             self._lollipop(slide, item, y)
+            self._data_tail(slide, item)
+            return
+        if ch.get('type') == 'small-multiples':
+            self._small_multiples(slide, item, y)
             self._data_tail(slide, item)
             return
         if ch.get('type') == 'scatter':

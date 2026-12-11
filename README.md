@@ -8,6 +8,9 @@
 
 给 Claude Code / Codex 等编程 agent 用的 skill：agent 只写一份语义源文件
 `deck.json`，引擎把它渲染成 24 种风格，并用 lint 硬门禁逐页检查。
+图表不止柱状/折线：waffle、slope、dumbbell、waterfall、composition、
+donut、lollipop、scatter、combo、小多图（small-multiples，多主体各自
+走势并排比、共同尺度）等图型都按内容选型、原生形状绘制。
 
 ## 为什么又做一个 PPT skill
 

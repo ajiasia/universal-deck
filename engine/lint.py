@@ -1331,6 +1331,68 @@ def lint(project, style_name):
                 if hl is not None and not (isinstance(hl, int) and not isinstance(hl, bool)
                                            and 0 <= hl < len(cats)):
                     p0.append(f"{tag}: lollipop highlight {hl} outside the categories")
+            elif ch.get('type') == 'small-multiples':
+                # small multiples: one mini panel per entity on one
+                # shared scale — its own discipline: categories are
+                # the shared x axis (3-8; two points is a dumbbell's
+                # job, 9+ crowds each mini panel), series are the
+                # panels (2-6; one panel is a bar/line chart, 7+
+                # panels shrink past reading), every panel spans all
+                # categories with numbers, panel names present and
+                # short (they head each panel), kind only bar/line,
+                # and highlight is a PANEL index (the same meaning
+                # as on the native charts)
+                cats = ch.get('categories', [])
+                sers = ch.get('series', [])
+                if not 2 <= len(sers) <= 6:
+                    p0.append(f"{tag}: small-multiples takes 2-6 panels "
+                              f"(series), got {len(sers)} — one panel is "
+                              f"a bar/line chart, 7+ panels shrink past "
+                              f"reading; keep the movers or use a table")
+                if not 3 <= len(cats) <= 8:
+                    p0.append(f"{tag}: small-multiples takes 3-8 shared "
+                              f"categories, got {len(cats)} — two points "
+                              f"is a dumbbell's job, 9+ crowds each panel")
+                for ci, c in enumerate(cats):
+                    if len(str(c)) > 6:
+                        p0.append(f"{tag}: small-multiples category {ci} "
+                                  f"name {len(str(c))} chars > 6 — the "
+                                  f"shared labels sit in narrow panel slots")
+                if ch.get('kind', 'bar') not in ('bar', 'line'):
+                    p0.append(f"{tag}: small-multiples kind "
+                              f"{ch.get('kind')!r} — only 'bar' (default) "
+                              f"or 'line'")
+                if len(str(ch.get('unit', ''))) > 6:
+                    p0.append(f"{tag}: small-multiples unit "
+                              f"'{ch.get('unit')}' longer than 6 chars — "
+                              f"it rides on the shared-scale line and "
+                              f"every panel's end value")
+                for si, ser in enumerate(sers):
+                    vals = ser.get('values', [])
+                    if len(vals) != len(cats):
+                        p0.append(f"{tag}: small-multiples panel {si} "
+                                  f"('{ser.get('name', '')}') has "
+                                  f"{len(vals)} values for {len(cats)} "
+                                  f"categories — every panel runs the "
+                                  f"same shared axis")
+                    for v in vals:
+                        if isinstance(v, bool) or not isinstance(v, (int, float)):
+                            p0.append(f"{tag}: small-multiples value {v!r} "
+                                      f"is not a number")
+                    name = str(ser.get('name', ''))
+                    if not name:
+                        p0.append(f"{tag}: small-multiples panel {si} "
+                                  f"needs a name — the name heads the "
+                                  f"panel, there is no legend")
+                    elif len(name) > 8:
+                        p0.append(f"{tag}: small-multiples panel {si} "
+                                  f"name '{name}' {len(name)} chars > 8 "
+                                  f"— the panel head only fits a short name")
+                hl = ch.get('highlight')
+                if hl is not None and not (isinstance(hl, int) and not isinstance(hl, bool)
+                                           and 0 <= hl < len(sers)):
+                    p0.append(f"{tag}: small-multiples highlight {hl} "
+                              f"outside the panels")
             elif ch.get('type') == 'scatter':
                 # scatter/bubble: the positioning chart — its own
                 # discipline: series are the AXES (2 = scatter, 3 =

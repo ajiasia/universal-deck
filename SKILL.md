@@ -9,7 +9,7 @@ description: |
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.43.0
+version: 1.44.0
 license: MIT
 ---
 
@@ -116,7 +116,7 @@ license: MIT
     {"layout": "timeline", "title": "结论句", "kicker": "路线图", "milestones": [{"date": "2026 Q4", "title": "供应链中台上线", "desc": "三城一仓"}, {"date": "2027 Q1", "title": "会员体系二期", "desc": "复购目标 45%"}], "highlight": 0, "takeaway": "…"},
     {"layout": "gantt", "title": "结论句", "kicker": "计划", "range": {"start": "2026-12-01", "end": "2027-12-31"}, "tasks": [{"name": "供应链中台上线", "start": "2026-12-01", "end": "2026-12-31"}, {"name": "进驻两个新城市", "start": "2027-04-01", "end": "2027-06-30"}], "dependencies": [{"from": 0, "to": 1}], "today": "2026-12-10", "highlight": 1, "takeaway": "…"},
     {"layout": "before-after", "title": "结论句", "kicker": "小店模型", "before": {"label": "改造前", "items": ["…"]}, "after": {"label": "改造后", "items": ["…"]}, "delta": "26 → 17 个月", "highlight": 1, "takeaway": "…"},
-    {"layout": "data",    "title": "结论句", "chart": {"type": "bar|line|hbar|waffle|slope|dumbbell|waterfall|composition|donut|lollipop|scatter|combo", "categories": [], "series": [{"name": "…", "values": []}], "highlight": 0, "labels": false, "annotations": [{"kind": "band|bracket", "from": 0, "to": 2, "text": "…"}, {"kind": "callout", "at": 3, "text": "…", "story": true}]}, "side": "侧栏解读", "source": "数据来源：…"},
+    {"layout": "data",    "title": "结论句", "chart": {"type": "bar|line|hbar|waffle|slope|dumbbell|waterfall|composition|donut|lollipop|scatter|combo|small-multiples", "kind": "bar|line（small-multiples 面板形态，缺省 bar）", "categories": [], "series": [{"name": "…", "values": []}], "highlight": 0, "labels": false, "annotations": [{"kind": "band|bracket", "from": 0, "to": 2, "text": "…"}, {"kind": "callout", "at": 3, "text": "…", "story": true}]}, "side": "侧栏解读", "source": "数据来源：…"},
     {"layout": "data",    "title": "结论句", "chart": {"type": "bar", "data_ref": {"file": "sales", "sheet": "月度", "range": "A1:C7"}, "highlight": 0}, "side": "侧栏解读", "source": "数据来源：…"},
     {"layout": "table",   "title": "结论句", "table": {"headers": [], "rows": [[]], "heat": {"columns": [1], "scale": "column"}}, "highlight": 0, "source": "…"},
     {"layout": "table",   "title": "结论句", "table": {"data_ref": {"file": "sales", "sheet": "区域", "range": "A1:D6"}, "heat": true}, "highlight": 0, "source": "…"},
@@ -168,7 +168,11 @@ scatter 点（categories）3–12 个、系列就是两条轴（只许 2 条 = �
 combo 时点（categories）3–8 个、只许 2 个系列（series[0] 是柱 = 量、
 左轴从 0 起，series[1] 是线 = 率、右轴可不起 0）、柱值须 ≥0、线值
 须是数字、轴名（series 的 name、带单位）≤12 字且必填、类别名 ≤10 字、
-highlight 指时点序号（deck 顺序）；图表标注 annotations ≤3 条（只许
+highlight 指时点序号（deck 顺序）；
+small-multiples 面板（series）2–6 个、共享类目（categories）3–8 个、
+每面板的值须跨全部类目、面板名必填 ≤8 字、类目名 ≤6 字、kind 只许
+bar/line（缺省 bar）、unit ≤6 字、highlight 指面板序号、全图一个共同
+尺度（面板不许各自缩放）；图表标注 annotations ≤3 条（只许
 bar/line/combo/waterfall，band/bracket 文字 ≤12 字、callout ≤20 字、
 callout ≤2 条、band 与 bracket 各自不许重叠、括号至少跨 2 类）；
 matrix 正好 4 个象限（顺序左上/右上/左下/右下）、每象限 ≤5 条、每条 ≤28 字、
@@ -259,6 +263,21 @@ series[0] 是柱 = 量、落左轴（从 0 起，柱子从 0 长出来），seri
 的圆点放大——量与率双升的那月就是主角。两个量纲不同、一个轴会压扁另一个
 时用它；只有一个量要讲时用 bar 或 line，不上双轴；两个率同页、没有量时
 用两条折线，不用它；时点只有 2 个时用 dumbbell/slope，不用它。
+多主体各自走势并排比用 `"type": "small-multiples"`（小多图）：
+categories 是共享横轴（3–8 个类目，各面板同序同义），series 一条一个
+面板（2–6 个，`name` 是面板名、必填 ≤8 字），`"kind": "bar"`（缺省，
+每面板一组竖柱）或 `"line"`（每面板一条折线 + 圆点）。全图一个共同
+尺度——左上角标一次「共同尺度 0–50 万元」，类目标签只在最后一行面板
+下方标一次，面板之间只有留白、不画面板框/底色；每面板标面板名 +
+末值（走势比的是落点，逐柱标值太密）。`"highlight": 面板序号` 把故事
+面板留 accent（柱/线 + 面板名 + 末值），其余面板退灰；无 highlight 时
+全部 ink 单色——面板身份靠位置与面板名，不靠颜色。铁律：面板绝不各自
+缩放（看着平的面板就是真的平，共同尺度才是可比性的来源）。与 slope
+的分工：slope 是 2–4 个时点的位移与易位，线挤在一张图里比角度；小多图
+是每个主体一张小图、比形状与落点，主体多、时点多时用它。与 dumbbell
+的分工：dumbbell 只比两期位移大小；小多图看完整走势。与多系列柱的
+分工：多系列柱在同一类目内比主体，小多图在同一主体内看走势、再横向
+比面板。annotations 不支持小多图，评论写进 side。
 起止总量之间的增减桥用 `"type": "waterfall"`：categories 是步骤（3–8 步，
 首尾是期初/期末总量、中间是带符号的增减），series 只许 1 条，值按
 「首值 + 全部增减 = 末值」对账（lint 直接验算，不平就拦）；总量柱落
@@ -468,6 +487,7 @@ Tabler 单线、单色随风格变。
 | 关键数字 + 距目标的进度（≤4 个） | `kpi` + `progress` | 数值仍是主角，条/环只讲“走到哪了”：并排比进度用 bar（细轨 + accent 填充 + 右端百分比），单项强调时用 ring（环在数字上方、环心放百分比）；环不是仪表盘，不配刻度与指针；同一页尽量只用一种 |
 | 趋势 / 时间序列 | `data`（line） | 设 highlight + 直接标值，只讲一个故事 |
 | 量与率同页（3–8 个时点：柱 = 量左轴、线 = 率右轴） | `data`（combo） | 双轴各有刻度与轴名、线点逐点直标值、柱轴从 0 起；highlight 只讲一个时点，其余柱退灰；只有一个量要讲时用 bar/line，不上双轴 |
+| 多主体各自走势并排比（2–6 个主体 × 3–8 个共享类目） | `data`（small-multiples） | 一主体一面板、全图一个共同尺度（左上标一次）、类目标签只标最后一行、面板名 + 末值直标；highlight 只讲一个面板，其余退灰，无 highlight 全 ink；面板绝不各自缩放，类目须同序同义 |
 | 类别比较 / 占比变化 | `data`（bar） | 同上；类别先按值排序 |
 | 占比构成（2–5 份）/ 单个百分比 | `data`（waffle） | 一格=1%，数格子读构成；highlight 只讲一份，其余留灰；不画饼图 |
 | 前后变化 / 排名易位（2–4 个时点） | `data`（slope） | 两端直标名与值，线条角度即变化；highlight 只讲一个主体，其余退灰 |
@@ -691,7 +711,7 @@ python3 engine/render_regression.py                    # 全量渲染回归：�
 - 有没有「赋能 / 颠覆 / 综上所述 / 值得一提的是」？lint P1 有词表，逐条改掉。
 - 数字格式有没有混排：百分比小数位、金额单位（万 / 万元）、千分位、负数写法，同一类数字两种写法会被 lint P1 报出（见 METHOD「数字格式」），统一其中一种再交。
 - 中西文混排有没有露怯：半角标点贴中文（增长,复购）、中文与英文/数字粘连（用PPT汇报、共128家）、直引号、-- 代替破折号，lint P1 会报（见 METHOD「中西文混排」）；渲染图上另看行首有没有落，。）」这类标点（避头尾 lint 查不到）。
-- 图表选型对不对：类别比较用柱状、时序用折线、占比构成用 waffle（一格=1%，2–5 份）、前后对比与排名易位用 slope、两期位移大小用 dumbbell、单组排名座次用 lollipop（2–12 类、细梗 + 圆点、行按值排）、两轴定位与聚类用 scatter（3–12 个点、系列就是两条轴、第 3 条做气泡大小、象限线只画在有意义的阈值上）、量与率同页用 combo（柱 = 量左轴从 0 起、线 = 率右轴可不起 0、两轴都标名带单位、线点逐点直标、highlight 只讲一个时点）、起止总量之间的增减桥用 waterfall（账必须平）、跨组比构成用 composition（一根条一组、每行合计 100，2–5 份 × 1–3 行）、单组构成 + 圆心故事数字用 donut（2–5 份、highlight 必填）、KPI 进度用 kpi 的 progress（bar 并排比、ring 单项强调，环不是仪表盘）、同一事物改造前后对比用 before-after（发丝竖线分两半、before 退灰、中央可放变化标记）、组织架构与团队页用 org（root 可省、2–5 组并列、正交发丝线连接不画卡片、照片只给 root 与负责人、成员名录一行一人、highlight 只讲一条线）、客户/伙伴背书用 logo-wall（4–12 家、logo 引擎统一单色化不带品牌色、行间发丝线不画卡片盒、无文件用 wordmark、highlight 只讲一家）、两轴四象限用 matrix（禁卡片阵列）、里程碑时间轴用 timeline（3–6 个节点，单轴 + 上下交错标签，不画卡片）、项目排期用 gantt（3–8 个任务、条长 ∝ 工期、依赖只许 finish-to-start、今日线 muted 虚线、开始 = 结束是里程碑菱形）、行列都是数字、要一眼看到高低时用 table + heat（同色相单调刻度、数字墨字、逐列归一、红绿双色禁）、KPI 用 kpi 版式不用仪表盘；整本总览用 exec-summary（结论 + 三条支撑 + 动作，只放 deck 开头、至多 1 页），备查数据进附录（分节页 + `"appendix": true`，正文用 `see_appendix` 指过去）；实心饼图仍禁。
+- 图表选型对不对：类别比较用柱状、时序用折线、占比构成用 waffle（一格=1%，2–5 份）、前后对比与排名易位用 slope、两期位移大小用 dumbbell、单组排名座次用 lollipop（2–12 类、细梗 + 圆点、行按值排）、两轴定位与聚类用 scatter（3–12 个点、系列就是两条轴、第 3 条做气泡大小、象限线只画在有意义的阈值上）、量与率同页用 combo（柱 = 量左轴从 0 起、线 = 率右轴可不起 0、两轴都标名带单位、线点逐点直标、highlight 只讲一个时点）、多主体各自走势并排比用 small-multiples（2–6 面板 × 3–8 共享类目、全图一个共同尺度、面板绝不各自缩放、面板名 + 末值直标、highlight 只讲一个面板）、起止总量之间的增减桥用 waterfall（账必须平）、跨组比构成用 composition（一根条一组、每行合计 100，2–5 份 × 1–3 行）、单组构成 + 圆心故事数字用 donut（2–5 份、highlight 必填）、KPI 进度用 kpi 的 progress（bar 并排比、ring 单项强调，环不是仪表盘）、同一事物改造前后对比用 before-after（发丝竖线分两半、before 退灰、中央可放变化标记）、组织架构与团队页用 org（root 可省、2–5 组并列、正交发丝线连接不画卡片、照片只给 root 与负责人、成员名录一行一人、highlight 只讲一条线）、客户/伙伴背书用 logo-wall（4–12 家、logo 引擎统一单色化不带品牌色、行间发丝线不画卡片盒、无文件用 wordmark、highlight 只讲一家）、两轴四象限用 matrix（禁卡片阵列）、里程碑时间轴用 timeline（3–6 个节点，单轴 + 上下交错标签，不画卡片）、项目排期用 gantt（3–8 个任务、条长 ∝ 工期、依赖只许 finish-to-start、今日线 muted 虚线、开始 = 结束是里程碑菱形）、行列都是数字、要一眼看到高低时用 table + heat（同色相单调刻度、数字墨字、逐列归一、红绿双色禁）、KPI 用 kpi 版式不用仪表盘；整本总览用 exec-summary（结论 + 三条支撑 + 动作，只放 deck 开头、至多 1 页），备查数据进附录（分节页 + `"appendix": true`，正文用 `see_appendix` 指过去）；实心饼图仍禁。
 - 每页有没有讲稿备注？没有的页，讲的人会卡住 — 补上（目的/要点/转场各一句）。
 
 方法论细节（网格、字号下限、图表选型表、逐页自检表）在 METHOD.md。
