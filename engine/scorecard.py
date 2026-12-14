@@ -195,7 +195,7 @@ def main():
     ap.add_argument('--out', help='also write the markdown report here')
     args = ap.parse_args()
     if not (ROOT / 'styles' / args.style / 'style.json').exists():
-        print(f"unknown style {args.style!r} — see styles/ for the 24 names")
+        print(f"unknown style {args.style!r} — see styles/ for the 25 names")
         sys.exit(2)
     card = scorecard(args.project, args.style)
     print(json.dumps(card, ensure_ascii=False, indent=2) if args.json

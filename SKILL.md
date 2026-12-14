@@ -2,14 +2,14 @@
 name: universal-deck
 description: |
   综合型 PPT skill：任意内容（商业汇报、产品发布、融资路演、论文报告、培训、周报）
-  都能做成原生可编辑的 PowerPoint。内容 / 风格 / 版式三层分离，24 种风格
+  都能做成原生可编辑的 PowerPoint。内容 / 风格 / 版式三层分离，25 种风格
   （学术媒介风 + 设计系统风 + 商业咨询风），引擎渲染真文本框、真表格、原生图表，
   lint 硬门禁拦截 AI 味（假数字、占位符、溢出、主题式标题、套话）。
   静态 / 动画双模式：动画模式带页间转场 + 按 MG（motion graphics）规则编排的
   元素入场动画（缓动、交错、图表擦入），静态模式零动画节点，按需选择。
   Use when the user asks to make / beautify / restyle a presentation, slides, deck or PPT,
   for any topic, and wants the result editable in PowerPoint.
-version: 1.52.0
+version: 1.53.0
 license: MIT
 ---
 
@@ -70,12 +70,12 @@ license: MIT
 - [ ] 3b. 登记 assets.json：每张配图写清 source / license（见铁律 7）；没有图先按优先级取图，不许用来源不明的网图；选图按 METHOD「配图方向」——先定职务（证据/氛围/人物/标志），主体进中央裁切安全区，图注写清具体所指
 - [ ] 4. 选风格：按信号自动推荐（见下表）；拿不准就用同 1 页内容出 3 种样张让用户挑
 - [ ] 5. 规划：engine/plan.py 生成 plan.json，容量超限在大纲阶段就换版式
-- [ ] 6. 构建：engine/build_pptx.py 生成 .pptx（可 --gallery 一次出全部 24 种）；
+- [ ] 6. 构建：engine/build_pptx.py 生成 .pptx（可 --gallery 一次出全部 25 种）；
       静态还是动画在这一步定（见「静态还是动画」一节，默认静态）
 - [ ] 7. 门禁：engine/lint.py 全风格跑，P0 清零
 - [ ] 8. 看图自检：转 PDF/PNG 逐页看，溢出、压字、配色翻车就只重排那一页；
       改的是引擎本身（版式/图型/token 逻辑）时另跑全量渲染回归
-      （engine/render_regression.py，示例 deck × 全 24 风格与基线逐页
+      （engine/render_regression.py，示例 deck × 全 25 风格与基线逐页
       像素比对），确认没顺手挪动其他风格的页面，报告里的变化页逐页
       过目后才 --update-baseline；
       另拼一张整册缩略图做眯眼测试——每页主角是否一眼跳出、整册节奏是否
@@ -345,7 +345,7 @@ lollipop 与单系列 bar/hbar 的带符号值（存量排名不开：水平值�
 全同号 lint 报 P1）；combo（柱是量、线是率）、line/composition/donut/
 waffle/scatter/funnel（颜色担身份不担符号）不许开，lint 直接拦。
 语义色对由引擎按页底深浅派生（红恒比绿深约 16 个 L*，浅底/深底各一档，
-全 24 风格对比 ≥3.0），红绿色盲与灰度打印靠明度差 + 带符号直标兜底，
+全 25 风格对比 ≥3.0），红绿色盲与灰度打印靠明度差 + 带符号直标兜底，
 不需要作者选色；惯例只换含义映射、颜色本身不变，全册只许一种惯例
 （混用 lint 报 P1）。highlight 在语义模式下不退灰（退灰会抹掉符号含义）：
 故事步/行/线靠墨色描边（waterfall）、加粗线宽与标签标出，总量保持
@@ -534,7 +534,7 @@ ghost 里附录页不进主标题链，另列「附录」一段。
 复杂图（流程、架构、多轨道时间轴）用 `figure` 版式：SVG 里颜色写 token 占位符
 （`{{ACCENT}}` `{{INK}}` `{{MUTED}}` `{{SURFACE}}` `{{BG}}` `{{LINE}}`
 `{{ACCENT2}}`、字体 `{{FONT}}`/`{{TITLE_FONT}}`），引擎按当前风格替换后
-原生嵌入——同一张图在 24 种风格里自动换色；图内文字 lint 看不见，
+原生嵌入——同一张图在 25 种风格里自动换色；图内文字 lint 看不见，
 图里的数字要自己对 facts 核一遍。选哪种图型、怎么画，先查 METHOD
 「图型目录」（14 种图型的画法与复杂度预算：节点 ≤9、连接 ≤12、
 accent 只给 1–2 个焦点、正交连接）；颜色占位符必须带 `#`
@@ -627,13 +627,14 @@ Tabler 单线、单色随风格变。
 | 奢侈品、品牌发布、庆典 | `noir-gold` | 公认奢华配色·黑金 |
 | 健康养生、高端餐饮、酒店文旅 | `emerald-velvet` | 公认奢华配色·祖母绿金 |
 | 健康、可持续、环保、新消费品牌 | `deep-teal` | 大地色系·深青大地 |
-| 时尚、美妆、家居、消费品牌发布 | `cherry-aqua` | 水蓝 + 樱桃红·樱桃水蓝 |
+| 时尚、美妆、消费品牌发布（冷调） | `cherry-aqua` | 水蓝 + 樱桃红·樱桃水蓝 |
+| 家居、生活方式、婚庆庆典、女性向消费品牌（暖调日间场） | `fuchsia-olive` | 室内双色转译·洋红橄榄（奶油底） |
 | 科技、户外海洋、数据产品（暗场） | `deep-surf` | 深蓝绿 + 水蓝·深海蓝绿 |
 | 酒类、文创 heritage、金融信托 | `burgundy` | 深酒红暗场·勃艮第 |
 | 演出娱乐、香氛美妆、夜间消费、潮流品牌 | `violet-night` | 深紫暗场·深紫夜幕（平涂无渐变） |
 | 艺术展、设计、时尚发布 | `klein-blue` | 克莱因蓝 + 奶油白 |
 
-24 种风格的 token 与硬规则在 `styles/<name>/STYLE.md` + `style.json`。
+25 种风格的 token 与硬规则在 `styles/<name>/STYLE.md` + `style.json`。
 风格 = 一套 token（bg/ink/muted/accent/surface/line/字体，深色另有 surface2 台阶），不是换个配色名字：
 每种风格的 STYLE.md 写明了它区别于其它风格的构图纪律，末尾还有
 「破功条件」一节：这个风格哪些不变量一破就算跑偏，评审时逐项对照
@@ -745,7 +746,7 @@ highlight、facts、assets 共用，只换文字：deck 顶层声明
 
 - 一次构建出两版：`build_pptx.py <project> --style <name>` 出
   `out/<name>.zh.pptx` + `out/<name>.en.pptx`；`--lang zh|en` 只出一版，
-  `--gallery` 是 24 风格 × 两版。引擎自带标签（今日 / 建议动作 / 风险
+  `--gallery` 是 25 风格 × 两版。引擎自带标签（今日 / 建议动作 / 风险
   表头 / 附录页脚 / 备注【目的】等）随语言切换，不用作者操心。
 - 槽位无处不在：标题、要点、图表类别与系列名、表格单元格、KPI 标签与
   target、目录 target（与章节标题同槽，链接两版各自成立）、讲稿备注
@@ -805,7 +806,7 @@ python3 engine/plan.py  <project>                      # 版式规划 + 容量�
 python3 engine/lint.py  <project> --style <name>       # 门禁（P0 必须清零）
 python3 engine/build_pptx.py <project> --style <name>  # 出稿到 <project>/out/<name>.pptx
 python3 engine/build_pptx.py <project> --style <name> --motion on   # 动画版（转场+入场动画）
-python3 engine/build_pptx.py <project> --gallery       # 24 种风格各出一份，供挑风格
+python3 engine/build_pptx.py <project> --gallery       # 25 种风格各出一份，供挑风格
 python3 engine/build_pptx.py <project> --style <name> --lang en
                                                        # 双语 deck 只出英文版（缺省两版都出，
                                                        # out/<name>.zh.pptx + .en.pptx）
@@ -830,7 +831,7 @@ python3 engine/scorecard.py <project> --style <name>   # deck 评分卡：lint/�
                                                        # 四档配色/备注覆盖一页汇总出结论
                                                        # （--json / --out <file.md>；报告非门禁，
                                                        # 退出码与 lint 一致，见 METHOD「deck 评分卡」）
-python3 engine/render_regression.py                    # 全量渲染回归：示例 deck × 全 24 风格
+python3 engine/render_regression.py                    # 全量渲染回归：示例 deck × 全 25 风格
                                                        # 渲染成图与基线逐页像素比对，出差异报告
                                                        # （改引擎后一键复跑；审计工具，非门禁，
                                                        # --update-baseline 升基线，见 METHOD「渲染回归」）

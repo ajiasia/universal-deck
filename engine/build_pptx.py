@@ -843,11 +843,20 @@ class Deck:
         variant = item.get('variant')
         slide = self.new_slide(st.get('section_bg', st['ink']))
         ink = st.get('section_ink', st['bg'])
+        # accent kicker/rule on the section ground: some styles pair an
+        # accent that cannot read on their section_bg (fuchsia-olive
+        # A4133C on olive 5F6B2F is 1.33:1, deep-teal accent == section
+        # ground) — fall back to the section ink, mirroring the cover's
+        # full-ground kicker rule.
+        accent_on = (st['accent']
+                     if _contrast(st['accent'],
+                                  st.get('section_bg', st['ink'])) >= 3.0
+                     else ink)
         if variant == 'giant':
             if item.get('kicker'):
                 add_text(slide, MARGIN, Inches(0.72), Inches(10), Inches(0.4),
                          [{'text': item['kicker'], 'size': 15, 'bold': True,
-                           'color': st['accent'], 'font': st['body_font'],
+                           'color': accent_on, 'font': st['body_font'],
                            'ea': st.get('ea_font'), 'spc': 2.5}])
             lines = [{'text': item['title'], 'size': 54, 'bold': True,
                       'color': ink, 'font': st['title_font'],
@@ -863,11 +872,11 @@ class Deck:
             return
         if variant == 'quiet':
             add_rect(slide, MARGIN, Inches(3.02), Inches(0.5), Inches(0.055),
-                     st['accent'])
+                     accent_on)
             lines = []
             if item.get('kicker'):
                 lines.append({'text': item['kicker'], 'size': 13, 'bold': True,
-                              'color': st['accent'], 'font': st['body_font'],
+                              'color': accent_on, 'font': st['body_font'],
                               'ea': st.get('ea_font'), 'spc': 2.5,
                               'space_after': 10})
             lines.append({'text': item['title'], 'size': 24, 'bold': True,
@@ -884,7 +893,7 @@ class Deck:
             return
         lines = []
         if item.get('kicker'):
-            lines.append({'text': item['kicker'], 'size': 15, 'bold': True, 'color': st['accent'],
+            lines.append({'text': item['kicker'], 'size': 15, 'bold': True, 'color': accent_on,
                           'font': st['body_font'], 'ea': st.get('ea_font'), 'space_after': 12})
         lines.append({'text': item['title'], 'size': 40, 'bold': True, 'color': ink,
                       'font': st['title_font'], 'ea': st.get('ea_font'), 'line_spacing': 1.1})

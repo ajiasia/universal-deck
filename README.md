@@ -7,7 +7,7 @@
 不是整页图片，不是套模板填空。
 
 给 Claude Code / Codex 等编程 agent 用的 skill：agent 只写一份语义源文件
-`deck.json`，引擎把它渲染成 24 种风格，并用 lint 硬门禁逐页检查。
+`deck.json`，引擎把它渲染成 25 种风格，并用 lint 硬门禁逐页检查。
 图表不止柱状/折线：waffle、slope、dumbbell、waterfall、composition、
 donut、lollipop、scatter、combo、小多图（small-multiples，多主体各自
 走势并排比、共同尺度）、桑基图（sankey，守恒总量的流向分配、带宽即
@@ -20,11 +20,11 @@ donut、lollipop、scatter、combo、小多图（small-multiples，多主体各�
 |---|---|
 | 生图路线：文字烧进图片，PPT 里改不了字 | 原生对象路线：文本框/表格/图表全是 PowerPoint 原生对象 |
 | 学术专用：只伺候论文 | 同一套取证与检查规则，推广到任意内容 |
-| 换配色冒充换风格 | 24 种风格各有构图纪律（STYLE.md），token 只是其中一半 |
+| 换配色冒充换风格 | 25 种风格各有构图纪律（STYLE.md），token 只是其中一半 |
 | AI 编数字、放占位符、标题写「概述」 | lint P0 门禁：未登记数字、占位符、主题式标题、容量溢出，一条不过不交付 |
 | 改一处内容全册重排 | 内容 / 风格 / 版式三层分离（deck.json / style.json / plan.json），手改页可 locked |
 
-## 24 种风格
+## 25 种风格
 
 学术媒介：瑞士网格、期刊图版、双色孔版、黑板 ·
 设计系统风：工程网格、商务办公、明快色、舞台黑、金融科技、开发者深色 ·
@@ -32,7 +32,7 @@ donut、lollipop、scatter、combo、小多图（small-multiples，多主体各�
 奢华经典（公认演示配色，深锚点 + 浅底 + 金属点缀）：黑金、祖母绿金、勃艮第酒红、克莱因蓝 ·
 通用：蓝图、大胆编辑、文档简净、复古编辑 ·
 2026 趋势：深青大地（深青 + 陶土的大地色系）·
-热议配色转译：樱桃水蓝、深海蓝绿 ·
+热议配色转译：樱桃水蓝、深海蓝绿、洋红橄榄（奶油底 + 洋红/橄榄双色）·
 暗场：深紫夜幕（平涂深紫、无渐变，补上紫色色相空位）。
 全表见 [styles/README.md](styles/README.md)。
 
@@ -51,13 +51,13 @@ python3 engine/build_pptx.py examples/business --style swiss-grid
 # -> examples/business/out/swiss-grid.pptx
 
 python3 engine/build_pptx.py examples/business --gallery
-# -> out/ 下 24 份，一种风格一份，同一内容零改动
+# -> out/ 下 25 份，一种风格一份，同一内容零改动
 
 python3 engine/build_pptx.py examples/business --style swiss-grid --motion on
 # -> 动画版：页间转场 + MG 规则编排的元素入场动画（默认静态，两种模式可选）
 
 python3 engine/render_regression.py
-# -> 全量渲染回归：示例 deck × 全 24 风格渲染成图，与基线逐页像素比对出差异报告
+# -> 全量渲染回归：示例 deck × 全 25 风格渲染成图，与基线逐页像素比对出差异报告
 #    （改引擎后一键复跑，确认没顺手挪动其他风格；审计工具，非门禁）
 ```
 

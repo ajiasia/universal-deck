@@ -156,7 +156,7 @@ def audit(style_name, pngs, deck_path=None):
 #
 # Threshold: ΔE00 < 10 is a collision, 10–15 is marginal. The just-noticeable
 # difference is ~2.3, but chart marks are small and read at a glance, so the
-# bar sits well above JND; calibration on all 23 styles (see METHOD
+# bar sits well above JND; calibration on all 25 styles (see METHOD
 # 「色盲检验」): highlight pairs (accent vs context gray) clear 19.6 in every
 # deficiency, the ink/muted neutral pair bottoms out at 10.9, so 10 keeps the
 # skill's working neutrals passing while catching real collisions. This is an
@@ -444,7 +444,7 @@ def cvd_audit(style_name, deck_path, page=None, deficiency=None, vision=False):
         defs = [defi]
     style_path = ROOT / 'styles' / style_name / 'style.json'
     if not style_path.exists():
-        print(f"unknown style {style_name!r} — see styles/ for the 24 names")
+        print(f"unknown style {style_name!r} — see styles/ for the 25 names")
         return {'error': f'unknown style {style_name!r}'}
     style = _effective_style(style_name, deck_path)
     slides, data_pages, deck = _data_pages(deck_path, page)
@@ -523,7 +523,7 @@ def cvd_audit(style_name, deck_path, page=None, deficiency=None, vision=False):
 # builder's real chart colors), scored by |ΔL*| instead of ΔE00.
 # Thresholds: ΔL* < 6 撞值 (prints as one gray), 6–12 勉强 (separable side
 # by side, dot gain on cheap paper eats the rest). Calibration on the
-# example deck × all 24 styles: the highlight pair (accent vs context gray)
+# example deck × all 25 styles: the highlight pair (accent vs context gray)
 # bottoms out at ΔL* 16.5, so story-vs-rest survives grayscale everywhere;
 # the categorical five-rung sequence was fitted for ΔE00, not L*, and some
 # adjacent rungs land within ΔL* 0.1–6 of each other (grid-tech rungs 2/3
@@ -550,7 +550,7 @@ def gray_audit(style_name, deck_path, page=None):
         return {'error': 'needs --deck'}
     style_path = ROOT / 'styles' / style_name / 'style.json'
     if not style_path.exists():
-        print(f"unknown style {style_name!r} — see styles/ for the 24 names")
+        print(f"unknown style {style_name!r} — see styles/ for the 25 names")
         return {'error': f'unknown style {style_name!r}'}
     style = _effective_style(style_name, deck_path)
     slides, data_pages, deck = _data_pages(deck_path, page)
@@ -648,10 +648,10 @@ def gray_audit(style_name, deck_path, page=None):
 # page's chart role colors against the page ground (marks that vanish
 # into the ground), and (3) washed pairwise ΔE00 between chart roles
 # (identity compression, same 10/15 lines as the cvd audit).
-# Calibration (all 24 styles, flare 0.10): ink/bg stays 5.29–7.39 —
+# Calibration (all 25 styles, flare 0.10): ink/bg stays 5.29–7.39 —
 # body text survives everywhere; muted/bg falls to 2.60–5.17 (below the
 # 3.0 death line in stage-black / violet-night / dev-dark, below 4.5 in
-# 20 of 24) — small muted text is the first casualty; accent/bg 2.67–
+# 20 of 25) — small muted text is the first casualty; accent/bg 2.67–
 # 5.15; hairline line/bg 1.12–1.54 (below 1.25 in 6 styles — separators
 # break); context gray sits 1.16–1.36 over the ground, so on highlight
 # pages the story mark survives and the context nearly vanishes (the
@@ -705,7 +705,7 @@ def projection_audit(style_name, deck_path, page=None, flare=PROJ_FLARE):
         return {'error': f'flare {flare:g} out of range'}
     style_path = ROOT / 'styles' / style_name / 'style.json'
     if not style_path.exists():
-        print(f"unknown style {style_name!r} — see styles/ for the 24 names")
+        print(f"unknown style {style_name!r} — see styles/ for the 25 names")
         return {'error': f'unknown style {style_name!r}'}
     style = _effective_style(style_name, deck_path)
     slides, data_pages, deck = _data_pages(deck_path, page)

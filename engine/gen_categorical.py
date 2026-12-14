@@ -17,7 +17,7 @@ Why fitted per style instead of one closed-form rule: a single rule
 was measured on all 23 styles and tops out at min Delta-E 7.6-12.2 with
 a real collision on fintech-clean — the accent's lightness and chroma
 differ too much between styles for one spacing to fit all. The fitted
-sequences reach min Delta-E 13.1-19.9 (no pair under the 10 collision
+sequences reach min Delta-E 13.1-24.9 (no pair under the 10 collision
 threshold on any style); the three lowest (doc-clean 13.1, fintech-clean
 13.3, emerald-velvet 14.5) are the structural ceiling for a same-hue
 5-color set under full dichromacy — clearing 15 there would need a
@@ -48,8 +48,11 @@ MIN_BG = 12.0  # every rung must stay this far (Delta-E00) from the page ground
 # violet-night (added v1.35.0) takes seed 6: tied-best score of seeds
 # 1-8 (18.6) and its second rung is a gray-violet, so the saturated deep
 # violet lands third instead of shouting as category 2 on the dark ground.
+# fuchsia-olive (added v1.53.0) takes seed 1: best score of seeds 1-8
+# (22.7) on the cream ground.
 OVERRIDES = {'deep-surf': (7, 80), 'emerald-velvet': (3, 80),
-             'doc-clean': (5, 80), 'violet-night': (6, 60)}
+             'doc-clean': (5, 80), 'violet-night': (6, 60),
+             'fuchsia-olive': (1, 60)}
 
 
 def min_pair_de(pal):

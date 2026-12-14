@@ -1,0 +1,25 @@
+{
+  "accent": "A4133C",
+  "accent2": "5F6B2F",
+  "bg": "F4EEE3",
+  "body_font": "Arial",
+  "cover": "full",
+  "cover_bg": "A4133C",
+  "cover_ink": "F4EEE3",
+  "ea_font": "Source Han Sans SC",
+  "ink": "2B1E24",
+  "line": "D8C9B4",
+  "muted": "6E5F63",
+  "name": "fuchsia-olive",
+  "section_bg": "5F6B2F",
+  "section_ink": "F4EEE3",
+  "surface": "EAE0CF",
+  "title_font": "Arial",
+  "categorical": [
+    "A4133C",
+    "2C1B1C",
+    "676767",
+    "FF5173",
+    "AFADAD"
+  ]
+}

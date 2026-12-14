@@ -6,7 +6,7 @@ page PNGs through LibreOffice + pdftoppm, and diffs the pixels page by
 page against a stored baseline. The point is the engine-change workflow:
 touch build_pptx.py, rerun this, and see exactly which pages of which
 styles moved — instead of eyeballing a few renders and hoping the other
-21 styles did not shift.
+other styles did not shift.
 
 Usage:
   python3 engine/render_regression.py [project] [--dir <state_dir>]
